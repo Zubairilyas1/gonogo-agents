@@ -1,0 +1,19 @@
+[build-system]
+requires = ["setuptools>=75", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "gonogo-contracts"
+version = "0.1.0"
+description = "Shared data contracts (Pydantic schemas) for gonogo-agents services"
+requires-python = ">=3.12"
+dependencies = ["pydantic>=2.9,<3"]
+
+[project.optional-dependencies]
+test = ["pytest>=8"]
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

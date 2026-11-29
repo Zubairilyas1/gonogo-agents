@@ -7,6 +7,7 @@ from gonogo_llm import (
     LLMClient,
     LLMOutputError,
     OpenAICompatibleBackend,
+    client_from_env,
     parse_json,
 )
 from pydantic import BaseModel
@@ -86,3 +87,13 @@ async def test_openai_compatible_backend_request_and_cost() -> None:
     assert seen["auth"] == "Bearer k"
     assert seen["body"]["response_format"] == {"type": "json_object"}  # type: ignore[index]
     assert r.tokens_in == 1000 and r.cost_usd == pytest.approx(0.0015)
+
+
+def test_client_from_env_modes() -> None:
+    c = client_from_env({"LLM_MODE": "local", "HOSTED_MODEL_BASE_URL": "https://h/v1"})
+    assert c.primary.name == "local" and c.fallback is not None
+    assert client_from_env({}).fallback is None
+    with pytest.raises(ValueError):
+        client_from_env({"LLM_MODE": "hosted"})
+    with pytest.raises(ValueError):
+        client_from_env({"LLM_MODE": "magic"})

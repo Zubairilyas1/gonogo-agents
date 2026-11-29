@@ -3,7 +3,21 @@
 from functools import lru_cache
 from pathlib import Path
 
+from pydantic import Field
 from pydantic_settings import BaseSettings, SettingsConfigDict
+
+
+def default_config_path() -> Path:
+    """Nearest config/verdict.yaml above this file.
+
+    Repo checkout: <repo>/config/verdict.yaml. Image: /app/config/verdict.yaml.
+    VERDICT_CONFIG overrides both.
+    """
+    for parent in Path(__file__).resolve().parents:
+        candidate = parent / "config" / "verdict.yaml"
+        if candidate.is_file():
+            return candidate
+    return Path("config/verdict.yaml")
 
 
 class Settings(BaseSettings):
@@ -15,7 +29,7 @@ class Settings(BaseSettings):
     # Timeout (seconds) for each readiness dependency check.
     ready_check_timeout: float = 2.0
     # Engine rules. In Kubernetes: the mounted ConfigMap "verdict-config".
-    verdict_config: Path = Path(__file__).resolve().parents[3] / "config" / "verdict.yaml"
+    verdict_config: Path = Field(default_factory=default_config_path)
 
 
 @lru_cache

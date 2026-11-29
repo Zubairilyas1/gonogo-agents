@@ -1,0 +1,46 @@
+# Course handouts (not redistributed)
+Project.pdf
+Project_Guide.pdf
+
+# Secrets
+.env
+*.env
+!.env.example
+*.pem
+*.key
+kubeconfig*
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+
+# Node
+node_modules/
+dist/
+build/
+.next/
+
+# Model weights and large data (use release assets / registry)
+*.safetensors
+*.bin
+*.gguf
+*.pt
+models/
+data/raw/
+
+# Runtime output
+traces/*.jsonl
+*.log
+
+# Editors / OS
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db

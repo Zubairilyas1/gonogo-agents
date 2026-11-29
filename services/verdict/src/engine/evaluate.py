@@ -30,7 +30,11 @@ ORDER = list(Dimension)
 def _challenged_scores(
     req: VerdictRequest, config: EngineConfig
 ) -> tuple[list[DimensionScore], list[str]]:
-    """Apply accepted objections; only evidenced (non-abstained) scores can drop."""
+    """Apply accepted objections; only evidenced (non-abstained) scores can drop.
+
+    Values stay exact here; rounding happens only in the output (_rounded), so a
+    score of 3.4995 is never turned into 3.5 before the thresholds are checked.
+    """
     evidenced = {s.dimension: s.score for s in req.scores if s.score is not None}
     result = apply_challenge(
         evidenced,
@@ -38,18 +42,28 @@ def _challenged_scores(
         [o for o in req.objections if o.dimension in evidenced],
         config.challenge,
     )
-    adjusted = []
-    for s in sorted(req.scores, key=lambda s: ORDER.index(s.dimension)):
-        new_score = result.scores.get(s.dimension)
-        adjusted.append(
-            s.model_copy(
-                update={
-                    "score": None if new_score is None else round(new_score, DP),
-                    "confidence": round(result.confidences[s.dimension], DP),
-                }
-            )
+    adjusted = [
+        s.model_copy(
+            update={
+                "score": result.scores.get(s.dimension),
+                "confidence": result.confidences[s.dimension],
+            }
         )
+        for s in sorted(req.scores, key=lambda s: ORDER.index(s.dimension))
+    ]
     return adjusted, result.reasons
+
+
+def _rounded(scores: list[DimensionScore]) -> list[DimensionScore]:
+    return [
+        s.model_copy(
+            update={
+                "score": None if s.score is None else round(s.score, DP),
+                "confidence": round(s.confidence, DP),
+            }
+        )
+        for s in scores
+    ]
 
 
 def evaluate(req: VerdictRequest, config: EngineConfig) -> Verdict:
@@ -95,7 +109,7 @@ def evaluate(req: VerdictRequest, config: EngineConfig) -> Verdict:
             gates=gate_out.gates,
             reasons=reasons,
             missing=gate_out.missing,
-            scores=adjusted,
+            scores=_rounded(adjusted),
         )
 
     # 3. Confidence and the abstain rule.
@@ -107,7 +121,7 @@ def evaluate(req: VerdictRequest, config: EngineConfig) -> Verdict:
             gates=gate_out.gates,
             reasons=reasons + confidence.reasons,
             missing=confidence.missing,
-            scores=adjusted,
+            scores=_rounded(adjusted),
         )
 
     # 4. Score and decision. Every dimension has a score here (checked in step 3).
@@ -132,7 +146,7 @@ def evaluate(req: VerdictRequest, config: EngineConfig) -> Verdict:
         confidence=conf_value,
         gates=gate_out.gates,
         reasons=reasons,
-        scores=adjusted,
+        scores=_rounded(adjusted),
         weakest_dimension=decision.weakest,
         what_would_make_go=whatif,
         sensitivity=sens.summary,

@@ -1,7 +1,6 @@
 import pytest
 from gonogo_contracts import Dimension
 
-
 from src.engine.config import EngineConfig
 from src.engine.confidence import check_confidence, compute_confidence
 

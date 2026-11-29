@@ -1,6 +1,15 @@
 from gonogo_contracts import GateStatus, VerdictLabel
+
 from src.engine.config import EngineConfig
-from src.engine.gates import GateInput, evidence_gate, feasibility_gate, run_gates
+from src.engine.gates import (
+    GATES,
+    GateInput,
+    duplicate_gate,
+    evidence_gate,
+    feasibility_gate,
+    risk_gate,
+    run_gates,
+)
 
 from .gate_helpers import GOOD_EVIDENCE, PROFILE, ev
 
@@ -58,6 +67,43 @@ def test_feasibility_fails_and_states_the_gap(config: EngineConfig) -> None:
     assert "short by 80 h" in result.reason
 
 
+# --- risk -------------------------------------------------------------------
+
+
+def test_risk_passes_without_blockers(config: EngineConfig) -> None:
+    assert risk_gate(_input(), config.gates).passed
+
+
+def test_risk_fails_and_names_the_blocker(config: EngineConfig) -> None:
+    result = risk_gate(_input(blockers=["scrapes data against site terms"]), config.gates)
+    assert not result.passed
+    assert "scrapes data against site terms" in result.reason
+
+
+# --- duplicate --------------------------------------------------------------
+
+
+def test_duplicate_passes_when_nothing_similar(config: EngineConfig) -> None:
+    assert duplicate_gate(_input(), config.gates).passed
+
+
+def test_duplicate_fails_and_names_the_product(config: EngineConfig) -> None:
+    result = duplicate_gate(_input(duplicate_of="Notion", differentiation=2.5), config.gates)
+    assert not result.passed
+    assert "Notion" in result.reason
+
+
+def test_duplicate_overridden_at_differentiation_3(config: EngineConfig) -> None:
+    result = duplicate_gate(_input(duplicate_of="Notion", differentiation=3.0), config.gates)
+    assert result.passed
+
+
+def test_duplicate_fails_when_differentiation_abstained(config: EngineConfig) -> None:
+    result = duplicate_gate(_input(duplicate_of="Notion"), config.gates)
+    assert not result.passed
+    assert "abstained" in result.reason
+
+
 # --- run_gates --------------------------------------------------------------
 
 
@@ -66,6 +112,35 @@ def test_all_gates_pass(config: EngineConfig) -> None:
     assert out.passed and out.verdict is None
     assert out.gates.evidence == GateStatus.PASS
     assert out.gates.feasibility == GateStatus.PASS
+    assert out.gates.risk == GateStatus.PASS
+    assert out.gates.duplicate == GateStatus.PASS
+    assert len(out.reasons) == 4
+
+
+def test_gate_order_is_fixed() -> None:
+    assert [name for name, _, _ in GATES] == ["evidence", "feasibility", "risk", "duplicate"]
+
+
+def test_first_failure_decides_and_later_gates_do_not_run(config: EngineConfig) -> None:
+    # Feasibility, risk and duplicate would all fail; feasibility comes first.
+    out = run_gates(
+        _input(estimated_hours=500, blockers=["medical advice"], duplicate_of="Notion"),
+        config.gates,
+    )
+    assert out.failed == "feasibility"
+    assert (out.gates.risk, out.gates.duplicate) == (GateStatus.NOT_RUN, GateStatus.NOT_RUN)
+    assert len(out.reasons) == 2
+
+
+def test_risk_failure_gives_no_go(config: EngineConfig) -> None:
+    out = run_gates(_input(blockers=["medical advice"]), config.gates)
+    assert (out.failed, out.verdict) == ("risk", VerdictLabel.NO_GO)
+
+
+def test_duplicate_failure_gives_no_go(config: EngineConfig) -> None:
+    out = run_gates(_input(duplicate_of="Notion", differentiation=1.0), config.gates)
+    assert (out.failed, out.verdict) == ("duplicate", VerdictLabel.NO_GO)
+    assert out.gates.risk == GateStatus.PASS
 
 
 def test_evidence_failure_gives_insufficient_evidence(config: EngineConfig) -> None:

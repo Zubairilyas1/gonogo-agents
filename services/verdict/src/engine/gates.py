@@ -29,6 +29,15 @@ class GateInput(BaseModel):
     evidence: list[EvidenceItem] = Field(default_factory=list)
     profile: StudentProfile
     estimated_hours: float = Field(ge=0, description="Feasibility Validator estimate")
+    blockers: list[str] = Field(
+        default_factory=list, description="Risk flags that block the idea (legal, safety, ...)"
+    )
+    duplicate_of: str | None = Field(
+        default=None, description="Existing product with the same core feature for the same user"
+    )
+    differentiation: float | None = Field(
+        default=None, ge=0, le=5, description="Differentiation score; None if abstained"
+    )
 
 
 @dataclass(frozen=True)
@@ -89,12 +98,39 @@ def feasibility_gate(data: GateInput, rules: GateRules) -> GateResult:
     return GateResult(True, f"{data.estimated_hours:g} h fits in {available:g} h")
 
 
+def risk_gate(data: GateInput, rules: GateRules) -> GateResult:
+    """No blocker flag (illegal, unsafe, needs data the team cannot get, ...)."""
+    if data.blockers:
+        return GateResult(False, "blocked by: " + "; ".join(data.blockers))
+    return GateResult(True, "no blocker flags")
+
+
+def duplicate_gate(data: GateInput, rules: GateRules) -> GateResult:
+    """Not a copy of an existing product, unless it is clearly differentiated."""
+    if data.duplicate_of is None:
+        return GateResult(True, "no same-core-feature product found")
+    override = rules.duplicate_differentiation_override
+    diff = data.differentiation
+    if diff is not None and diff >= override:
+        return GateResult(
+            True,
+            f"similar to {data.duplicate_of} but differentiation {diff:g} >= {override:g}",
+        )
+    shown = "abstained" if diff is None else f"{diff:g}"
+    return GateResult(
+        False,
+        f"duplicates {data.duplicate_of} (differentiation {shown}, needs >= {override:g})",
+    )
+
+
 Gate = Callable[[GateInput, GateRules], GateResult]
 
 # (name on the Gates contract, check, verdict when it fails)
 GATES: list[tuple[str, Gate, VerdictLabel]] = [
     ("evidence", evidence_gate, VerdictLabel.INSUFFICIENT_EVIDENCE),
     ("feasibility", feasibility_gate, VerdictLabel.NO_GO),
+    ("risk", risk_gate, VerdictLabel.NO_GO),
+    ("duplicate", duplicate_gate, VerdictLabel.NO_GO),
 ]
 
 

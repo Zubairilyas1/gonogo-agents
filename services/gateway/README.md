@@ -32,6 +32,8 @@ src/
 | POST | /auth/register | none | 201 `{id, email}`; 409 if the email exists; 422 on a bad email or a password outside 8-128 chars |
 | POST | /auth/login | none | 200 `{access_token, token_type, expires_in}`; 401 on a wrong email or password (same message for both) |
 | GET | /auth/me | Bearer | the logged-in user; 401 if the token is missing, invalid, expired or the user was deleted |
+| GET | /profile | Bearer | the user's StudentProfile + `version`, `updated_at`; 404 if none yet |
+| PUT | /profile | Bearer | create (201) or replace (200), validated by the StudentProfile contract; `version` +1 only when something changed |
 
 `JWT_SECRET` (32+ characters, from a Secret) is required: the service refuses to start
 without it. Tokens expire after `JWT_TTL_MINUTES` (default 60).

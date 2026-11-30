@@ -9,9 +9,11 @@ from sqlalchemy.orm import Session
 
 from .db import User
 from .db.session import session_scope
+from .repositories.profiles import ProfileRepository
 from .repositories.users import UserRepository
 from .security import InvalidToken, decode_token
 from .services.auth import AuthService
+from .services.profiles import ProfileService
 from .settings import Settings
 
 _bearer = HTTPBearer(auto_error=False)
@@ -36,6 +38,10 @@ def get_auth_service(session: SessionDep, settings: SettingsDep) -> AuthService:
         jwt_secret=settings.jwt_secret.get_secret_value(),
         jwt_ttl=settings.jwt_ttl,
     )
+
+
+def get_profile_service(session: SessionDep) -> ProfileService:
+    return ProfileService(profiles=ProfileRepository(session))
 
 
 def _unauthorized(detail: str) -> HTTPException:
@@ -65,3 +71,4 @@ def get_current_user(
 
 AuthServiceDep = Annotated[AuthService, Depends(get_auth_service)]
 CurrentUser = Annotated[User, Depends(get_current_user)]
+ProfileServiceDep = Annotated[ProfileService, Depends(get_profile_service)]

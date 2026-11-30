@@ -12,6 +12,7 @@ from .health import ReadyCheck
 from .health import router as health_router
 from .logging_setup import configure_logging, request_id_var
 from .routes.auth import router as auth_router
+from .routes.profile import router as profile_router
 from .settings import Settings, get_settings
 
 logger = logging.getLogger(__name__)
@@ -52,5 +53,6 @@ def create_app(
 
     app.include_router(health_router)
     app.include_router(auth_router)
+    app.include_router(profile_router)
     logger.info("service started")
     return app

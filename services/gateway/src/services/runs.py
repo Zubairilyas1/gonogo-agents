@@ -120,6 +120,7 @@ class RunService:
                 profile_version=row.version,
                 validate_input=clean,
                 idea_version_id=str(version.id),
+                idea_version=version.version,
             )
         )
         return StartedRun(status, idea_id=idea.id, version=version.version)
@@ -151,6 +152,7 @@ class RunService:
                 profile_version=row.version,
                 challenge=challenge,
                 idea_version_id=str(version.id),
+                idea_version=version.version,
             )
         )
         return StartedRun(status, idea_id=idea.id, version=version.version)
@@ -180,6 +182,7 @@ class RunService:
                 profile_version=row.version,
                 validate_input=ValidateInput(title=idea.title, text=text),
                 idea_version_id=str(new.id),
+                idea_version=new.version,
                 parent_idea_version_id=str(base.id),
             )
         )

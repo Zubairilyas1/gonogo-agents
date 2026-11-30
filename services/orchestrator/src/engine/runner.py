@@ -43,9 +43,9 @@ class RunInterrupt(Exception):
 
 
 class NeedsAnswer(RunInterrupt):
-    def __init__(self, step: str, question: str) -> None:
+    def __init__(self, step: str, question: str, key: str) -> None:
         super().__init__(question)
-        self.step, self.question = step, question
+        self.step, self.question, self.key = step, question, key
 
 
 class NeedsApproval(RunInterrupt):
@@ -114,11 +114,16 @@ class RunContext:
         if reason:
             raise OverBudget(f"budget exceeded: {reason}")
 
-    def ask(self, question: str) -> str:
-        """The answer to this step's question, or pause the run to ask it (U4)."""
-        answer = self.record.answers.get(self.step)
+    def ask(self, question: str, key: str | None = None) -> str:
+        """The answer to this question, or pause the run to ask it (U4).
+
+        A step can ask several questions by giving each a key; after every answer the
+        step runs again from the top and earlier questions return their stored answers.
+        """
+        answer_key = f"{self.step}:{key}" if key else self.step
+        answer = self.record.answers.get(answer_key)
         if answer is None:
-            raise NeedsAnswer(self.step, question)
+            raise NeedsAnswer(self.step, question, answer_key)
         return answer
 
 
@@ -197,9 +202,10 @@ class Runner:
     def provide_answer(self, record: RunRecord, text: str) -> None:
         if record.status.state != RunState.WAITING_ANSWER or record.waiting_step is None:
             raise NotWaiting("no open question")
-        record.answers[record.waiting_step] = text
+        record.answers[record.waiting_key or record.waiting_step] = text
         self.trace(record, "supervisor", record.waiting_step, "answered")
         record.waiting_step = None
+        record.waiting_key = None
         record.status = record.status.model_copy(update={"question": None})
 
     def decide_approval(self, record: RunRecord, approve: bool) -> None:
@@ -224,6 +230,7 @@ class Runner:
                 await self._node(record, workflow.nodes[index], budget)
             except NeedsAnswer as q:
                 record.waiting_step = q.step
+                record.waiting_key = q.key
                 self.trace(record, "supervisor", q.step, "question")
                 await self._set_state(record, RunState.WAITING_ANSWER, question=q.question)
                 await self.emit(record, RunEventType.QUESTION, q.question, q.step)

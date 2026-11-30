@@ -33,6 +33,7 @@ class RunRecord(BaseModel):
     spend: Spend = Field(default_factory=Spend)
     approved_extra_usd: float = Field(default=0.0, description="Cost the user approved over budget")
     waiting_step: str | None = Field(default=None, description="Step paused for answer/approval")
+    waiting_key: str | None = Field(default=None, description="Answer key of the open question")
     trace_seq: int = 0
 
     @property

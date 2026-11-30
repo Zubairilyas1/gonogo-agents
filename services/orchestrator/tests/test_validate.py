@@ -17,7 +17,7 @@ from gonogo_contracts import (
 from src.engine.state import RunRecord
 from src.workflows.validate import build_validate
 
-from .fake_agents import agents
+from .fake_agents import agents, hours_unknown
 from .helpers import PROFILE, make_record, make_runner
 
 
@@ -156,3 +156,69 @@ async def test_run_without_idea_text_fails_fast() -> None:
     record = await runner.run(record, build_validate(bundle))
     assert record.status.state == RunState.ERROR
     assert "without idea text" in (record.status.error or "")
+
+
+# --- clarify (U4): ask only questions that change the result ---------------------------
+
+
+async def test_unknown_that_cannot_change_the_verdict_is_not_asked() -> None:
+    # 90-110 hours all fit the team's 120 h: same verdict either way.
+    bundle, *_ = agents(scorer_overrides=hours_unknown(90, 110))
+    runner, *_ = make_runner()
+    record = await runner.run(validate_record(), build_validate(bundle))
+    assert record.status.state == RunState.DONE
+    assert record.outputs["clarify"] == {"resolved": {}, "asked": []}
+
+
+async def test_unknown_that_flips_the_verdict_is_asked_and_used() -> None:
+    # 80 h fits (GO); 200 h does not fit 120 h (NO-GO): worth asking.
+    bundle, *_ = agents(scorer_overrides=hours_unknown(80, 200))
+    runner, *_ = make_runner()
+    workflow = build_validate(bundle)
+    record = await runner.run(validate_record(), workflow)
+    assert record.status.state == RunState.WAITING_ANSWER
+    assert record.status.question == "Roughly how many hours will the core feature take?"
+
+    runner.provide_answer(record, "about 150 hours")
+    record = await runner.run(record, workflow)
+    assert record.status.state == RunState.DONE
+    assert record.outputs["clarify"] == {
+        "resolved": {"estimated_hours": 150.0},
+        "asked": ["estimated_hours"],
+    }
+    assert _verdict(record).gates.feasibility.value == "fail"  # 150 h > 120 h
+
+
+async def test_two_impactful_unknowns_are_asked_one_after_the_other() -> None:
+    from gonogo_contracts import Unknown
+
+    unknowns = {
+        ScorerName.FEASIBILITY: {
+            "unknowns": [
+                Unknown(field="estimated_hours", low=80, high=200, question="Hours?"),
+                Unknown(
+                    field="feasibility", low=0.5, high=4.5, question="How hard is the ML part?"
+                ),
+            ]
+        }
+    }
+    bundle, *_ = agents(scorer_overrides=unknowns)
+    runner, *_ = make_runner()
+    workflow = build_validate(bundle)
+    record = await runner.run(validate_record(), workflow)
+    assert record.status.question == "Hours?"
+    runner.provide_answer(record, "100")
+    record = await runner.run(record, workflow)
+    assert record.status.question == "How hard is the ML part?"
+    runner.provide_answer(record, "4")
+    record = await runner.run(record, workflow)
+    assert record.status.state == RunState.DONE
+    assert record.outputs["clarify"]["resolved"] == {"estimated_hours": 100.0, "feasibility": 4.0}
+
+
+def test_parse_number_reads_free_text() -> None:
+    from src.workflows.validate import parse_number
+
+    assert parse_number("about 1,200 hours") == 1200.0
+    assert parse_number("3.5") == 3.5
+    assert parse_number("no idea") is None

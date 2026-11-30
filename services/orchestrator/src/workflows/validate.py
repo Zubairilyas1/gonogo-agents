@@ -1,13 +1,17 @@
 """Validate workflow (Description Figure 3).
 
 intake -> evidence -> deep search (only if evidence is thin; asks for approval when
-over budget) -> four scorers in parallel -> features -> verdict (M11) -> challenge
-(M8 skeptic + M12 critic, accepted objections re-scored by M11).
+over budget) -> four scorers in parallel -> features -> clarify -> verdict (M11) ->
+challenge (M8 skeptic + M12 critic, accepted objections re-scored by M11).
+
+Clarify runs after the scorers (not second, as listed in the description) because
+"ask only if the verdict differs" needs scores to run the engine on.
 
 The verdict always comes from the engine's code, never from a model. Every agent call
 reports its usage through ctx.charge, so the budget and the live spend stay correct.
 """
 
+import re
 from dataclasses import dataclass
 from typing import Any
 from urllib.parse import urlsplit
@@ -24,6 +28,7 @@ from gonogo_contracts import (
     SearchRequest,
     SkepticRequest,
     StartRun,
+    Unknown,
     Usage,
     ValidateInput,
     Verdict,
@@ -103,6 +108,12 @@ def verdict_body(
     }
 
 
+def parse_number(text: str) -> float | None:
+    """First number in a free-text answer ("about 120 hours" -> 120.0)."""
+    match = re.search(r"-?\d+(?:\.\d+)?", text.replace(",", ""))
+    return float(match.group()) if match else None
+
+
 def build_validate(agents: Agents, settings: ValidateSettings | None = None) -> Workflow:
     cfg = settings or ValidateSettings()
 
@@ -167,6 +178,39 @@ def build_validate(agents: Agents, settings: ValidateSettings | None = None) -> 
             "unknowns": [u.model_dump(mode="json") for r in results.values() for u in r.unknowns],
             "features": {n.value: r.features for n, r in results.items()},
         }
+
+    async def clarify(ctx: RunContext) -> dict[str, Any]:
+        """Ask only the questions whose answer changes the verdict (U4).
+
+        For each unknown, run the engine with its low and high value. Same verdict
+        either way: keep the scorer's estimate and do not bother the student.
+        """
+        features_out = ctx.output("features")
+        evidence_items = current_evidence(ctx.record.outputs)
+        resolved: dict[str, float] = {}
+        asked: list[str] = []
+        for raw in features_out["unknowns"]:
+            unknown = Unknown.model_validate(raw)
+            labels = []
+            for value in (unknown.low, unknown.high):
+                body = verdict_body(
+                    ctx.start,
+                    features_out,
+                    evidence_items,
+                    cfg.rubrics_version,
+                    overrides={**resolved, unknown.field: value},
+                )
+                labels.append((await agents.engine.verdict(body)).verdict)
+            if labels[0] == labels[1]:
+                continue
+            answer = ctx.ask(unknown.question, key=unknown.field)
+            number = parse_number(answer)
+            # An answer without a number falls back to the middle of the range.
+            resolved[unknown.field] = (
+                number if number is not None else (unknown.low + unknown.high) / 2
+            )
+            asked.append(unknown.field)
+        return {"resolved": resolved, "asked": asked}
 
     async def verdict(ctx: RunContext) -> Verdict:
         body = verdict_body(
@@ -235,6 +279,7 @@ def build_validate(agents: Agents, settings: ValidateSettings | None = None) -> 
             ),
             Parallel("scorers", tuple(scorer(name) for name in SCORER_DIMENSIONS)),
             Step("features", features, retries=0),
+            Step("clarify", clarify, agent="supervisor"),
             Step("verdict", verdict, agent="verdict_engine"),
             Step("challenge", challenge, agent="skeptic", timeout_s=90),
         ),

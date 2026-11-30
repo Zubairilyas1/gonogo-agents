@@ -37,9 +37,10 @@ class Settings(BaseSettings):
 
     # Internal services (Kubernetes Service URLs; never localhost in the cluster).
     kb_url: str = "http://kb:8000"
+    analyst_url: str = "http://analyst:8000"  # M7 niches and gaps
     validators_url: str = "http://validators:8000"  # M9 scorers
     scouts_url: str = "http://scouts:8000"
-    ideation_url: str = "http://ideation:8000"  # M8 skeptic
+    ideation_url: str = "http://ideation:8000"  # M8 ideator, gap analyst, skeptic
     critic_url: str = "http://critic:8000"
     verdict_url: str = "http://verdict:8000"
     service_timeout_s: float = Field(default=60.0, gt=0)

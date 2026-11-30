@@ -50,6 +50,23 @@ trace. Only the feasibility scorer receives (and is keyed on) the profile, so a
 profile edit re-runs **only feasibility and the verdict**; a new rubric version re-runs
 all scorers; a what-if (new idea text) re-runs search and scorers.
 
+## Discover workflow (`src/workflows/discover.py`, U2)
+
+```
+intake -> gaps (M7) -> debate round 1 -> round 2 -> round 3 -> validate survivors -> rank
+```
+
+Each round: Ideator proposes ideas that cite gaps (M8) -> Gap Analyst drops ideas that
+do not answer their gaps or copy a product -> Skeptic objects -> critic (M12) keeps only
+evidence-backed objections; an idea with an accepted objection is **dropped**.
+Objections without evidence ids cannot defeat anything. A round runs only while more
+ideas are needed, and there are exactly three round steps, so the debate **cannot pass
+round 3**; each round is saved, so a restart resumes after the last finished round.
+Survivors are scored like any idea (4 scorers + M11, a few at a time) and ranked
+GO > PIVOT > INSUFFICIENT_EVIDENCE > NO-GO, then by score, each with a one-line reason.
+The result lists the ranked ideas, the rounds run and every dropped idea with who
+dropped it and why.
+
 ## Internal API (gateway only; not exposed by the ingress)
 
 | Method | Path | Result |
@@ -62,13 +79,13 @@ all scorers; a what-if (new idea text) re-runs search and scorers.
 
 Runs execute in the background; a per-run lock keeps a resume from racing the
 execution. On start-up, runs that were queued or mid-execution are resumed.
-Workflows per kind are registered in `src/workflows/` (Validate: Z17, Discover: Z18);
-a kind without a workflow ends with a clear error.
+Validate and Discover are registered in `main.default_workflows`; Challenge follows with
+the Skeptic and critic agents (Z20/Z21). A kind without a workflow ends with a clear error.
 
 ## Settings
 
 `REDIS_URL`, `BUDGETS_CONFIG` (default `config/budgets.yaml`), `TRACES_DIR`, `EVENTS_POLL_S`,
-`RUBRICS_VERSION`, `ENGINE_VERSION`, and service URLs `KB_URL`, `VALIDATORS_URL`,
+`RUBRICS_VERSION`, `ENGINE_VERSION`, and service URLs `KB_URL`, `ANALYST_URL`, `VALIDATORS_URL`,
 `SCOUTS_URL`, `IDEATION_URL`, `CRITIC_URL`, `VERDICT_URL` (`SERVICE_TIMEOUT_S`).
 
 ## Tests

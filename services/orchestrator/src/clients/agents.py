@@ -11,6 +11,14 @@ from typing import Any, Protocol, TypeVar
 
 import httpx
 from gonogo_contracts import (
+    DebateRequest,
+    DebateResponse,
+    GapCheckRequest,
+    GapCheckResponse,
+    GapsRequest,
+    GapsResponse,
+    IdeateRequest,
+    IdeateResponse,
     JudgeRequest,
     JudgeResponse,
     ScoreRequest,
@@ -54,6 +62,18 @@ class VerdictEngine(Protocol):
     async def verdict(self, body: dict[str, Any]) -> Verdict: ...
 
 
+class Analyst(Protocol):
+    async def gaps(self, req: GapsRequest) -> GapsResponse: ...
+
+
+class Ideation(Protocol):
+    async def ideate(self, req: IdeateRequest) -> IdeateResponse: ...
+
+    async def gap_check(self, req: GapCheckRequest) -> GapCheckResponse: ...
+
+    async def debate(self, req: DebateRequest) -> DebateResponse: ...
+
+
 @dataclass(frozen=True)
 class Agents:
     kb: KnowledgeBase
@@ -62,6 +82,8 @@ class Agents:
     skeptic: Skeptic
     critic: Critic
     engine: VerdictEngine
+    analyst: Analyst
+    ideation: Ideation
 
 
 class HttpService:
@@ -130,3 +152,27 @@ class HttpVerdictEngine:
 
     async def verdict(self, body: dict[str, Any]) -> Verdict:
         return await self._s.post("/verdict", body, Verdict)
+
+
+class HttpAnalyst:
+    def __init__(self, service: HttpService) -> None:
+        self._s = service
+
+    async def gaps(self, req: GapsRequest) -> GapsResponse:
+        return await self._s.post("/gaps", req, GapsResponse)
+
+
+class HttpIdeation:
+    """M8: ideator, gap analyst and skeptic (debate mode) behind one service."""
+
+    def __init__(self, service: HttpService) -> None:
+        self._s = service
+
+    async def ideate(self, req: IdeateRequest) -> IdeateResponse:
+        return await self._s.post("/ideate", req, IdeateResponse)
+
+    async def gap_check(self, req: GapCheckRequest) -> GapCheckResponse:
+        return await self._s.post("/gap-check", req, GapCheckResponse)
+
+    async def debate(self, req: DebateRequest) -> DebateResponse:
+        return await self._s.post("/debate", req, DebateResponse)

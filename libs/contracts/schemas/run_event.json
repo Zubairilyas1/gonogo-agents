@@ -1,0 +1,80 @@
+{
+  "$defs": {
+    "RunEventType": {
+      "enum": [
+        "agent_started",
+        "tool_call",
+        "llm_call",
+        "question",
+        "approval_needed",
+        "spend",
+        "result",
+        "error",
+        "done"
+      ],
+      "title": "RunEventType",
+      "type": "string"
+    }
+  },
+  "additionalProperties": false,
+  "description": "One live progress event (sent over SSE with id = seq).",
+  "properties": {
+    "agent": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "examples": [
+        "competition_scorer"
+      ],
+      "title": "Agent"
+    },
+    "data": {
+      "additionalProperties": true,
+      "title": "Data",
+      "type": "object"
+    },
+    "message": {
+      "default": "",
+      "title": "Message",
+      "type": "string"
+    },
+    "run_id": {
+      "title": "Run Id",
+      "type": "string"
+    },
+    "seq": {
+      "description": "Increasing per run; used to resume a stream",
+      "minimum": 0,
+      "title": "Seq",
+      "type": "integer"
+    },
+    "spend_usd_total": {
+      "default": 0.0,
+      "minimum": 0,
+      "title": "Spend Usd Total",
+      "type": "number"
+    },
+    "ts": {
+      "format": "date-time",
+      "title": "Ts",
+      "type": "string"
+    },
+    "type": {
+      "$ref": "#/$defs/RunEventType"
+    }
+  },
+  "required": [
+    "run_id",
+    "seq",
+    "type",
+    "ts"
+  ],
+  "title": "RunEvent",
+  "type": "object"
+}

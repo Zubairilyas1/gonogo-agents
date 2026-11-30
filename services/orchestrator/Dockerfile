@@ -19,6 +19,8 @@ COPY --from=build /install /usr/local
 COPY ${SERVICE_DIR}/src ./src
 # Default budgets baked in; in Kubernetes the budgets ConfigMap is mounted over it.
 COPY config/budgets.yaml ./config/budgets.yaml
+# Trace files (traces/<run_id>.jsonl); a mounted volume in Kubernetes.
+RUN mkdir -p /app/traces && chown 10001:10001 /app/traces
 USER 10001
 EXPOSE 8000
 CMD ["uvicorn", "--factory", "src.main:create_app", "--host", "0.0.0.0", "--port", "8000"]

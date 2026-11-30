@@ -1,6 +1,7 @@
 """Building blocks for engine tests: a run record, a fake clock, a recording store."""
 
 from datetime import UTC, datetime
+from pathlib import Path
 from typing import Any
 
 from gonogo_contracts import (
@@ -14,9 +15,21 @@ from gonogo_contracts import (
     StudentProfile,
 )
 
+from src.engine.budget import BudgetConfig, load_budgets
 from src.engine.runner import Runner
 from src.engine.state import MemoryEventLog, MemoryRunStore, RunRecord
 from src.engine.tracing import MemoryTracer
+
+BUDGETS_PATH = Path(__file__).resolve().parents[3] / "config" / "budgets.yaml"
+
+
+def budgets(**default: Any) -> BudgetConfig:
+    """The repo's budgets, with the default budget overridden for a test."""
+    config = load_budgets(BUDGETS_PATH)
+    return config.model_copy(
+        update={"default": config.default.model_copy(update=default), "kinds": {}}
+    )
+
 
 PROFILE = StudentProfile(
     user_id="u1",
@@ -71,5 +84,6 @@ def make_runner(
     **kw: Any,
 ) -> tuple[Runner, RecordingStore, MemoryEventLog, MemoryTracer, FakeSleep]:
     store, events, tracer, sleep = RecordingStore(), MemoryEventLog(), MemoryTracer(), FakeSleep()
-    runner = Runner(store, events, tracer, sleep=kw.get("sleep", sleep))
+    config = kw.get("budgets") or budgets()
+    runner = Runner(store, events, tracer, config, sleep=kw.get("sleep", sleep))
     return runner, store, events, tracer, sleep

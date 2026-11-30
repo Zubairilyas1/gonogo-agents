@@ -31,6 +31,8 @@ class RunRecord(BaseModel):
     answers: dict[str, str] = Field(default_factory=dict, description="Step name -> answer")
     approved: dict[str, bool] = Field(default_factory=dict, description="Step -> approved?")
     spend: Spend = Field(default_factory=Spend)
+    approved_extra_usd: float = Field(default=0.0, description="Cost the user approved over budget")
+    waiting_step: str | None = Field(default=None, description="Step paused for answer/approval")
     trace_seq: int = 0
 
     @property

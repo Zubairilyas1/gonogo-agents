@@ -81,12 +81,17 @@ def limit_by_ip(scope: str) -> Callable[[Request], None]:
     return check
 
 
-def limit_by_user(scope: str) -> Callable[..., None]:
-    """For logged-in endpoints: counts per user, so one account cannot flood the API."""
+def limit_by_user(
+    scope: str, limit_setting: str = "rate_limit_user_per_min"
+) -> Callable[..., None]:
+    """For logged-in endpoints: counts per user, so one account cannot flood the API.
+
+    limit_setting names the Settings field holding the per-minute limit.
+    """
 
     def check(request: Request, user: User = Depends(get_current_user)) -> None:  # noqa: B008
         limiter: RateLimiter = request.app.state.rate_limiter
-        limit: int = request.app.state.settings.rate_limit_user_per_min
+        limit: int = getattr(request.app.state.settings, limit_setting)
         decision = limiter.hit(scope, str(user.id), limit)
         if not decision.allowed:
             raise _too_many(decision)

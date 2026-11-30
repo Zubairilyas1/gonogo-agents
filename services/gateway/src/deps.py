@@ -8,14 +8,17 @@ from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from sqlalchemy.orm import Session
 
 from .cache import VerdictCache
+from .clients.orchestrator import OrchestratorClient
 from .db import User
 from .db.session import session_scope
 from .repositories.profiles import ProfileRepository
+from .repositories.runs import RunRepository
 from .repositories.users import UserRepository
 from .repositories.verdicts import VerdictRepository
 from .security import InvalidToken, decode_token
 from .services.auth import AuthService
 from .services.profiles import ProfileService
+from .services.runs import RunService
 from .services.verdicts import VerdictService
 from .settings import Settings
 
@@ -60,6 +63,15 @@ def get_verdict_service(
     )
 
 
+def get_run_service(request: Request, session: SessionDep) -> RunService:
+    orchestrator: OrchestratorClient = request.app.state.orchestrator
+    return RunService(
+        runs=RunRepository(session),
+        profiles=ProfileRepository(session),
+        orchestrator=orchestrator,
+    )
+
+
 def _unauthorized(detail: str) -> HTTPException:
     return HTTPException(
         status_code=status.HTTP_401_UNAUTHORIZED,
@@ -89,3 +101,4 @@ AuthServiceDep = Annotated[AuthService, Depends(get_auth_service)]
 CurrentUser = Annotated[User, Depends(get_current_user)]
 ProfileServiceDep = Annotated[ProfileService, Depends(get_profile_service)]
 VerdictServiceDep = Annotated[VerdictService, Depends(get_verdict_service)]
+RunServiceDep = Annotated[RunService, Depends(get_run_service)]

@@ -40,8 +40,13 @@ class Settings(BaseSettings):
     # elsewhere. X-Forwarded-For is only trusted when running behind our own ingress.
     rate_limit_ip_per_min: int = Field(default=10, ge=1)
     rate_limit_user_per_min: int = Field(default=60, ge=1)
+    rate_limit_runs_per_min: int = Field(default=5, ge=1)
     trust_forwarded_for: bool = False
     max_body_bytes: int = Field(default=64 * 1024, ge=1024)
+
+    # M3 orchestrator (internal Service URL in Kubernetes, never localhost there).
+    orchestrator_url: str = "http://orchestrator:8000"
+    orchestrator_timeout_s: float = Field(default=10.0, gt=0)
 
     @property
     def jwt_ttl(self) -> timedelta:

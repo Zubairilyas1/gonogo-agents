@@ -1,17 +1,19 @@
 """Run contracts (M1 gateway <-> M3 orchestrator): start a run, read it, stream it.
 
-A run is one Discover or Validate workflow. The gateway starts it, the orchestrator
+A run is one Discover, Validate or Challenge workflow (a what-if is a Validate run
+on a new idea version). The gateway starts it, the orchestrator
 executes it and emits RunEvents; the UI watches them live (U3) and answers
 questions (U4) or approves expensive steps (U5).
 """
 
+import re
 from datetime import datetime
 from enum import StrEnum
 from typing import Any
 
 from pydantic import Field, model_validator
 
-from .common import Contract
+from .common import EVIDENCE_ID_PATTERN, Contract, Dimension
 from .profile import StudentProfile
 
 # Generous for an idea description, small enough to keep prompts and costs bounded.
@@ -21,6 +23,7 @@ MAX_IDEA_TEXT = 4000
 class RunKind(StrEnum):
     DISCOVER = "discover"
     VALIDATE = "validate"
+    CHALLENGE = "challenge"  # Skeptic + critic re-check one claim of a verdict
 
 
 class RunState(StrEnum):
@@ -53,6 +56,23 @@ class ValidateInput(Contract):
     text: str = Field(min_length=1, max_length=MAX_IDEA_TEXT)
 
 
+class ChallengeInput(Contract):
+    """A claim on a verdict card the student disputes (Description 5.3, Challenge)."""
+
+    dimension: Dimension
+    claim: str = Field(min_length=1, max_length=500)
+    evidence_ids: list[str] = Field(
+        default_factory=list, description="Evidence the claim rests on, if known"
+    )
+
+    @model_validator(mode="after")
+    def _ids_valid(self) -> "ChallengeInput":
+        for eid in self.evidence_ids:
+            if re.fullmatch(EVIDENCE_ID_PATTERN, eid) is None:
+                raise ValueError(f"invalid evidence id: {eid}")
+        return self
+
+
 class StartRun(Contract):
     """Gateway -> orchestrator: POST /runs."""
 
@@ -63,7 +83,14 @@ class StartRun(Contract):
     profile_version: int = Field(ge=1)
     discover: DiscoverInput | None = None
     validate_input: ValidateInput | None = None
-    idea_version_id: str | None = Field(default=None, description="Set for validate runs")
+    challenge: ChallengeInput | None = None
+    idea_version_id: str | None = Field(
+        default=None, description="Set for validate and challenge runs"
+    )
+    parent_idea_version_id: str | None = Field(
+        default=None,
+        description="What-if: the version this was derived from (reuse unchanged work)",
+    )
 
     @model_validator(mode="after")
     def _input_matches_kind(self) -> "StartRun":
@@ -73,6 +100,10 @@ class StartRun(Contract):
             self.validate_input is None or self.idea_version_id is None
         ):
             raise ValueError("validate runs need validate input and idea_version_id")
+        if self.kind == RunKind.CHALLENGE and (
+            self.challenge is None or self.idea_version_id is None
+        ):
+            raise ValueError("challenge runs need challenge input and idea_version_id")
         return self
 
 

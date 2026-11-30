@@ -1,0 +1,115 @@
+{
+  "additionalProperties": false,
+  "description": "One product, startup or idea collected from a public source.",
+  "properties": {
+    "customer": {
+      "default": "",
+      "title": "Customer",
+      "type": "string"
+    },
+    "fetched_at": {
+      "format": "date",
+      "title": "Fetched At",
+      "type": "string"
+    },
+    "funding_usd": {
+      "anyOf": [
+        {
+          "minimum": 0,
+          "type": "integer"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Funding Usd"
+    },
+    "id": {
+      "examples": [
+        "card_8f21"
+      ],
+      "pattern": "^card_[a-z0-9]+$",
+      "title": "Id",
+      "type": "string"
+    },
+    "name": {
+      "maxLength": 200,
+      "minLength": 1,
+      "title": "Name",
+      "type": "string"
+    },
+    "niche_tags": {
+      "items": {
+        "type": "string"
+      },
+      "title": "Niche Tags",
+      "type": "array"
+    },
+    "problem": {
+      "default": "",
+      "title": "Problem",
+      "type": "string"
+    },
+    "published_at": {
+      "anyOf": [
+        {
+          "format": "date",
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Published At"
+    },
+    "source": {
+      "examples": [
+        "hackernews",
+        "github",
+        "yc"
+      ],
+      "minLength": 1,
+      "title": "Source",
+      "type": "string"
+    },
+    "stage": {
+      "default": "unknown",
+      "examples": [
+        "launched",
+        "seed",
+        "unknown"
+      ],
+      "title": "Stage",
+      "type": "string"
+    },
+    "summary": {
+      "description": "One line on what it does",
+      "maxLength": 500,
+      "title": "Summary",
+      "type": "string"
+    },
+    "text": {
+      "description": "Cleaned text used for embeddings",
+      "title": "Text",
+      "type": "string"
+    },
+    "url": {
+      "pattern": "^https?://\\S+$",
+      "title": "Url",
+      "type": "string"
+    }
+  },
+  "required": [
+    "id",
+    "name",
+    "summary",
+    "source",
+    "url",
+    "fetched_at",
+    "text"
+  ],
+  "title": "IdeaCard",
+  "type": "object"
+}

@@ -44,3 +44,6 @@ traces/*.jsonl
 .idea/
 .DS_Store
 Thumbs.db
+
+# Python packaging artefacts
+*.egg-info/

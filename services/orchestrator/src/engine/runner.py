@@ -294,6 +294,11 @@ class Runner:
     async def _step(self, record: RunRecord, step: Step, budget: Budget) -> None:
         if step.name in record.outputs:  # already done before a pause or restart
             return
+        if step.when is not None and not step.when(record.outputs):
+            record.outputs[step.name] = None
+            self.trace(record, step.agent, step.name, "skipped")
+            await self.store.save(record)
+            return
         self._check_before(record, step, budget)
         ctx = RunContext(record, self, step.name, budget)
         await ctx.emit(RunEventType.AGENT_STARTED, step.name, agent=step.agent)

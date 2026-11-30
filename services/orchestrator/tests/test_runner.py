@@ -208,3 +208,34 @@ def test_workflow_rejects_duplicate_step_names() -> None:
 
     with pytest.raises(ValueError, match="unique"):
         Workflow("w", (Step("a", ok), Parallel("g", (Step("a", ok), Step("b", ok)))))
+
+
+async def test_step_with_false_condition_is_skipped_without_approval() -> None:
+    runner, _, _, tracer, _ = make_runner()
+    calls: list[str] = []
+
+    async def count(ctx: RunContext) -> int:
+        calls.append(ctx.step)
+        return 3
+
+    async def costly(ctx: RunContext) -> str:
+        calls.append(ctx.step)
+        return "more"
+
+    wf = Workflow(
+        "w",
+        (
+            Step("evidence", count),
+            Step(
+                "deep",
+                costly,
+                expensive_cost_usd=99.0,  # would need approval if it ran
+                when=lambda out: out["evidence"] < 3,
+            ),
+        ),
+    )
+    record = await runner.run(make_record(), wf)
+    assert record.status.state == RunState.DONE
+    assert record.outputs == {"evidence": 3, "deep": None}
+    assert calls == ["evidence"]
+    assert tracer.records[-1].output == "skipped"

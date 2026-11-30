@@ -26,6 +26,9 @@ class Step:
     # the budget is checked before the step and the user may be asked to approve.
     expensive_cost_usd: float | None = None
     approval_action: str = ""
+    # Run only if this returns True for the outputs so far; otherwise the step is
+    # skipped and its output is None (so no approval is asked for unneeded work).
+    when: Callable[[dict[str, Any]], bool] | None = None
 
     def __post_init__(self) -> None:
         if self.retries < 0 or self.timeout_s <= 0 or self.backoff_s < 0:

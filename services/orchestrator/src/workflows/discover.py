@@ -36,7 +36,7 @@ from gonogo_contracts import (
 from ..clients.agents import Agents
 from ..engine.runner import RunContext
 from ..engine.workflow import FatalStepError, Step, Workflow
-from .scoring import build_verdict_body, merge_scores, score_all
+from .scoring import build_verdict_body, merge_scores, score_all, screen_evidence
 
 ROUNDS = 3
 RANK_ORDER = {
@@ -240,9 +240,11 @@ def build_discover(agents: Agents, settings: DiscoverSettings | None = None) -> 
             idea = ValidateInput(title=candidate.title, text=candidate.text)
             async with limit:
                 query = f"{idea.title}\n{idea.text}"[:2000]
-                evidence: list[EvidenceItem] = (
-                    await agents.kb.search(SearchRequest(query=query, k=cfg.search_k))
-                ).items
+                found = (await agents.kb.search(SearchRequest(query=query, k=cfg.search_k))).items
+                evidence: list[EvidenceItem]
+                evidence, _ = await screen_evidence(
+                    agents.critic, found, lambda usage: charge(ctx, usage)
+                )
                 results = await score_all(
                     agents.scorers,
                     idea,

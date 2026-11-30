@@ -1,8 +1,9 @@
 """Validate workflow (Description Figure 3).
 
-intake -> evidence -> deep search (only if evidence is thin; asks for approval when
-over budget) -> four scorers in parallel -> features -> clarify -> verdict (M11) ->
-challenge (M8 skeptic + M12 critic, accepted objections re-scored by M11).
+intake -> evidence -> screen (M12 drops injected instructions) -> deep search (only if
+the clean evidence is thin; asks for approval when over budget) -> four scorers in
+parallel -> features -> clarify -> verdict (M11) -> challenge (M8 skeptic + M12
+critic, accepted objections re-scored by M11).
 
 Clarify runs after the scorers (not second, as listed in the description) because
 "ask only if the verdict differs" needs scores to run the engine on.
@@ -20,6 +21,7 @@ from gonogo_contracts import (
     SCORER_DIMENSIONS,
     EvidenceItem,
     JudgeRequest,
+    RunEventType,
     ScoreResponse,
     ScorerName,
     ScoutRequest,
@@ -35,7 +37,7 @@ from gonogo_contracts import (
 from ..clients.agents import Agents
 from ..engine.runner import RunContext
 from ..engine.workflow import FatalStepError, Parallel, Step, Workflow
-from .scoring import build_verdict_body, merge_scores, score_request
+from .scoring import build_verdict_body, merge_scores, score_request, screen_evidence
 
 
 @dataclass(frozen=True)
@@ -46,6 +48,7 @@ class ValidateSettings:
     min_platforms: int = 2
     deep_search_pages: int = 40
     deep_search_cost_usd: float = 0.30
+    call_timeout_s: float = 60.0  # per agent-call step (evidence, screen, scorers, challenge)
 
 
 def _host(url: str) -> str:
@@ -59,8 +62,11 @@ def evidence_is_thin(items: list[dict[str, Any]], settings: ValidateSettings) ->
 
 
 def current_evidence(outputs: dict[str, Any]) -> list[EvidenceItem]:
-    """Deep-search results if that step ran, else the first search."""
-    raw = outputs.get("deep_search") or outputs["evidence"]
+    """Screened evidence: deep-search results if that step ran, else the screened
+    first search (falls back to raw search only before screening has run)."""
+    raw = outputs.get("deep_search") or (outputs.get("screen") or {}).get("clean")
+    if raw is None:
+        raw = outputs["evidence"]
     return [EvidenceItem.model_validate(i) for i in raw]
 
 
@@ -125,6 +131,22 @@ def build_validate(agents: Agents, settings: ValidateSettings | None = None) -> 
         query = f"{idea.title}\n{idea.text}"[:2000]
         return (await agents.kb.search(SearchRequest(query=query, k=cfg.search_k))).items
 
+    async def screen(ctx: RunContext) -> dict[str, Any]:
+        """M12 flags injected instructions; flagged passages are removed (data != commands)."""
+        clean, flagged = await screen_evidence(
+            agents.critic,
+            current_evidence({"evidence": ctx.output("evidence")}),
+            lambda usage: _charge(ctx, usage),
+        )
+        if flagged:
+            await ctx.emit(
+                RunEventType.TOOL_CALL,
+                f"blocked {len(flagged)} injected passage(s)",
+                agent="critic",
+                data={"flagged": flagged},
+            )
+        return {"clean": clean, "flagged": flagged}
+
     async def deep_search(ctx: RunContext) -> list[EvidenceItem]:
         """Scouts fetch fresh pages (M4 via M5), then search again."""
         idea = _idea(ctx)
@@ -134,8 +156,11 @@ def build_validate(agents: Agents, settings: ValidateSettings | None = None) -> 
         )
         await _charge(ctx, scouted.usage, pages=scouted.pages_fetched)
         found = (await agents.kb.search(SearchRequest(query=query, k=cfg.search_k))).items
-        merged = {e.evidence_id: e for e in current_evidence({"evidence": ctx.output("evidence")})}
-        merged.update({e.evidence_id: e for e in found})
+        clean_found, _ = await screen_evidence(
+            agents.critic, found, lambda usage: _charge(ctx, usage)
+        )
+        merged = {e.evidence_id: e for e in current_evidence({"screen": ctx.output("screen")})}
+        merged.update({e.evidence_id: e for e in clean_found})
         return list(merged.values())
 
     def scorer(name: ScorerName) -> Step:
@@ -167,7 +192,7 @@ def build_validate(agents: Agents, settings: ValidateSettings | None = None) -> 
             f"score_{name.value}",
             score,
             agent=f"{name.value}_scorer",
-            timeout_s=60,
+            timeout_s=cfg.call_timeout_s,
             cache_key=key,
         )
 
@@ -275,7 +300,17 @@ def build_validate(agents: Agents, settings: ValidateSettings | None = None) -> 
                 "evidence",
                 evidence,
                 agent="kb_search",
+                timeout_s=cfg.call_timeout_s,
                 cache_key=lambda out, start: {"query": _query(start), "k": cfg.search_k},
+            ),
+            Step(
+                "screen",
+                screen,
+                agent="critic",
+                timeout_s=cfg.call_timeout_s,
+                cache_key=lambda out, start: {
+                    "evidence": sorted(i["evidence_id"] for i in out["evidence"])
+                },
             ),
             Step(
                 "deep_search",
@@ -284,7 +319,7 @@ def build_validate(agents: Agents, settings: ValidateSettings | None = None) -> 
                 timeout_s=180,
                 expensive_cost_usd=cfg.deep_search_cost_usd,
                 approval_action=f"deep search: up to {cfg.deep_search_pages} more pages",
-                when=lambda out: evidence_is_thin(out["evidence"], cfg),
+                when=lambda out: evidence_is_thin(out["screen"]["clean"], cfg),
             ),
             Parallel("scorers", tuple(scorer(name) for name in SCORER_DIMENSIONS)),
             Step("features", features, retries=0),
@@ -294,7 +329,7 @@ def build_validate(agents: Agents, settings: ValidateSettings | None = None) -> 
                 "challenge",
                 challenge,
                 agent="skeptic",
-                timeout_s=90,
+                timeout_s=cfg.call_timeout_s * 1.5,
                 cache_key=lambda out, start: {
                     "idea": _query(start),
                     "verdict": out["verdict"],

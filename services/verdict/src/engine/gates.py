@@ -65,6 +65,11 @@ def _host(url: str) -> str:
     return host.removeprefix("www.")
 
 
+def independent_sources(evidence: list[EvidenceItem]) -> int:
+    """Distinct sites; several cards from one site count as one source."""
+    return len({_host(e.url) for e in evidence})
+
+
 def evidence_gate(data: GateInput, rules: GateRules) -> GateResult:
     """Enough independent sources (distinct sites) on enough platforms."""
     sources = {_host(e.url) for e in data.evidence}

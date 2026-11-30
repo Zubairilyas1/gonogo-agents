@@ -1,17 +1,26 @@
-"""FastAPI app factory. Copy this service to start a new module (see README)."""
+"""M1 API gateway and M2 persistence service."""
 
+import asyncio
 import logging
 import uuid
 from collections.abc import Awaitable, Callable
 
 from fastapi import FastAPI, Request, Response
 
+from .db.session import get_engine, ping
 from .health import ReadyCheck
 from .health import router as health_router
 from .logging_setup import configure_logging, request_id_var
 from .settings import Settings, get_settings
 
 logger = logging.getLogger(__name__)
+
+
+def _postgres_check(settings: Settings) -> ReadyCheck:
+    async def check() -> bool:
+        return await asyncio.to_thread(ping, get_engine(settings.database_url))
+
+    return check
 
 
 def create_app(
@@ -22,8 +31,9 @@ def create_app(
 
     app = FastAPI(title=settings.service_name, version=settings.service_version)
     app.state.settings = settings
-    # Register real dependency checks here, e.g. {"postgres": db_ping}.
-    app.state.ready_checks = ready_checks or {}
+    app.state.ready_checks = (
+        ready_checks if ready_checks is not None else {"postgres": _postgres_check(settings)}
+    )
 
     @app.middleware("http")
     async def request_id(

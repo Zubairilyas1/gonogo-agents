@@ -1,8 +1,9 @@
 """Service settings. Everything comes from environment variables (ConfigMap / Secret in K8s)."""
 
+from datetime import timedelta
 from functools import lru_cache
 
-from pydantic import SecretStr
+from pydantic import Field, SecretStr
 from pydantic_settings import BaseSettings, SettingsConfigDict
 from sqlalchemy import URL
 
@@ -22,6 +23,15 @@ class Settings(BaseSettings):
     postgres_db: str = "gonogo"
     postgres_user: str = "gonogo"
     postgres_password: SecretStr = SecretStr("")
+
+    # Signing key for access tokens, from a Secret. The empty default is validated
+    # too, so a pod without JWT_SECRET fails at startup instead of using a weak key.
+    jwt_secret: SecretStr = Field(default=SecretStr(""), min_length=32, validate_default=True)
+    jwt_ttl_minutes: int = Field(default=60, ge=5, le=24 * 60)
+
+    @property
+    def jwt_ttl(self) -> timedelta:
+        return timedelta(minutes=self.jwt_ttl_minutes)
 
     @property
     def database_url(self) -> str:

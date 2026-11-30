@@ -22,4 +22,4 @@ COPY ${SERVICE_DIR}/migrations ./migrations
 USER 10001
 EXPOSE 8000
 # Migrate first (serialised by an advisory lock, so replicas can start together).
-CMD ["sh", "-c", "alembic upgrade head && exec uvicorn src.main:app --host 0.0.0.0 --port 8000"]
+CMD ["sh", "-c", "alembic upgrade head && exec uvicorn --factory src.main:create_app --host 0.0.0.0 --port 8000"]

@@ -7,10 +7,12 @@ from collections.abc import Awaitable, Callable
 
 from fastapi import FastAPI, Request, Response
 
-from .db.session import get_engine, ping
+from .db.session import get_engine, ping, session_factory
 from .health import ReadyCheck
 from .health import router as health_router
 from .logging_setup import configure_logging, request_id_var
+from .routes.auth import router as auth_router
+from .routes.profile import router as profile_router
 from .settings import Settings, get_settings
 
 logger = logging.getLogger(__name__)
@@ -31,6 +33,7 @@ def create_app(
 
     app = FastAPI(title=settings.service_name, version=settings.service_version)
     app.state.settings = settings
+    app.state.session_factory = session_factory(settings.database_url)
     app.state.ready_checks = (
         ready_checks if ready_checks is not None else {"postgres": _postgres_check(settings)}
     )
@@ -49,9 +52,7 @@ def create_app(
         return response
 
     app.include_router(health_router)
-    # app.include_router(<your module router>)
+    app.include_router(auth_router)
+    app.include_router(profile_router)
     logger.info("service started")
     return app
-
-
-app = create_app()

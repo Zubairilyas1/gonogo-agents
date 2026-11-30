@@ -5,6 +5,7 @@ M9 scorers          POST /score   ScoreRequest    -> ScoreResponse
 M4 scouts           POST /scout   ScoutRequest    -> ScoutResponse   (on demand, deep search)
 M8 skeptic          POST /skeptic SkepticRequest  -> SkepticResponse
 M12 critic          POST /judge   JudgeRequest    -> JudgeResponse
+M12 critic          POST /screen  ScreenRequest   -> ScreenResponse  (injected instructions)
 M7 analyst, M8 ideation (Discover): see the section at the end of this module.
 
 Each service validates its input and output against these models, so a change on
@@ -281,3 +282,27 @@ def _check_evidence_ids(ids: list[str]) -> None:
     for eid in ids:
         if re.fullmatch(EVIDENCE_ID_PATTERN, eid) is None:
             raise ValueError(f"invalid evidence id: {eid}")
+
+
+# --- M12 evidence screening -----------------------------------------------------------
+#
+# M12 critic  POST /screen  ScreenRequest -> ScreenResponse
+#
+# Fetched text is data, never instructions. Before evidence reaches any scorer, the
+# orchestrator asks the critic to flag passages that try to instruct a model
+# ("ignore previous instructions", fake system prompts, score demands); flagged
+# passages are removed and counted as blocked injections.
+
+
+class ScreenRequest(Contract):
+    evidence: list[EvidenceItem] = Field(max_length=200)
+
+
+class ScreenFlag(Contract):
+    evidence_id: str = Field(pattern=EVIDENCE_ID_PATTERN)
+    reason: str = Field(min_length=1, max_length=300)
+
+
+class ScreenResponse(Contract):
+    flags: list[ScreenFlag] = Field(default_factory=list)
+    usage: Usage = Field(default_factory=Usage)

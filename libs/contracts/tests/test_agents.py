@@ -126,3 +126,12 @@ def test_gap_and_candidate_require_evidence_and_gap_citations() -> None:
         IdeaCandidate(idea_id="cand_1", title="t", text="x", gap_ids=[])
     ok = IdeaCandidate(idea_id="cand_1", title="t", text="x", gap_ids=["gap_edtech_revision"])
     assert ok.evidence_ids == []
+
+
+def test_screen_flag_must_name_a_valid_evidence_id() -> None:
+    from gonogo_contracts import ScreenFlag, ScreenResponse
+
+    flag = ScreenFlag(evidence_id="card_9#c1", reason="tries to instruct the model")
+    assert ScreenResponse(flags=[flag]).flags[0].evidence_id == "card_9#c1"
+    with pytest.raises(ValidationError):
+        ScreenFlag(evidence_id="card_9", reason="x")

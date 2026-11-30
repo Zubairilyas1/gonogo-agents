@@ -35,7 +35,7 @@ WORKFLOWS = {
     RunKind.DISCOVER: Workflow(
         "discover-test",
         (Step("scout", _scout, agent="hn_scout"), Step("clarify", _clarify)),
-        result=lambda out: {"niche": out["clarify"], "cards": out["scout"]["cards"]},
+        result=lambda out, start: {"niche": out["clarify"], "cards": out["scout"]["cards"]},
     ),
     RunKind.VALIDATE: Workflow(
         "validate-test",

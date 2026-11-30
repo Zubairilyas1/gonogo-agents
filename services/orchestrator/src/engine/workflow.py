@@ -53,7 +53,7 @@ class Parallel:
 Node = Step | Parallel
 
 
-def _no_result(outputs: dict[str, Any]) -> dict[str, Any]:
+def _no_result(outputs: dict[str, Any], start: Any) -> dict[str, Any]:
     return {}
 
 
@@ -61,8 +61,8 @@ def _no_result(outputs: dict[str, Any]) -> dict[str, Any]:
 class Workflow:
     name: str
     nodes: tuple[Node, ...]
-    # Builds RunStatus.result from all step outputs when the run finishes.
-    result: Callable[[dict[str, Any]], dict[str, Any]] = field(default=_no_result)
+    # Builds RunStatus.result from all step outputs (and the run input) at the end.
+    result: Callable[[dict[str, Any], Any], dict[str, Any]] = field(default=_no_result)
 
     def __post_init__(self) -> None:
         names = [s.name for n in self.nodes for s in (n.steps if isinstance(n, Parallel) else (n,))]

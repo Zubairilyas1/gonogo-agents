@@ -56,6 +56,11 @@ async def test_full_run_produces_the_worked_example_verdict() -> None:
         70.5,
     )
     assert verdict.idea_id == "iv_1" and verdict.run_id == "run_v"
+    assert record.status.result is not None
+    assert (record.status.result["idea_version_id"], record.status.result["profile_version"]) == (
+        "iv_1",
+        1,
+    )
     assert len(verdict.scores) == 6
     assert record.outputs["deep_search"] is None and scouts.calls == 0  # evidence was enough
     # Four scorers ran; only the feasibility scorer saw the profile.

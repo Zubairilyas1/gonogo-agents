@@ -283,10 +283,14 @@ def build_validate(agents: Agents, settings: ValidateSettings | None = None) -> 
             "judgements": [j.model_dump(mode="json") for j in judged.judgements],
         }
 
-    def result(outputs: dict[str, Any]) -> dict[str, Any]:
+    def result(outputs: dict[str, Any], start: StartRun) -> dict[str, Any]:
+        # The gateway stores the verdict against this idea version and profile version.
         return {
             "verdict": outputs["challenge"]["verdict"],
             "challenge": outputs["challenge"]["judgements"],
+            "idea_version_id": start.idea_version_id,
+            "profile_version": start.profile_version,
+            "clarified": (outputs.get("clarify") or {}).get("asked", []),
         }
 
     return Workflow(

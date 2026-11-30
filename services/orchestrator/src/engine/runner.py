@@ -270,7 +270,7 @@ class Runner:
             record.next_index = index + 1
             await self.store.save(record)  # resume point: this node is done
 
-        result = workflow.result(record.outputs)
+        result = workflow.result(record.outputs, record.start)
         await self._set_state(record, RunState.DONE, result=result)
         await self.emit(record, RunEventType.RESULT, "result ready", "supervisor", result)
         await self.emit(record, RunEventType.DONE, "done", agent="supervisor")

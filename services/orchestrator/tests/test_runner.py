@@ -90,7 +90,7 @@ async def test_outputs_flow_to_later_steps_and_build_the_result() -> None:
     wf = Workflow(
         "w",
         (Step("first", first), Step("second", second)),
-        result=lambda outputs: {"answer": outputs["second"]},
+        result=lambda outputs, start: {"answer": outputs["second"]},
     )
     record = await runner.run(make_record(), wf)
     assert record.status.result == {"answer": 21}

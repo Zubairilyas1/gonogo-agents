@@ -1,8 +1,10 @@
 """Start Discover/Validate runs and follow them. The orchestrator does the work;
 the gateway checks the user, records the run, and forwards."""
 
+import logging
 import uuid
 from dataclasses import dataclass
+from typing import Any
 
 from gonogo_contracts import (
     MAX_IDEA_TEXT,
@@ -28,6 +30,9 @@ from ..repositories.runs import RunRepository
 from ..schemas import ChallengeRequest, WhatIfRequest
 from .ideas import IdeaNotFound, NoVerdictYet
 from .profiles import FIELDS
+
+
+logger = logging.getLogger(__name__)
 
 
 class ProfileRequired(Exception):
@@ -210,7 +215,28 @@ class RunService:
         row = self.owned(user_id, run_id)
         status = self.orchestrator.status(run_id)
         self.runs.update_progress(row, index_status(status.state), status.spend_usd)
+        if status.state == RunState.DONE and status.result:
+            self._store_verdict(row, status.result)
         return status
+
+    def _store_verdict(self, row: TraceIndex, result: dict[str, Any]) -> None:
+        """Save a finished run's verdict once, so history, compare and the verdict
+        cache can serve it. Only for an idea version of this run's own idea.
+        """
+        if "verdict" not in result or self.runs.verdict_stored(row.run_id):
+            return
+        try:
+            version_id = uuid.UUID(str(result["idea_version_id"]))
+            profile_version = int(result["profile_version"])
+            verdict = Verdict.model_validate(result["verdict"])
+        except (KeyError, ValueError) as exc:
+            logger.warning("unusable run result", extra={"run_id": row.run_id, "error": str(exc)})
+            return
+        version = self.runs.idea_version(version_id)
+        if version is None or version.idea_id != row.idea_id:
+            logger.warning("run result for a foreign idea version", extra={"run_id": row.run_id})
+            return
+        self.runs.add_verdict(version_id, row.run_id, profile_version, verdict)
 
     def answer(self, user_id: uuid.UUID, run_id: str, answer: RunAnswer) -> RunStatus:
         self.owned(user_id, run_id)

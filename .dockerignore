@@ -1,0 +1,26 @@
+# Build context is the repo root; keep images small and free of secrets.
+.git
+.github
+.venv
+**/__pycache__
+**/*.pyc
+**/.pytest_cache
+**/.mypy_cache
+**/.ruff_cache
+**/*.egg-info
+**/node_modules
+**/tests
+.env
+*.env
+!.env.example
+kubeconfig*
+*.pem
+*.key
+*.pdf
+docs
+k8s
+eval
+jobs/finetune/outputs
+models
+data
+traces

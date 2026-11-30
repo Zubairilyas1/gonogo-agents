@@ -1,0 +1,30 @@
+name: Task
+description: A task from the work plan (Zxx / Sxx)
+title: "Zxx/Sxx: "
+body:
+  - type: input
+    id: task
+    attributes:
+      label: Task id
+      placeholder: Z07
+    validations:
+      required: true
+  - type: dropdown
+    id: module
+    attributes:
+      label: Module
+      options: [M1, M2, M3, M4, M5, M6, M6i, M7, M8, M9, M10, M11, M12, M13, M14, Shared, Docs]
+    validations:
+      required: true
+  - type: textarea
+    id: what
+    attributes:
+      label: What to do
+    validations:
+      required: true
+  - type: textarea
+    id: done
+    attributes:
+      label: Done when
+    validations:
+      required: true

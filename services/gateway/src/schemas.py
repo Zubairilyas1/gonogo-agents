@@ -48,3 +48,60 @@ class ProfileIn(_Body):
 class ProfileOut(StudentProfile):
     version: int = Field(ge=1, description="Increments on every change")
     updated_at: datetime
+
+
+class VerdictSummary(_Body):
+    verdict: str
+    stability: str
+    score: float | None
+    confidence: float
+    profile_version: int
+    rubrics_version: str
+    created_at: datetime
+
+
+class IdeaSummary(_Body):
+    id: uuid.UUID
+    title: str
+    source: str
+    created_at: datetime
+    latest_version: int | None
+    verdict: VerdictSummary | None = Field(description="Latest verdict on the latest version")
+
+
+class IdeasPage(_Body):
+    items: list[IdeaSummary]
+    total: int
+    limit: int
+    offset: int
+
+
+class VersionOut(_Body):
+    version: int
+    text: str
+    profile_version: int
+    created_at: datetime
+    verdict: VerdictSummary | None
+
+
+class CompareSide(_Body):
+    idea_id: uuid.UUID
+    title: str
+    version: int
+    verdict: str
+    stability: str
+    score: float | None
+    confidence: float
+
+
+class DimensionDiff(_Body):
+    dimension: str
+    a: float | None
+    b: float | None
+    delta: float | None = Field(description="b - a; None if either side abstained")
+
+
+class CompareOut(_Body):
+    a: CompareSide
+    b: CompareSide
+    dimensions: list[DimensionDiff]

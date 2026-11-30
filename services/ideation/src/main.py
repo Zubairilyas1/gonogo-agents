@@ -12,6 +12,7 @@ from gonogo_llm import LLMClient, client_from_env
 
 from .agents.gap_analyst import GapAnalyst
 from .agents.ideator import Ideator
+from .agents.skeptic import Skeptic
 from .health import ReadyCheck
 from .health import router as health_router
 from .logging_setup import configure_logging, request_id_var
@@ -33,12 +34,14 @@ def create_app(
     # Fail fast: a missing prompt file must stop the pod, not fail every request.
     ideator_prompt = load_prompt(settings.prompts_dir, settings.ideator_prompt)
     gap_prompt = load_prompt(settings.prompts_dir, settings.gap_analyst_prompt)
+    skeptic_prompt = load_prompt(settings.prompts_dir, settings.skeptic_prompt)
 
     app = FastAPI(title=settings.service_name, version=settings.service_version)
     app.state.settings = settings
     app.state.ready_checks = ready_checks or {}
     app.state.ideator = Ideator(llm, ideator_prompt, settings.max_missing_skills)
     app.state.gap_analyst = GapAnalyst(llm, gap_prompt)
+    app.state.skeptic = Skeptic(llm, skeptic_prompt)
 
     @app.middleware("http")
     async def request_id(
@@ -55,5 +58,8 @@ def create_app(
 
     app.include_router(health_router)
     app.include_router(ideation_router)
-    logger.info("service started", extra={"prompts": [ideator_prompt.tag, gap_prompt.tag]})
+    logger.info(
+        "service started",
+        extra={"prompts": [ideator_prompt.tag, gap_prompt.tag, skeptic_prompt.tag]},
+    )
     return app

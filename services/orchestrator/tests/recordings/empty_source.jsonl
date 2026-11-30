@@ -1,4 +1,5 @@
 // hand-authored from the contracts until real services exist; see build.py
+{"service": "critic", "path": "/rail", "body": {"allowed": true, "reason": ""}}
 {"service": "kb", "path": "/search", "body": {"items": []}}
 {"service": "scouts", "path": "/scout", "body": {"pages_fetched": 0, "cards_added": 0, "usage": {"tokens_in": 0, "tokens_out": 0, "cost_usd": 0.0, "model": null, "fallback": false}}}
 {"service": "kb", "path": "/search", "body": {"items": []}}

@@ -227,3 +227,34 @@ def test_parse_number_reads_free_text() -> None:
     assert parse_number("about 1,200 hours") == 1200.0
     assert parse_number("3.5") == 3.5
     assert parse_number("no idea") is None
+
+
+# --- input rail (M12) ------------------------------------------------------------------
+
+
+async def test_blocked_idea_text_ends_the_run_before_any_search() -> None:
+    from dataclasses import replace
+
+    from .fake_agents import FakeCritic
+
+    bundle, kb, _, scorers = agents()
+    bundle = replace(bundle, critic=FakeCritic(accept=False, block="prompt injection: jailbreak"))
+    runner, _, events, tracer, _ = make_runner()
+    record = await runner.run(validate_record(), build_validate(bundle))
+    assert record.status.state == RunState.BLOCKED
+    assert record.status.error == "blocked by input rail: prompt injection: jailbreak"
+    assert kb.queries == [] and scorers.requests == []
+    assert (await events.read("run_v", -1))[-1].type.value == "done"
+    assert tracer.records[-1].output == "blocked"
+
+
+async def test_idea_text_goes_through_the_rail_as_an_idea() -> None:
+    from .fake_agents import FakeCritic
+
+    bundle, *_ = agents()
+    runner, *_ = make_runner()
+    await runner.run(validate_record(), build_validate(bundle))
+    critic = bundle.critic
+    assert isinstance(critic, FakeCritic)
+    assert critic.railed[0].field == "idea"
+    assert critic.railed[0].text.startswith("Study planner\n")

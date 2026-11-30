@@ -176,3 +176,26 @@ def test_short_reason_for_insufficient_evidence() -> None:
         versions=Versions(engine="m11@v1", rubrics="r1", profile_weights="w1"),
     )
     assert short_reason(verdict) == "2 more independent source(s)"
+
+
+async def test_blocked_niche_stops_discover_before_the_analyst() -> None:
+    from .fake_agents import FakeCritic
+
+    analyst = FakeAnalyst()
+    blocked = bundle(
+        FakeIdeation([]), analyst=analyst, critic=FakeCritic(accept=False, block="off-topic: chat")
+    )
+    record = await _run(blocked)
+    assert record.status.state == RunState.BLOCKED
+    assert analyst.calls == 0
+
+
+async def test_no_niche_means_no_rail_call() -> None:
+    from .fake_agents import FakeCritic
+
+    critic = FakeCritic(accept=False)
+    record = await _run(
+        bundle(FakeIdeation([[candidate("Planner")]]), critic=critic),
+        discover_record(count=1, niche=None),
+    )
+    assert record.status.state == RunState.DONE and critic.railed == []

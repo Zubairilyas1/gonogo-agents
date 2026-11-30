@@ -35,6 +35,8 @@ from gonogo_contracts import (
     Judgement,
     JudgeRequest,
     JudgeResponse,
+    RailRequest,
+    RailResponse,
     ScoreRequest,
     ScoreResponse,
     ScorerName,
@@ -160,10 +162,20 @@ class FakeSkeptic:
 
 
 class FakeCritic:
-    def __init__(self, accept: bool, flag: dict[str, str] | None = None) -> None:
+    def __init__(
+        self, accept: bool, flag: dict[str, str] | None = None, block: str | None = None
+    ) -> None:
         self.accept = accept
+        self.block = block  # rail rejects every text with this reason
+        self.railed: list[RailRequest] = []
         self.flag = flag or {}  # evidence id -> reason, for screen
         self.screened: list[list[str]] = []
+
+    async def rail(self, req: RailRequest) -> RailResponse:
+        self.railed.append(req)
+        if self.block:
+            return RailResponse(allowed=False, reason=self.block)
+        return RailResponse(allowed=True)
 
     async def screen(self, req: ScreenRequest) -> ScreenResponse:
         self.screened.append([e.evidence_id for e in req.evidence])

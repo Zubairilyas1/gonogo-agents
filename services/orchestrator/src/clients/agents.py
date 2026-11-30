@@ -21,6 +21,8 @@ from gonogo_contracts import (
     IdeateResponse,
     JudgeRequest,
     JudgeResponse,
+    RailRequest,
+    RailResponse,
     ScoreRequest,
     ScoreResponse,
     ScoutRequest,
@@ -60,6 +62,8 @@ class Critic(Protocol):
     async def judge(self, req: JudgeRequest) -> JudgeResponse: ...
 
     async def screen(self, req: ScreenRequest) -> ScreenResponse: ...
+
+    async def rail(self, req: RailRequest) -> RailResponse: ...
 
 
 class VerdictEngine(Protocol):
@@ -151,6 +155,9 @@ class HttpCritic:
 
     async def screen(self, req: ScreenRequest) -> ScreenResponse:
         return await self._s.post("/screen", req, ScreenResponse)
+
+    async def rail(self, req: RailRequest) -> RailResponse:
+        return await self._s.post("/rail", req, RailResponse)
 
 
 class HttpVerdictEngine:

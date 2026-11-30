@@ -1,25 +1,11 @@
 import pytest
 from fastapi.testclient import TestClient
 from pydantic import SecretStr
-from sqlalchemy import make_url
 
 from src.main import create_app
 from src.settings import Settings
 
-from .conftest import TEST_DATABASE_URL
-
-
-def _settings(**overrides: object) -> Settings:
-    url = make_url(TEST_DATABASE_URL or "postgresql+psycopg://u:p@localhost:5432/db")
-    data: dict[str, object] = {
-        "postgres_host": url.host,
-        "postgres_port": url.port,
-        "postgres_db": url.database,
-        "postgres_user": url.username,
-        "postgres_password": SecretStr(url.password or ""),
-        "ready_check_timeout": 2.0,
-    }
-    return Settings.model_validate({**data, **overrides})
+from .conftest import make_settings
 
 
 def test_database_url_is_built_from_parts() -> None:
@@ -37,7 +23,7 @@ def test_database_url_is_built_from_parts() -> None:
 
 @pytest.mark.db
 def test_ready_when_postgres_is_up() -> None:
-    client = TestClient(create_app(_settings()))
+    client = TestClient(create_app(make_settings()))
     r = client.get("/ready")
     assert r.status_code == 200
     assert r.json()["checks"] == {"postgres": True}
@@ -46,7 +32,9 @@ def test_ready_when_postgres_is_up() -> None:
 @pytest.mark.db
 def test_not_ready_when_postgres_is_down() -> None:
     client = TestClient(
-        create_app(_settings(postgres_host="127.0.0.1", postgres_port=1, ready_check_timeout=1.0))
+        create_app(
+            make_settings(postgres_host="127.0.0.1", postgres_port=1, ready_check_timeout=1.0)
+        )
     )
     r = client.get("/ready")
     assert r.status_code == 503

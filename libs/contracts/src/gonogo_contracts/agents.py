@@ -1,0 +1,173 @@
+"""Contracts between the orchestrator (M3) and the agent services it calls.
+
+M6 knowledge base   POST /search  SearchRequest   -> SearchResponse
+M9 scorers          POST /score   ScoreRequest    -> ScoreResponse
+M4 scouts           POST /scout   ScoutRequest    -> ScoutResponse   (on demand, deep search)
+M8 skeptic          POST /skeptic SkepticRequest  -> SkepticResponse
+M12 critic          POST /judge   JudgeRequest    -> JudgeResponse
+
+Each service validates its input and output against these models, so a change on
+one side fails tests on the other instead of failing at run time.
+"""
+
+from datetime import date
+from enum import StrEnum
+from typing import Any
+
+from pydantic import Field, model_validator
+
+from .common import Contract, Dimension
+from .knowledge import EvidenceItem
+from .profile import StudentProfile
+from .runs import ChallengeInput, ValidateInput
+from .scoring import DimensionScore
+from .verdict import Verdict
+
+# --- M6 search ----------------------------------------------------------------------
+
+
+class SearchFilters(Contract):
+    niches: list[str] = Field(default_factory=list)
+    sources: list[str] = Field(default_factory=list, examples=[["hackernews", "github"]])
+    since: date | None = None
+
+
+class SearchRequest(Contract):
+    query: str = Field(min_length=1, max_length=2000)
+    k: int = Field(default=12, ge=1, le=50)
+    filters: SearchFilters = Field(default_factory=SearchFilters)
+
+
+class SearchResponse(Contract):
+    items: list[EvidenceItem] = Field(description="Ranked, best first")
+
+
+# --- M9 scorers ---------------------------------------------------------------------
+
+
+class ScorerName(StrEnum):
+    """The four parallel scorers of Description M9."""
+
+    DEMAND_PAIN = "demand_pain"
+    COMPETITION_DIFFERENTIATION = "competition_differentiation"
+    FEASIBILITY = "feasibility"  # feasibility for this student, and learning value
+    RISK = "risk"
+
+
+SCORER_DIMENSIONS: dict[ScorerName, tuple[Dimension, ...]] = {
+    ScorerName.DEMAND_PAIN: (Dimension.DEMAND_PAIN,),
+    ScorerName.COMPETITION_DIFFERENTIATION: (Dimension.COMPETITION, Dimension.DIFFERENTIATION),
+    ScorerName.FEASIBILITY: (Dimension.FEASIBILITY, Dimension.LEARNING),
+    ScorerName.RISK: (Dimension.RISK,),
+}
+
+
+class Usage(Contract):
+    tokens_in: int = Field(default=0, ge=0)
+    tokens_out: int = Field(default=0, ge=0)
+    cost_usd: float = Field(default=0.0, ge=0)
+    model: str | None = None
+    fallback: bool = False
+
+
+class Unknown(Contract):
+    """Something a scorer could not pin down, with a plausible range (for Clarify)."""
+
+    field: str = Field(description='"estimated_hours" or a dimension name')
+    low: float
+    high: float
+    question: str = Field(min_length=1, max_length=300)
+
+    @model_validator(mode="after")
+    def _range(self) -> "Unknown":
+        if self.low > self.high:
+            raise ValueError("low must not exceed high")
+        allowed = {"estimated_hours", *(d.value for d in Dimension)}
+        if self.field not in allowed:
+            raise ValueError(f"unknown field {self.field!r}")
+        return self
+
+
+class ScoreRequest(Contract):
+    """Only the feasibility scorer gets the profile. The others must not depend on it,
+    so their scores can be reused when the student edits their profile."""
+
+    scorer: ScorerName
+    idea: ValidateInput
+    profile: StudentProfile | None = None
+    evidence: list[EvidenceItem]
+    rubrics_version: str = Field(min_length=1, examples=["r1"])
+
+    @model_validator(mode="after")
+    def _profile_only_for_feasibility(self) -> "ScoreRequest":
+        needs = self.scorer == ScorerName.FEASIBILITY
+        if needs and self.profile is None:
+            raise ValueError("the feasibility scorer needs the profile")
+        if not needs and self.profile is not None:
+            raise ValueError(f"the {self.scorer.value} scorer must not receive the profile")
+        return self
+
+
+class ScoreResponse(Contract):
+    scorer: ScorerName
+    scores: list[DimensionScore]
+    features: dict[str, Any] = Field(default_factory=dict, description="Computed numbers")
+    estimated_hours: float | None = Field(default=None, ge=0, description="Feasibility scorer")
+    blockers: list[str] = Field(default_factory=list, description="Risk scorer")
+    duplicate_of: str | None = Field(default=None, description="Competition scorer")
+    unknowns: list[Unknown] = Field(default_factory=list)
+    usage: Usage = Field(default_factory=Usage)
+
+    @model_validator(mode="after")
+    def _covers_its_dimensions(self) -> "ScoreResponse":
+        got = sorted(s.dimension.value for s in self.scores)
+        want = sorted(d.value for d in SCORER_DIMENSIONS[self.scorer])
+        if got != want:
+            raise ValueError(f"scorer {self.scorer.value} must score {want}, got {got}")
+        if self.scorer == ScorerName.FEASIBILITY and self.estimated_hours is None:
+            raise ValueError("the feasibility scorer must estimate hours")
+        return self
+
+
+# --- M4 scouts (on demand) ------------------------------------------------------------
+
+
+class ScoutRequest(Contract):
+    query: str = Field(min_length=1, max_length=2000)
+    max_pages: int = Field(default=40, ge=1, le=200)
+
+
+class ScoutResponse(Contract):
+    pages_fetched: int = Field(ge=0)
+    cards_added: int = Field(ge=0)
+    usage: Usage = Field(default_factory=Usage)
+
+
+# --- M8 skeptic and M12 critic (challenge) --------------------------------------------
+
+
+class SkepticRequest(Contract):
+    idea: ValidateInput
+    verdict: Verdict
+    evidence: list[EvidenceItem]
+
+
+class SkepticResponse(Contract):
+    objections: list[ChallengeInput] = Field(max_length=10)
+    usage: Usage = Field(default_factory=Usage)
+
+
+class Judgement(Contract):
+    claim: ChallengeInput
+    accepted: bool = Field(description="True if the objection is backed by the cited evidence")
+    reason: str = ""
+
+
+class JudgeRequest(Contract):
+    claims: list[ChallengeInput]
+    evidence: list[EvidenceItem]
+
+
+class JudgeResponse(Contract):
+    judgements: list[Judgement]
+    usage: Usage = Field(default_factory=Usage)

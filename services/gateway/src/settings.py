@@ -36,6 +36,13 @@ class Settings(BaseSettings):
     rubrics_version: str = Field(default="r1", min_length=1)
     engine_version: str = Field(default="m11@v1", min_length=1)
 
+    # Abuse protection. Per IP on login/register (slows password guessing), per user
+    # elsewhere. X-Forwarded-For is only trusted when running behind our own ingress.
+    rate_limit_ip_per_min: int = Field(default=10, ge=1)
+    rate_limit_user_per_min: int = Field(default=60, ge=1)
+    trust_forwarded_for: bool = False
+    max_body_bytes: int = Field(default=64 * 1024, ge=1024)
+
     @property
     def jwt_ttl(self) -> timedelta:
         return timedelta(minutes=self.jwt_ttl_minutes)

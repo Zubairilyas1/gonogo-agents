@@ -13,6 +13,7 @@ from .db.session import get_engine, ping, session_factory
 from .health import ReadyCheck
 from .health import router as health_router
 from .logging_setup import configure_logging, request_id_var
+from .ratelimit import BodySizeLimit, RateLimiter
 from .routes.auth import router as auth_router
 from .routes.profile import router as profile_router
 from .routes.verdicts import router as verdicts_router
@@ -44,6 +45,8 @@ def create_app(
         settings.redis_url, socket_timeout=0.5, socket_connect_timeout=0.5
     )
     app.state.verdict_cache = VerdictCache(client, settings.verdict_cache_ttl_s)
+    app.state.rate_limiter = RateLimiter(client)
+    app.add_middleware(BodySizeLimit, max_bytes=settings.max_body_bytes)
     app.state.ready_checks = (
         ready_checks if ready_checks is not None else {"postgres": _postgres_check(settings)}
     )

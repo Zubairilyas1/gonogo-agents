@@ -57,6 +57,16 @@ Enum columns use CHECK constraints built from `gonogo_contracts`, so the databas
 rejects anything the contracts would reject. Every foreign key is indexed, and every
 user-owned history table has a `(user_id, created_at)` index.
 
+## Abuse protection
+
+- Rate limits in Redis (fixed one-minute windows, shared by all replicas):
+  `RATE_LIMIT_IP_PER_MIN` (10) per IP on `/auth/*` to slow password guessing, and
+  `RATE_LIMIT_USER_PER_MIN` (60) per user on everything that needs a login.
+  Over the limit: `429` with `Retry-After`. If Redis is down, requests are allowed.
+- `X-Forwarded-For` is used only when `TRUST_FORWARDED_FOR=true` (behind our ingress),
+  so a client cannot reset its budget by spoofing the header.
+- Bodies over `MAX_BODY_BYTES` (64 KB) get `413`, including chunked uploads.
+
 ## Verdict cache
 
 Key: `verdict:{idea_version_id}:{profile_version}:{rubric_version}:{engine_version}`, TTL

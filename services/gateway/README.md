@@ -1,0 +1,62 @@
+# gateway (M1 API + M2 persistence)
+
+The only entrance to the system: auth, profile, ideas, verdict history and approvals.
+Owns the Postgres application tables (Guide Section 2, Figure 1).
+
+## Layout
+
+```
+src/
+  db/            SQLAlchemy models, base (naming convention), session handling
+  main.py        app factory, probes
+  settings.py    env vars only (POSTGRES_*; password from a Secret)
+migrations/      Alembic (runs on container start)
+tests/
+```
+
+Routes, services and repositories (layered as in Assignment 1) are added with the
+auth and profile endpoints.
+
+## Tables
+
+| Table | Holds |
+|---|---|
+| users | email (lowercase, unique), password hash |
+| profiles | StudentProfile fields + `version` (bumped on every change, part of cache keys) |
+| ideas | user's ideas, `source` own or generated |
+| idea_versions | idea text per version, profile version used |
+| verdicts | M11 result per version: label, stability, score, confidence, versions, full JSON |
+| dimension_scores | six scores per verdict, evidence ids, rubric version, abstained |
+| approvals | human decisions on actions above budget |
+| traces_index | one row per run: cost, latency, status, path to `traces/<run_id>.jsonl` |
+| conversations | chat turns per idea |
+
+Enum columns use CHECK constraints built from `gonogo_contracts`, so the database
+rejects anything the contracts would reject. Every foreign key is indexed, and every
+user-owned history table has a `(user_id, created_at)` index.
+
+## Migrations
+
+The container runs `alembic upgrade head` before starting the API. A Postgres advisory
+lock makes concurrent replicas wait for each other instead of migrating twice.
+
+```bash
+cd services/gateway
+alembic upgrade head                      # uses POSTGRES_* env vars
+alembic -x url=postgresql+psycopg://... downgrade base
+alembic revision --autogenerate -m "..."  # after changing a model; review the file
+```
+
+`tests/test_migrations.py` fails if a model changes without a matching migration.
+
+## Tests
+
+```bash
+docker run -d --name gonogo-testdb -e POSTGRES_USER=gonogo -e POSTGRES_PASSWORD=gonogo \
+  -e POSTGRES_DB=gonogo_test -p 55432:5432 postgres:16.6
+export TEST_DATABASE_URL=postgresql+psycopg://gonogo:gonogo@localhost:55432/gonogo_test
+cd services/gateway && pytest -q
+```
+
+Without `TEST_DATABASE_URL` the database tests are skipped. The test database is wiped
+before each database test, so never point it at real data.

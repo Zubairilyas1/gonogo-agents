@@ -43,7 +43,7 @@ def test_missing_dimension_is_an_error() -> None:
     w = Weights(
         demand_pain=15, competition=15, differentiation=15, feasibility=25, risk=10, learning=20
     )
-    partial = {d: v for d, v in EXAMPLE.items() if d != D.RISK}
+    partial: dict[Dimension, float] = {d: v for d, v in EXAMPLE.items() if d != D.RISK}
     with pytest.raises(ValueError, match="risk"):
         weighted_score(partial, w)
 

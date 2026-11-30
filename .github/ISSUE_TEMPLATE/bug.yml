@@ -1,0 +1,28 @@
+name: Bug
+description: Something does not work as specified
+labels: [bug]
+body:
+  - type: input
+    id: module
+    attributes:
+      label: Module / service
+      placeholder: services/verdict
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: Expected vs actual
+    validations:
+      required: true
+  - type: textarea
+    id: logs
+    attributes:
+      label: Logs / run id / trace
+      render: text

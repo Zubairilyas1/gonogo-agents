@@ -11,6 +11,7 @@ import httpx
 from fastapi import FastAPI, Request, Response
 from gonogo_llm import LLMClient, client_from_env
 
+from .challenge import ChallengeJudge
 from .claims import ClaimChecker
 from .evidence import EvidenceLookup, HttpEvidenceLookup
 from .guards import InjectionScreen, InputRail
@@ -52,6 +53,7 @@ def create_app(
         llm, rail_prompt, metrics, settings.rail_max_chars, settings.rail_topic_check
     )
     app.state.screen = InjectionScreen(metrics)
+    app.state.judge = ChallengeJudge(app.state.checker, metrics)
 
     @app.middleware("http")
     async def request_id(

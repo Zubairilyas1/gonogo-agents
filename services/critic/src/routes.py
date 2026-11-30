@@ -4,6 +4,8 @@ from fastapi import APIRouter, HTTPException, Request, status
 from gonogo_contracts import (
     CheckRequest,
     CheckResponse,
+    JudgeRequest,
+    JudgeResponse,
     RailRequest,
     RailResponse,
     ScreenRequest,
@@ -11,6 +13,7 @@ from gonogo_contracts import (
 )
 from gonogo_llm import LLMOutputError
 
+from .challenge import ChallengeJudge
 from .claims import ClaimChecker
 from .guards import InjectionScreen, InputRail
 
@@ -47,3 +50,13 @@ async def screen(body: ScreenRequest, request: Request) -> ScreenResponse:
     """Flag fetched evidence passages that try to instruct a model."""
     screener: InjectionScreen = request.app.state.screen
     return screener.screen(body)
+
+
+@router.post("/judge", response_model=JudgeResponse)
+async def judge(body: JudgeRequest, request: Request) -> JudgeResponse:
+    """Accept or discard challenge objections by checking their evidence (U9)."""
+    challenge: ChallengeJudge = request.app.state.judge
+    try:
+        return await challenge.judge(body)
+    except LLMOutputError as exc:
+        raise _model_failed(exc) from exc

@@ -70,6 +70,7 @@ def get_run_service(request: Request, session: SessionDep) -> RunService:
     return RunService(
         runs=RunRepository(session),
         profiles=ProfileRepository(session),
+        ideas=IdeaRepository(session),
         orchestrator=orchestrator,
     )
 

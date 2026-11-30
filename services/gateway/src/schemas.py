@@ -2,10 +2,11 @@
 
 import uuid
 from datetime import datetime
-from typing import Literal
+from typing import Annotated, Literal
 
-from gonogo_contracts import Compute, Goal, StudentProfile
-from pydantic import BaseModel, ConfigDict, EmailStr, Field
+from gonogo_contracts import Compute, Dimension, Goal, StudentProfile
+from gonogo_contracts.common import EVIDENCE_ID_PATTERN
+from pydantic import BaseModel, ConfigDict, EmailStr, Field, model_validator
 
 
 class _Body(BaseModel):
@@ -105,3 +106,28 @@ class CompareOut(_Body):
     a: CompareSide
     b: CompareSide
     dimensions: list[DimensionDiff]
+
+
+class ChallengeRequest(_Body):
+    version: int | None = Field(default=None, ge=1, description="Default: latest version")
+    dimension: Dimension
+    claim: str = Field(min_length=1, max_length=500)
+    evidence_ids: list[Annotated[str, Field(pattern=EVIDENCE_ID_PATTERN)]] = Field(
+        default_factory=list, max_length=20
+    )
+
+
+class WhatIfRequest(_Body):
+    """Apply one change and re-validate as a new version: pick a suggestion or write one."""
+
+    from_version: int | None = Field(default=None, ge=1, description="Default: latest version")
+    option: int | None = Field(
+        default=None, ge=0, description="Index into the verdict's what_would_make_go list"
+    )
+    change: str | None = Field(default=None, min_length=1, max_length=500)
+
+    @model_validator(mode="after")
+    def _exactly_one(self) -> "WhatIfRequest":
+        if (self.option is None) == (self.change is None):
+            raise ValueError("give exactly one of option or change")
+        return self

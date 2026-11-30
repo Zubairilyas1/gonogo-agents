@@ -10,6 +10,7 @@ from collections.abc import Awaitable, Callable
 from fastapi import FastAPI, Request, Response
 from gonogo_llm import LLMClient, client_from_env
 
+from .agents.gap_analyst import GapAnalyst
 from .agents.ideator import Ideator
 from .health import ReadyCheck
 from .health import router as health_router
@@ -31,11 +32,13 @@ def create_app(
     llm = llm or client_from_env()
     # Fail fast: a missing prompt file must stop the pod, not fail every request.
     ideator_prompt = load_prompt(settings.prompts_dir, settings.ideator_prompt)
+    gap_prompt = load_prompt(settings.prompts_dir, settings.gap_analyst_prompt)
 
     app = FastAPI(title=settings.service_name, version=settings.service_version)
     app.state.settings = settings
     app.state.ready_checks = ready_checks or {}
     app.state.ideator = Ideator(llm, ideator_prompt, settings.max_missing_skills)
+    app.state.gap_analyst = GapAnalyst(llm, gap_prompt)
 
     @app.middleware("http")
     async def request_id(
@@ -52,5 +55,5 @@ def create_app(
 
     app.include_router(health_router)
     app.include_router(ideation_router)
-    logger.info("service started", extra={"prompts": [ideator_prompt.tag]})
+    logger.info("service started", extra={"prompts": [ideator_prompt.tag, gap_prompt.tag]})
     return app

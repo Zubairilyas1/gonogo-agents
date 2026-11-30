@@ -53,3 +53,33 @@ class OrchestratorClient:
         if r.status_code >= 400:
             raise OrchestratorUnavailable(f"{r.status_code} from orchestrator")
         return RunStatus.model_validate_json(r.content)
+
+
+class OrchestratorEvents:
+    """Streams GET /runs/{id}/events (Server-Sent Events) from the orchestrator."""
+
+    def __init__(
+        self, base_url: str, connect_timeout_s: float, transport: httpx.AsyncBaseTransport | None
+    ) -> None:
+        # No read timeout: a run can be quiet for a while between events.
+        timeout = httpx.Timeout(connect=connect_timeout_s, read=None, write=10.0, pool=10.0)
+        self._http = httpx.AsyncClient(base_url=base_url, timeout=timeout, transport=transport)
+
+    async def aclose(self) -> None:
+        await self._http.aclose()
+
+    async def open(self, run_id: str, after: int | None) -> httpx.Response:
+        """Open the upstream stream. The caller must close the returned response."""
+        params = {"after": str(after)} if after is not None else {}
+        request = self._http.build_request("GET", f"/runs/{run_id}/events", params=params)
+        try:
+            response = await self._http.send(request, stream=True)
+        except httpx.HTTPError as exc:
+            raise OrchestratorUnavailable(str(exc)) from exc
+        if response.status_code == 404:
+            await response.aclose()
+            raise UpstreamRunNotFound(run_id)
+        if response.status_code >= 400:
+            await response.aclose()
+            raise OrchestratorUnavailable(f"{response.status_code} from orchestrator")
+        return response

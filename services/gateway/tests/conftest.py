@@ -99,7 +99,10 @@ def client(
 
     Base.metadata.create_all(engine)
     app = create_app(
-        make_settings(), redis_client=fake_redis, orchestrator_transport=orchestrator.transport()
+        make_settings(),
+        redis_client=fake_redis,
+        orchestrator_transport=orchestrator.transport(),
+        orchestrator_async_transport=orchestrator.transport(),
     )
     with TestClient(app) as c:
         yield c

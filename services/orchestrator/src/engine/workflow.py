@@ -29,6 +29,9 @@ class Step:
     # Run only if this returns True for the outputs so far; otherwise the step is
     # skipped and its output is None (so no approval is asked for unneeded work).
     when: Callable[[dict[str, Any]], bool] | None = None
+    # Inputs that fully determine the output. Set means a step whose inputs (and
+    # the versions in force) are unchanged reuses its cached output: no call, no cost.
+    cache_key: Callable[[dict[str, Any], Any], Any] | None = None
 
     def __post_init__(self) -> None:
         if self.retries < 0 or self.timeout_s <= 0 or self.backoff_s < 0:

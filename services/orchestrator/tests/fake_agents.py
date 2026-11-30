@@ -172,7 +172,8 @@ def real_verdict_engine() -> HttpVerdictEngine:
         spec.loader.exec_module(module)
     app = importlib.import_module("verdict_src.main").create_app()
     transport = httpx.ASGITransport(app=app)
-    return HttpVerdictEngine(HttpService("verdict", "http://verdict", 10.0, transport))
+    client = httpx.AsyncClient(transport=transport, timeout=10.0)
+    return HttpVerdictEngine(HttpService("verdict", "http://verdict", client))
 
 
 def agents(

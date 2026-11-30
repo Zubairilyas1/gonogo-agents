@@ -65,6 +65,15 @@ def current_evidence(outputs: dict[str, Any]) -> list[EvidenceItem]:
     return [EvidenceItem.model_validate(i) for i in raw]
 
 
+def _query(start: StartRun) -> str:
+    idea = start.validate_input
+    return f"{idea.title}\n{idea.text}"[:2000] if idea else ""
+
+
+def _evidence_ids(outputs: dict[str, Any]) -> list[str]:
+    return sorted(e.evidence_id for e in current_evidence(outputs))
+
+
 def _idea(ctx: RunContext) -> ValidateInput:
     return ValidateInput.model_validate(ctx.output("intake"))
 
@@ -156,7 +165,24 @@ def build_validate(agents: Agents, settings: ValidateSettings | None = None) -> 
             await _charge(ctx, result.usage)
             return result
 
-        return Step(f"score_{name.value}", score, agent=f"{name.value}_scorer", timeout_s=60)
+        def key(outputs: dict[str, Any], start: StartRun) -> dict[str, Any]:
+            # The profile is part of the key only for the feasibility scorer, so a
+            # profile edit re-runs feasibility alone (plus the verdict).
+            return {
+                "idea": _query(start),
+                "evidence": _evidence_ids(outputs),
+                "profile": start.profile.model_dump(mode="json")
+                if name == ScorerName.FEASIBILITY
+                else None,
+            }
+
+        return Step(
+            f"score_{name.value}",
+            score,
+            agent=f"{name.value}_scorer",
+            timeout_s=60,
+            cache_key=key,
+        )
 
     async def features(ctx: RunContext) -> dict[str, Any]:
         results = {
@@ -267,7 +293,12 @@ def build_validate(agents: Agents, settings: ValidateSettings | None = None) -> 
         "validate",
         (
             Step("intake", intake, retries=0),
-            Step("evidence", evidence, agent="kb_search"),
+            Step(
+                "evidence",
+                evidence,
+                agent="kb_search",
+                cache_key=lambda out, start: {"query": _query(start), "k": cfg.search_k},
+            ),
             Step(
                 "deep_search",
                 deep_search,
@@ -281,7 +312,18 @@ def build_validate(agents: Agents, settings: ValidateSettings | None = None) -> 
             Step("features", features, retries=0),
             Step("clarify", clarify, agent="supervisor"),
             Step("verdict", verdict, agent="verdict_engine"),
-            Step("challenge", challenge, agent="skeptic", timeout_s=90),
+            Step(
+                "challenge",
+                challenge,
+                agent="skeptic",
+                timeout_s=90,
+                cache_key=lambda out, start: {
+                    "idea": _query(start),
+                    "verdict": out["verdict"],
+                    "evidence": _evidence_ids(out),
+                    "clarify": out.get("clarify"),
+                },
+            ),
         ),
         result=result,
     )

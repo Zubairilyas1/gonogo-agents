@@ -1,8 +1,3 @@
-"""Workflow per run kind. Validate (Z17), Discover (Z18) and Challenge are added here;
-a run whose kind has no workflow yet ends with a clear error instead of fake results."""
-
-from gonogo_contracts import RunKind
-
-from ..engine.workflow import Workflow
-
-REGISTRY: dict[RunKind, Workflow] = {}
+"""Workflows per run kind: validate (Z17), discover (Z18). The app builds them with
+real service clients in main.default_workflows; tests build them with fakes. A run
+whose kind has no workflow yet ends with a clear error instead of fake results."""

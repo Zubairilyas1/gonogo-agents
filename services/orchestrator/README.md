@@ -23,6 +23,33 @@ state machines: retries, timeouts, parallel agents, budgets, and pauses for the 
 
 Inside a parallel group, finished siblings keep their output; only unfinished steps re-run.
 
+## Validate workflow (`src/workflows/validate.py`)
+
+```
+intake -> evidence (M6) -> deep_search* (M4 scouts, then M6 again)
+       -> 4 scorers in parallel (M9: demand_pain | competition_differentiation |
+          feasibility | risk) -> features -> clarify -> verdict (M11) -> challenge
+          (M8 skeptic -> M12 critic -> M11 again if an objection is accepted)
+```
+
+- `*` deep search runs only when evidence is thin (< 3 independent sources or < 2
+  platforms); it is an expensive step, so over budget the student approves it first.
+- **Clarify** asks only questions that change the verdict: for each unknown a scorer
+  reports (e.g. hours 80-200) it runs M11 with the low and high value and asks only if
+  the verdict differs. It runs after the scorers because it needs scores.
+- The verdict always comes from M11's code; every agent call reports usage via
+  `ctx.charge`, so budgets and live spend stay correct.
+- Contracts for every call are in `gonogo_contracts.agents` (M6 `/search`, M9 `/score`,
+  M4 `/scout`, M8 `/skeptic`, M12 `/judge`).
+
+### Step cache: re-run only what changed
+
+A step with a `cache_key` reuses its output when its inputs and the versions in force
+(`RUBRICS_VERSION`, `ENGINE_VERSION`) are unchanged: no call, no cost, a `cache hit`
+trace. Only the feasibility scorer receives (and is keyed on) the profile, so a
+profile edit re-runs **only feasibility and the verdict**; a new rubric version re-runs
+all scorers; a what-if (new idea text) re-runs search and scorers.
+
 ## Internal API (gateway only; not exposed by the ingress)
 
 | Method | Path | Result |
@@ -40,7 +67,9 @@ a kind without a workflow ends with a clear error.
 
 ## Settings
 
-`REDIS_URL`, `BUDGETS_CONFIG` (default `config/budgets.yaml`), `TRACES_DIR`, `EVENTS_POLL_S`.
+`REDIS_URL`, `BUDGETS_CONFIG` (default `config/budgets.yaml`), `TRACES_DIR`, `EVENTS_POLL_S`,
+`RUBRICS_VERSION`, `ENGINE_VERSION`, and service URLs `KB_URL`, `VALIDATORS_URL`,
+`SCOUTS_URL`, `IDEATION_URL`, `CRITIC_URL`, `VERDICT_URL` (`SERVICE_TIMEOUT_S`).
 
 ## Tests
 

@@ -31,6 +31,19 @@ class Settings(BaseSettings):
     traces_dir: Path = Path("traces")
     events_poll_s: float = Field(default=0.25, gt=0)
 
+    # Versions in force: part of every step-cache key (a new version re-runs).
+    rubrics_version: str = "r1"
+    engine_version: str = "m11@v1"
+
+    # Internal services (Kubernetes Service URLs; never localhost in the cluster).
+    kb_url: str = "http://kb:8000"
+    validators_url: str = "http://validators:8000"  # M9 scorers
+    scouts_url: str = "http://scouts:8000"
+    ideation_url: str = "http://ideation:8000"  # M8 skeptic
+    critic_url: str = "http://critic:8000"
+    verdict_url: str = "http://verdict:8000"
+    service_timeout_s: float = Field(default=60.0, gt=0)
+
 
 @lru_cache
 def get_settings() -> Settings:

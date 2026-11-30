@@ -65,24 +65,19 @@ class Agents:
 
 
 class HttpService:
-    """POST JSON to one internal service and validate the reply."""
+    """POST JSON to one internal service and validate the reply.
 
-    def __init__(
-        self,
-        name: str,
-        base_url: str,
-        timeout_s: float,
-        transport: httpx.AsyncBaseTransport | None = None,
-    ) -> None:
+    All services share one AsyncClient: one connection pool and one TLS setup.
+    """
+
+    def __init__(self, name: str, base_url: str, client: httpx.AsyncClient) -> None:
         self.name = name
-        self._http = httpx.AsyncClient(base_url=base_url, timeout=timeout_s, transport=transport)
-
-    async def aclose(self) -> None:
-        await self._http.aclose()
+        self._base = base_url.rstrip("/")
+        self._http = client
 
     async def post(self, path: str, body: BaseModel | dict[str, Any], out: type[T]) -> T:
         payload = body.model_dump(mode="json") if isinstance(body, BaseModel) else body
-        response = await self._http.post(path, json=payload)  # httpx errors -> retried
+        response = await self._http.post(self._base + path, json=payload)  # errors -> retried
         if 400 <= response.status_code < 500:
             raise FatalStepError(f"{self.name} rejected the request ({response.status_code})")
         response.raise_for_status()  # 5xx -> retried

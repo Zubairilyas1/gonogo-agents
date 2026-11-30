@@ -8,6 +8,8 @@ step, so a run resumes at the right step after a pause or a restart. Every decis
 """
 
 import asyncio
+import hashlib
+import json
 import time
 from collections.abc import Awaitable, Callable
 from datetime import UTC, datetime
@@ -24,7 +26,7 @@ from gonogo_contracts import (
 from pydantic import BaseModel
 
 from .budget import Budget, BudgetConfig, exceeded
-from .state import EventLog, RunRecord, RunStore
+from .state import EventLog, RunRecord, RunStore, StepCache
 from .tracing import Tracer
 from .workflow import FatalStepError, Parallel, Step, Workflow
 
@@ -135,12 +137,17 @@ class Runner:
         tracer: Tracer,
         budgets: BudgetConfig,
         sleep: Sleep = asyncio.sleep,
+        cache: StepCache | None = None,
+        versions: dict[str, str] | None = None,
     ) -> None:
         self.store = store
         self.events = events
         self.tracer = tracer
         self.budgets = budgets
         self._sleep = sleep
+        self.cache = cache
+        # Rubric/engine versions are part of every cache key: a new version re-runs.
+        self.versions = versions or {}
 
     # --- events and traces -------------------------------------------------------
     async def emit(
@@ -174,6 +181,7 @@ class Runner:
         latency_s: float = 0.0,
         retries: int = 0,
         error: str | None = None,
+        cache_hit: bool = False,
     ) -> None:
         self.tracer.record(
             TraceRecord(
@@ -187,6 +195,7 @@ class Runner:
                 latency_ms=round(latency_s * 1000, 3),
                 retries=retries,
                 error=error,
+                cache_hit=cache_hit,
                 ts=datetime.now(UTC),
             )
         )
@@ -306,6 +315,15 @@ class Runner:
             self.trace(record, step.agent, step.name, "skipped")
             await self.store.save(record)
             return
+        cache_key = self._cache_key(record, step)
+        if cache_key is not None and self.cache is not None:
+            cached = await self.cache.get(cache_key)
+            if cached is not None:
+                record.outputs[step.name] = cached
+                self.trace(record, step.agent, step.name, "cache hit", cache_hit=True)
+                await self.emit(record, RunEventType.TOOL_CALL, f"{step.name}: cached", step.agent)
+                await self.store.save(record)
+                return
         self._check_before(record, step, budget)
         ctx = RunContext(record, self, step.name, budget)
         await ctx.emit(RunEventType.AGENT_STARTED, step.name, agent=step.agent)
@@ -334,5 +352,18 @@ class Runner:
             self.trace(record, step.agent, step.name, "ok", elapsed, attempt)
             record.outputs[step.name] = jsonable(output)
             record.spend.steps += 1
+            if cache_key is not None and self.cache is not None and output is not None:
+                await self.cache.set(cache_key, record.outputs[step.name])
             await self.store.save(record)  # finished steps survive a crash, even mid-group
             return
+
+    def _cache_key(self, record: RunRecord, step: Step) -> str | None:
+        if step.cache_key is None:
+            return None
+        material = {
+            "step": step.name,
+            "inputs": jsonable(step.cache_key(record.outputs, record.start)),
+            "versions": self.versions,
+        }
+        digest = hashlib.sha256(json.dumps(material, sort_keys=True, default=str).encode())
+        return digest.hexdigest()

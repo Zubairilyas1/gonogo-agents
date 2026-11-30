@@ -88,7 +88,15 @@ def make_runner(
 ) -> tuple[Runner, RecordingStore, MemoryEventLog, MemoryTracer, FakeSleep]:
     store, events, tracer, sleep = RecordingStore(), MemoryEventLog(), MemoryTracer(), FakeSleep()
     config = kw.get("budgets") or budgets()
-    runner = Runner(store, events, tracer, config, sleep=kw.get("sleep", sleep))
+    runner = Runner(
+        store,
+        events,
+        tracer,
+        config,
+        sleep=kw.get("sleep", sleep),
+        cache=kw.get("cache"),
+        versions=kw.get("versions", {"rubrics": "r1"}),
+    )
     return runner, store, events, tracer, sleep
 
 

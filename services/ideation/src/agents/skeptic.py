@@ -75,11 +75,15 @@ class Skeptic:
     def _drop(self, raw: RawObjection, reason: str) -> None:
         logger.info("objection dropped", extra={"idea_id": raw.idea_id, "reason": reason})
 
+    @staticmethod
+    def user_message(req: DebateRequest | SkepticRequest) -> str:
+        return render_data(dump(req))
+
     async def debate(self, req: DebateRequest) -> DebateResponse:
         if not req.ideas:
             return DebateResponse(objections=[])
         result = await self.llm.complete_json(
-            self.prompt.system, render_data(dump(req)), SkepticOutput
+            self.prompt.system, self.user_message(req), SkepticOutput
         )
         known_ids = {e for g in req.gaps for e in g.evidence_ids} | {
             e for i in req.ideas for e in i.evidence_ids
@@ -102,7 +106,7 @@ class Skeptic:
 
     async def against_verdict(self, req: SkepticRequest) -> SkepticResponse:
         result = await self.llm.complete_json(
-            self.prompt.system, render_data(dump(req)), SkepticOutput
+            self.prompt.system, self.user_message(req), SkepticOutput
         )
         known_ids = {e.evidence_id for e in req.evidence} | {
             eid for s in req.verdict.scores for eid in s.evidence_ids

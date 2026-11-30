@@ -29,11 +29,15 @@ class GapAnalyst:
         self.llm = llm
         self.prompt = prompt
 
+    @staticmethod
+    def user_message(req: GapCheckRequest) -> str:
+        return render_data(dump(req))
+
     async def check(self, req: GapCheckRequest) -> GapCheckResponse:
         if not req.ideas:
             return GapCheckResponse(results=[])
         result = await self.llm.complete_json(
-            self.prompt.system, render_data(dump(req)), GapAnalystOutput
+            self.prompt.system, self.user_message(req), GapAnalystOutput
         )
         by_id: dict[str, Assessment] = {}
         for a in result.value.results:

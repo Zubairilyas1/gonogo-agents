@@ -47,10 +47,13 @@ class Ideator:
         self.prompt = prompt
         self.max_missing_skills = max_missing_skills
 
+    @staticmethod
+    def user_message(req: IdeateRequest) -> str:
+        return render_data({**dump(req), "total_hours": req.profile.total_hours})
+
     async def ideate(self, req: IdeateRequest) -> IdeateResponse:
-        payload = {**dump(req), "total_hours": req.profile.total_hours}
         result = await self.llm.complete_json(
-            self.prompt.system, render_data(payload), IdeatorOutput
+            self.prompt.system, self.user_message(req), IdeatorOutput
         )
         kept: list[IdeaCandidate] = []
         seen = {t.casefold() for t in req.avoid_titles}

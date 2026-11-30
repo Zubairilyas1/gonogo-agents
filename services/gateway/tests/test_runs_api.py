@@ -170,3 +170,83 @@ def test_status_when_orchestrator_down_is_503(
     run_id = client.post("/discover", json={}, headers=h).json()["run_id"]
     orchestrator.down = True
     assert client.get(f"/runs/{run_id}", headers=h).status_code == 503
+
+
+# --- answer and approve -------------------------------------------------------------
+
+
+def _run(client: TestClient, h: dict[str, str]) -> str:
+    run_id: str = client.post("/discover", json={}, headers=h).json()["run_id"]
+    return run_id
+
+
+@pytest.mark.db
+def test_answer_is_forwarded_cleaned(client: TestClient, orchestrator: FakeOrchestrator) -> None:
+    h = _login(client)
+    run_id = _run(client, h)
+    orchestrator.set_state(run_id, state=RunState.WAITING_ANSWER, question="Which niche?")
+    r = client.post(f"/runs/{run_id}/answer", json={"text": "edtech\x00"}, headers=h)
+    assert r.status_code == 200 and r.json()["state"] == "running"
+    assert orchestrator.answers == [(run_id, "edtech")]
+
+
+@pytest.mark.db
+def test_answer_without_open_question_is_409(
+    client: TestClient, orchestrator: FakeOrchestrator
+) -> None:
+    h = _login(client)
+    run_id = _run(client, h)
+    assert client.post(f"/runs/{run_id}/answer", json={"text": "x"}, headers=h).status_code == 409
+
+
+@pytest.mark.db
+@pytest.mark.parametrize("approve", [True, False])
+def test_approval_is_forwarded_and_recorded(
+    client: TestClient, orchestrator: FakeOrchestrator, engine: Engine, approve: bool
+) -> None:
+    from .fake_orchestrator import pending_approval
+
+    h = _login(client)
+    run_id = _run(client, h)
+    orchestrator.set_state(run_id, state=RunState.WAITING_APPROVAL, approval=pending_approval())
+    r = client.post(f"/runs/{run_id}/approve", json={"approve": approve}, headers=h)
+    assert r.status_code == 200
+    assert orchestrator.approvals == [(run_id, approve)]
+    with engine.connect() as conn:
+        row = conn.execute(
+            text("SELECT run_id, action, estimated_cost_usd, decision, decided_at FROM approvals")
+        ).one()
+    assert row.run_id == run_id and row.action == "deep search: 40 more pages"
+    assert float(row.estimated_cost_usd) == 0.12
+    assert row.decision == ("approved" if approve else "rejected")
+    assert row.decided_at is not None
+
+
+@pytest.mark.db
+def test_nothing_to_approve_is_409_and_not_recorded(
+    client: TestClient, orchestrator: FakeOrchestrator, engine: Engine
+) -> None:
+    h = _login(client)
+    run_id = _run(client, h)
+    r = client.post(f"/runs/{run_id}/approve", json={"approve": True}, headers=h)
+    assert r.status_code == 409
+    assert orchestrator.approvals == []
+    with engine.connect() as conn:
+        assert conn.execute(text("SELECT count(*) FROM approvals")).scalar_one() == 0
+
+
+@pytest.mark.db
+def test_cannot_answer_or_approve_someone_elses_run(
+    client: TestClient, orchestrator: FakeOrchestrator
+) -> None:
+    run_id = _run(client, _login(client))
+    other = _login(client, "sami@nu.edu.pk")
+    orchestrator.set_state(run_id, state=RunState.WAITING_ANSWER, question="?")
+    assert (
+        client.post(f"/runs/{run_id}/answer", json={"text": "x"}, headers=other).status_code == 404
+    )
+    assert (
+        client.post(f"/runs/{run_id}/approve", json={"approve": True}, headers=other).status_code
+        == 404
+    )
+    assert orchestrator.answers == [] and orchestrator.approvals == []

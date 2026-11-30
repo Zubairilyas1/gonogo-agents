@@ -1,11 +1,11 @@
-"""POST /discover, POST /validate, GET /runs/{id}."""
+"""POST /discover, POST /validate, GET /runs/{id}, POST /runs/{id}/answer and /approve."""
 
 import uuid
 from collections.abc import Callable, Iterator
 from contextlib import contextmanager
 
 from fastapi import APIRouter, Depends, HTTPException, status
-from gonogo_contracts import DiscoverInput, RunStatus, ValidateInput
+from gonogo_contracts import DiscoverInput, RunAnswer, RunApproval, RunStatus, ValidateInput
 from pydantic import BaseModel
 
 from ..clients.orchestrator import (
@@ -16,7 +16,7 @@ from ..clients.orchestrator import (
 from ..deps import CurrentUser, RunServiceDep
 from ..input_rail import EmptyInput
 from ..ratelimit import limit_by_user
-from ..services.runs import ProfileRequired, RunNotFound
+from ..services.runs import NothingToApprove, ProfileRequired, RunNotFound
 
 router = APIRouter(tags=["runs"], dependencies=[Depends(limit_by_user("api"))])
 
@@ -38,7 +38,7 @@ def _errors() -> Iterator[None]:
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, str(exc)) from exc
     except (RunNotFound, UpstreamRunNotFound) as exc:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "run not found") from exc
-    except UpstreamConflict as exc:
+    except (UpstreamConflict, NothingToApprove) as exc:
         raise HTTPException(status.HTTP_409_CONFLICT, "run is not waiting for that") from exc
     except OrchestratorUnavailable as exc:
         raise HTTPException(
@@ -82,3 +82,17 @@ def validate(body: ValidateInput, user: CurrentUser, runs: RunServiceDep) -> Sta
 def get_run(run_id: str, user: CurrentUser, runs: RunServiceDep) -> RunStatus:
     with _errors():
         return runs.status(user.id, run_id)
+
+
+@router.post("/runs/{run_id}/answer", response_model=RunStatus)
+def answer(run_id: str, body: RunAnswer, user: CurrentUser, runs: RunServiceDep) -> RunStatus:
+    """Answer the run's open clarifying question (U4)."""
+    with _errors():
+        return runs.answer(user.id, run_id, body)
+
+
+@router.post("/runs/{run_id}/approve", response_model=RunStatus)
+def approve(run_id: str, body: RunApproval, user: CurrentUser, runs: RunServiceDep) -> RunStatus:
+    """Approve or decline the pending expensive step (U5); the decision is recorded."""
+    with _errors():
+        return runs.approve(user.id, run_id, body)

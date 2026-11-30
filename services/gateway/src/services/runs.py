@@ -6,6 +6,8 @@ from dataclasses import dataclass
 
 from gonogo_contracts import (
     DiscoverInput,
+    RunAnswer,
+    RunApproval,
     RunKind,
     RunState,
     RunStatus,
@@ -28,6 +30,10 @@ class ProfileRequired(Exception):
 
 class RunNotFound(Exception):
     pass
+
+
+class NothingToApprove(Exception):
+    """The run has no pending approval."""
 
 
 # Orchestrator state -> traces_index.status
@@ -116,4 +122,20 @@ class RunService:
         row = self.owned(user_id, run_id)
         status = self.orchestrator.status(run_id)
         self.runs.update_progress(row, index_status(status.state), status.spend_usd)
+        return status
+
+    def answer(self, user_id: uuid.UUID, run_id: str, answer: RunAnswer) -> RunStatus:
+        self.owned(user_id, run_id)
+        return self.orchestrator.answer(run_id, RunAnswer(text=clean_text(answer.text, "answer")))
+
+    def approve(self, user_id: uuid.UUID, run_id: str, approval: RunApproval) -> RunStatus:
+        """Approve or decline the pending expensive step, and keep the decision on record."""
+        self.owned(user_id, run_id)
+        pending = self.orchestrator.status(run_id).approval
+        if pending is None:
+            raise NothingToApprove(run_id)
+        status = self.orchestrator.approve(run_id, approval)
+        self.runs.add_approval(
+            run_id, user_id, pending.action, pending.estimated_cost_usd, approval.approve
+        )
         return status

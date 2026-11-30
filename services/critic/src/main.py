@@ -13,9 +13,12 @@ from gonogo_llm import LLMClient, client_from_env
 
 from .claims import ClaimChecker
 from .evidence import EvidenceLookup, HttpEvidenceLookup
+from .guards import InjectionScreen, InputRail
 from .health import ReadyCheck
 from .health import router as health_router
 from .logging_setup import configure_logging, request_id_var
+from .metrics import CriticMetrics
+from .metrics import router as metrics_router
 from .prompts import load_prompt
 from .routes import router as critic_router
 from .settings import Settings, get_settings
@@ -37,11 +40,18 @@ def create_app(
     )
     # Fail fast: a missing prompt file must stop the pod, not fail every request.
     judge_prompt = load_prompt(settings.prompts_dir, settings.judge_prompt)
+    rail_prompt = load_prompt(settings.prompts_dir, settings.rail_prompt)
+    metrics = CriticMetrics()
 
     app = FastAPI(title=settings.service_name, version=settings.service_version)
     app.state.settings = settings
     app.state.ready_checks = ready_checks or {}
+    app.state.metrics = metrics
     app.state.checker = ClaimChecker(llm, judge_prompt, lookup, settings.min_overlap)
+    app.state.rail = InputRail(
+        llm, rail_prompt, metrics, settings.rail_max_chars, settings.rail_topic_check
+    )
+    app.state.screen = InjectionScreen(metrics)
 
     @app.middleware("http")
     async def request_id(
@@ -58,5 +68,6 @@ def create_app(
 
     app.include_router(health_router)
     app.include_router(critic_router)
-    logger.info("service started", extra={"prompts": [judge_prompt.tag]})
+    app.include_router(metrics_router)
+    logger.info("service started", extra={"prompts": [judge_prompt.tag, rail_prompt.tag]})
     return app

@@ -6,6 +6,7 @@ M4 scouts           POST /scout   ScoutRequest    -> ScoutResponse   (on demand,
 M8 skeptic          POST /skeptic SkepticRequest  -> SkepticResponse
 M12 critic          POST /judge   JudgeRequest    -> JudgeResponse
 M12 critic          POST /screen  ScreenRequest   -> ScreenResponse  (injected instructions)
+M12 critic          POST /check, /rail; M6 POST /evidence: see the last section.
 M7 analyst, M8 ideation (Discover): see the section at the end of this module.
 
 Each service validates its input and output against these models, so a change on
@@ -305,4 +306,67 @@ class ScreenFlag(Contract):
 
 class ScreenResponse(Contract):
     flags: list[ScreenFlag] = Field(default_factory=list)
+    usage: Usage = Field(default_factory=Usage)
+
+
+# --- M12 claim check, input rail; M6 evidence lookup ------------------------------------
+#
+# M12 critic  POST /check     CheckRequest           -> CheckResponse
+# M12 critic  POST /rail      RailRequest            -> RailResponse
+# M6 kb       POST /evidence  EvidenceLookupRequest  -> EvidenceLookupResponse
+#
+# A claim is supported only if every cited evidence id exists (looked up in M6 when
+# not provided) and the quotes really support it. Unknown ids mean unsupported.
+
+
+class Claim(Contract):
+    claim_id: str = Field(min_length=1, max_length=64)
+    text: str = Field(min_length=1, max_length=1000)
+    evidence_ids: list[str] = Field(default_factory=list)
+
+    @model_validator(mode="after")
+    def _ids_valid(self) -> "Claim":
+        _check_evidence_ids(self.evidence_ids)
+        return self
+
+
+class CheckRequest(Contract):
+    claims: list[Claim] = Field(max_length=50)
+    evidence: list[EvidenceItem] = Field(
+        default_factory=list, description="Known evidence; other cited ids are fetched from M6"
+    )
+
+
+class ClaimResult(Contract):
+    claim_id: str
+    supported: bool
+    reason: str = ""
+
+
+class CheckResponse(Contract):
+    results: list[ClaimResult]
+    usage: Usage = Field(default_factory=Usage)
+
+
+class EvidenceLookupRequest(Contract):
+    ids: list[str] = Field(max_length=200)
+
+    @model_validator(mode="after")
+    def _ids_valid(self) -> "EvidenceLookupRequest":
+        _check_evidence_ids(self.ids)
+        return self
+
+
+class EvidenceLookupResponse(Contract):
+    items: list[EvidenceItem] = Field(description="Found items; unknown ids are simply absent")
+
+
+class RailRequest(Contract):
+    text: str = Field(max_length=20000)
+    field: str = Field(default="text", max_length=50, examples=["idea", "niche", "answer"])
+
+
+class RailResponse(Contract):
+    allowed: bool
+    reason: str = ""
     usage: Usage = Field(default_factory=Usage)

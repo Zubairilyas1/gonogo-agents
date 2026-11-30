@@ -135,3 +135,15 @@ def test_screen_flag_must_name_a_valid_evidence_id() -> None:
     assert ScreenResponse(flags=[flag]).flags[0].evidence_id == "card_9#c1"
     with pytest.raises(ValidationError):
         ScreenFlag(evidence_id="card_9", reason="x")
+
+
+def test_claim_and_lookup_validate_evidence_ids() -> None:
+    from gonogo_contracts import Claim, EvidenceLookupRequest, RailResponse
+
+    assert Claim(claim_id="c1", text="x", evidence_ids=["card_1#c1"]).evidence_ids
+    assert Claim(claim_id="c1", text="x").evidence_ids == []  # allowed, but unsupported
+    with pytest.raises(ValidationError, match="invalid evidence id"):
+        Claim(claim_id="c1", text="x", evidence_ids=["nope"])
+    with pytest.raises(ValidationError, match="invalid evidence id"):
+        EvidenceLookupRequest(ids=["card_1"])
+    assert RailResponse(allowed=False, reason="prompt injection").allowed is False

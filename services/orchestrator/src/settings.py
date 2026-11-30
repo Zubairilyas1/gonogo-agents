@@ -1,8 +1,19 @@
 """Service settings. Everything comes from environment variables (ConfigMap / Secret in K8s)."""
 
 from functools import lru_cache
+from pathlib import Path
 
+from pydantic import Field
 from pydantic_settings import BaseSettings, SettingsConfigDict
+
+
+def default_budgets_path() -> Path:
+    """Nearest config/budgets.yaml above this file (repo checkout or /app in the image)."""
+    for parent in Path(__file__).resolve().parents:
+        candidate = parent / "config" / "budgets.yaml"
+        if candidate.is_file():
+            return candidate
+    return Path("config/budgets.yaml")
 
 
 class Settings(BaseSettings):
@@ -13,6 +24,12 @@ class Settings(BaseSettings):
     log_level: str = "INFO"
     # Timeout (seconds) for each readiness dependency check.
     ready_check_timeout: float = 2.0
+
+    # Run state and events live in Redis, so runs survive a restart.
+    redis_url: str = "redis://localhost:6379/0"
+    budgets_config: Path = Field(default_factory=default_budgets_path)
+    traces_dir: Path = Path("traces")
+    events_poll_s: float = Field(default=0.25, gt=0)
 
 
 @lru_cache

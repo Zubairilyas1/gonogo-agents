@@ -2,7 +2,7 @@
 
 from datetime import UTC, datetime
 from pathlib import Path
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 from gonogo_contracts import (
     Compute,
@@ -19,6 +19,9 @@ from src.engine.budget import BudgetConfig, load_budgets
 from src.engine.runner import Runner
 from src.engine.state import MemoryEventLog, MemoryRunStore, RunRecord
 from src.engine.tracing import MemoryTracer
+
+if TYPE_CHECKING:
+    from src.main import Backends
 
 BUDGETS_PATH = Path(__file__).resolve().parents[3] / "config" / "budgets.yaml"
 
@@ -87,3 +90,14 @@ def make_runner(
     config = kw.get("budgets") or budgets()
     runner = Runner(store, events, tracer, config, sleep=kw.get("sleep", sleep))
     return runner, store, events, tracer, sleep
+
+
+def memory_backends(ready_checks: dict[str, Any] | None = None) -> "Backends":
+    from src.main import Backends
+
+    return Backends(
+        store=MemoryRunStore(),
+        events=MemoryEventLog(),
+        tracer=MemoryTracer(),
+        ready_checks=ready_checks or {},
+    )

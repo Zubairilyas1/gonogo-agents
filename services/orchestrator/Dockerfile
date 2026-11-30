@@ -17,6 +17,8 @@ RUN useradd --create-home --uid 10001 app
 WORKDIR /app
 COPY --from=build /install /usr/local
 COPY ${SERVICE_DIR}/src ./src
+# Default budgets baked in; in Kubernetes the budgets ConfigMap is mounted over it.
+COPY config/budgets.yaml ./config/budgets.yaml
 USER 10001
 EXPOSE 8000
-CMD ["uvicorn", "src.main:app", "--host", "0.0.0.0", "--port", "8000"]
+CMD ["uvicorn", "--factory", "src.main:create_app", "--host", "0.0.0.0", "--port", "8000"]

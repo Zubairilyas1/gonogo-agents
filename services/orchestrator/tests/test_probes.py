@@ -5,6 +5,8 @@ from fastapi.testclient import TestClient
 from src.main import create_app
 from src.settings import Settings
 
+from .helpers import memory_backends
+
 
 async def _ok() -> bool:
     return True
@@ -21,7 +23,7 @@ async def _slow() -> bool:
 
 def _client(**checks: object) -> TestClient:
     settings = Settings(service_name="svc-test", ready_check_timeout=0.1)
-    return TestClient(create_app(settings, ready_checks=checks))  # type: ignore[arg-type]
+    return TestClient(create_app(settings, backends=memory_backends(checks)))
 
 
 def test_health_always_ok() -> None:

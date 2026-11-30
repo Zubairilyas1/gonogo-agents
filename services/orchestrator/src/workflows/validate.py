@@ -18,10 +18,8 @@ from urllib.parse import urlsplit
 
 from gonogo_contracts import (
     SCORER_DIMENSIONS,
-    Dimension,
     EvidenceItem,
     JudgeRequest,
-    ScoreRequest,
     ScorerName,
     ScoreResponse,
     ScoutRequest,
@@ -37,6 +35,7 @@ from gonogo_contracts import (
 from ..clients.agents import Agents
 from ..engine.runner import RunContext
 from ..engine.workflow import FatalStepError, Parallel, Step, Workflow
+from .scoring import build_verdict_body, merge_scores, score_request
 
 
 @dataclass(frozen=True)
@@ -92,29 +91,18 @@ def verdict_body(
     objections: list[dict[str, Any]] | None = None,
     overrides: dict[str, float] | None = None,
 ) -> dict[str, Any]:
-    """The M11 POST /verdict request. `overrides` applies clarified values."""
-    scores = [dict(s) for s in features["scores"]]
-    hours = features["estimated_hours"]
-    for field, value in (overrides or {}).items():
-        if field == "estimated_hours":
-            hours = value
-        else:
-            for s in scores:
-                if s["dimension"] == field and not s.get("abstained"):
-                    s["score"] = min(5.0, max(0.0, value))
-    return {
-        "idea_id": start.idea_version_id,
-        "version": start.idea_version or 1,
-        "run_id": start.run_id,
-        "profile": start.profile.model_dump(mode="json"),
-        "scores": scores,
-        "evidence": [e.model_dump(mode="json") for e in evidence],
-        "estimated_hours": hours,
-        "blockers": features["blockers"],
-        "duplicate_of": features["duplicate_of"],
-        "objections": objections or [],
-        "rubrics_version": rubrics_version,
-    }
+    """The M11 request for this run's idea version."""
+    return build_verdict_body(
+        idea_id=start.idea_version_id or start.run_id,
+        version=start.idea_version or 1,
+        run_id=start.run_id,
+        profile=start.profile,
+        features=features,
+        evidence=evidence,
+        rubrics_version=rubrics_version,
+        objections=objections,
+        overrides=overrides,
+    )
 
 
 def parse_number(text: str) -> float | None:
@@ -153,13 +141,12 @@ def build_validate(agents: Agents, settings: ValidateSettings | None = None) -> 
     def scorer(name: ScorerName) -> Step:
         async def score(ctx: RunContext) -> ScoreResponse:
             start: StartRun = ctx.start
-            request = ScoreRequest(
-                scorer=name,
-                idea=_idea(ctx),
-                # Only the feasibility scorer may depend on the profile (cache safety).
-                profile=start.profile if name == ScorerName.FEASIBILITY else None,
-                evidence=current_evidence(ctx.record.outputs),
-                rubrics_version=cfg.rubrics_version,
+            request = score_request(
+                name,
+                _idea(ctx),
+                start.profile,
+                current_evidence(ctx.record.outputs),
+                cfg.rubrics_version,
             )
             result = await agents.scorers.score(request)
             await _charge(ctx, result.usage)
@@ -185,25 +172,12 @@ def build_validate(agents: Agents, settings: ValidateSettings | None = None) -> 
         )
 
     async def features(ctx: RunContext) -> dict[str, Any]:
-        results = {
-            name: ScoreResponse.model_validate(ctx.output(f"score_{name.value}"))
-            for name in ScorerName
-        }
-        scores = sorted(
-            (s for r in results.values() for s in r.scores),
-            key=lambda s: list(Dimension).index(s.dimension),
+        return merge_scores(
+            {
+                name: ScoreResponse.model_validate(ctx.output(f"score_{name.value}"))
+                for name in ScorerName
+            }
         )
-        if [s.dimension for s in scores] != list(Dimension):
-            raise FatalStepError("scorers did not cover all six dimensions exactly once")
-        feasibility = results[ScorerName.FEASIBILITY]
-        return {
-            "scores": [s.model_dump(mode="json") for s in scores],
-            "estimated_hours": feasibility.estimated_hours,
-            "blockers": results[ScorerName.RISK].blockers,
-            "duplicate_of": results[ScorerName.COMPETITION_DIFFERENTIATION].duplicate_of,
-            "unknowns": [u.model_dump(mode="json") for r in results.values() for u in r.unknowns],
-            "features": {n.value: r.features for n, r in results.items()},
-        }
 
     async def clarify(ctx: RunContext) -> dict[str, Any]:
         """Ask only the questions whose answer changes the verdict (U4).

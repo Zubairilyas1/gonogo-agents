@@ -4,7 +4,7 @@ import uuid
 from collections.abc import Callable, Iterator
 from contextlib import contextmanager
 
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException, Request, status
 from gonogo_contracts import DiscoverInput, RunAnswer, RunApproval, RunStatus, ValidateInput
 from pydantic import BaseModel
 
@@ -73,10 +73,11 @@ _start_limit: Callable[..., None] = limit_by_user("runs", "rate_limit_runs_per_m
     response_model=StartedOut,
     dependencies=[Depends(_start_limit)],
 )
-def discover(body: DiscoverInput, user: CurrentUser, runs: RunServiceDep) -> StartedOut:
+def discover(
+    body: DiscoverInput, user: CurrentUser, runs: RunServiceDep, request: Request
+) -> StartedOut:
     with _errors():
-        started = runs.start_discover(user.id, body)
-    return StartedOut(run_id=started.status.run_id, state=started.status.state.value)
+        return _started(request, "discover", runs.start_discover(user.id, body))
 
 
 @router.post(
@@ -85,10 +86,11 @@ def discover(body: DiscoverInput, user: CurrentUser, runs: RunServiceDep) -> Sta
     response_model=StartedOut,
     dependencies=[Depends(_start_limit)],
 )
-def validate(body: ValidateInput, user: CurrentUser, runs: RunServiceDep) -> StartedOut:
+def validate(
+    body: ValidateInput, user: CurrentUser, runs: RunServiceDep, request: Request
+) -> StartedOut:
     with _errors():
-        started = runs.start_validate(user.id, body)
-    return _out(started)
+        return _started(request, "validate", runs.start_validate(user.id, body))
 
 
 @router.get("/runs/{run_id}", response_model=RunStatus)
@@ -111,7 +113,8 @@ def approve(run_id: str, body: RunApproval, user: CurrentUser, runs: RunServiceD
         return runs.approve(user.id, run_id, body)
 
 
-def _out(started: StartedRun) -> StartedOut:
+def _started(request: Request, kind: str, started: StartedRun) -> StartedOut:
+    request.app.state.metrics.runs_started.labels(kind).inc()
     return StartedOut(
         run_id=started.status.run_id,
         state=started.status.state.value,
@@ -127,11 +130,15 @@ def _out(started: StartedRun) -> StartedOut:
     dependencies=[Depends(_start_limit)],
 )
 def challenge(
-    idea_id: uuid.UUID, body: ChallengeRequest, user: CurrentUser, runs: RunServiceDep
+    idea_id: uuid.UUID,
+    body: ChallengeRequest,
+    user: CurrentUser,
+    runs: RunServiceDep,
+    request: Request,
 ) -> StartedOut:
     """Dispute one claim of a verdict; the critic defends or removes it (U9)."""
     with _errors():
-        return _out(runs.start_challenge(user.id, idea_id, body))
+        return _started(request, "challenge", runs.start_challenge(user.id, idea_id, body))
 
 
 @router.post(
@@ -141,8 +148,12 @@ def challenge(
     dependencies=[Depends(_start_limit)],
 )
 def whatif(
-    idea_id: uuid.UUID, body: WhatIfRequest, user: CurrentUser, runs: RunServiceDep
+    idea_id: uuid.UUID,
+    body: WhatIfRequest,
+    user: CurrentUser,
+    runs: RunServiceDep,
+    request: Request,
 ) -> StartedOut:
     """Apply a change as a new version and re-validate it (U8)."""
     with _errors():
-        return _out(runs.start_whatif(user.id, idea_id, body))
+        return _started(request, "whatif", runs.start_whatif(user.id, idea_id, body))

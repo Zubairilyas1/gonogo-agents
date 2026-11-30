@@ -76,6 +76,7 @@ def limit_by_ip(scope: str) -> Callable[[Request], None]:
         limit: int = request.app.state.settings.rate_limit_ip_per_min
         decision = limiter.hit(scope, client_ip(request), limit)
         if not decision.allowed:
+            request.app.state.metrics.rate_limited.labels(scope).inc()
             raise _too_many(decision)
 
     return check
@@ -94,6 +95,7 @@ def limit_by_user(
         limit: int = getattr(request.app.state.settings, limit_setting)
         decision = limiter.hit(scope, str(user.id), limit)
         if not decision.allowed:
+            request.app.state.metrics.rate_limited.labels(scope).inc()
             raise _too_many(decision)
 
     return check

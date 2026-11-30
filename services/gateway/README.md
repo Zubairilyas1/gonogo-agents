@@ -41,6 +41,12 @@ src/
 | GET | /runs/{id}/events | Bearer | live progress as Server-Sent Events (agent, tool calls, spend); resume with `Last-Event-ID` |
 | POST | /runs/{id}/answer | Bearer | answer the open question (U4); 409 if none |
 | POST | /runs/{id}/approve | Bearer | `{approve}` for the pending expensive step (U5); decision saved in `approvals`; 409 if none |
+| GET | /ideas | Bearer | your ideas, newest first, each with its latest verdict; `limit` (≤50), `offset` |
+| GET | /ideas/{id}/versions | Bearer | every version with its text and latest verdict |
+| GET | /compare?a=&b= | Bearer | six-dimension diff of two ideas or versions (`a_version`, `b_version`); 409 if a side has no verdict |
+| POST | /ideas/{id}/challenge | Bearer | `{dimension, claim, evidence_ids?, version?}` → 202 challenge run (Skeptic + critic); 409 without a verdict |
+| POST | /ideas/{id}/whatif | Bearer | `{option}` (a what-would-make-GO suggestion) **or** `{change}` → new version n+1, 202 validate run |
+| GET | /metrics | none | Prometheus metrics (requests, latency, cache hits, 429s, runs started) |
 
 `JWT_SECRET` (32+ characters, from a Secret) is required: the service refuses to start
 without it. Tokens expire after `JWT_TTL_MINUTES` (default 60).
@@ -74,6 +80,15 @@ before it reaches any agent.
 **SSE from the UI:** `EventSource` cannot send an `Authorization` header, so use a
 fetch-based client such as `@microsoft/fetch-event-source`. Tokens are never put in
 URLs (they would end up in access logs).
+
+## Metrics
+
+`GET /metrics` (Prometheus text): `gonogo_http_requests_total{method,route,status}`,
+`gonogo_http_request_duration_seconds{method,route}` (histogram),
+`gonogo_verdict_cache_total{result}`, `gonogo_rate_limited_total{scope}`,
+`gonogo_runs_started_total{kind}`. Routes are labelled by template (`/runs/{run_id}`),
+never by raw path, so ids never create new time series. Requests refused with 413 or
+429 are counted too.
 
 ## Abuse protection
 

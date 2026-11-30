@@ -18,6 +18,8 @@ from .db.session import get_engine, ping, session_factory
 from .health import ReadyCheck
 from .health import router as health_router
 from .logging_setup import configure_logging, request_id_var
+from .metrics import Metrics, metrics_middleware
+from .metrics import router as metrics_router
 from .ratelimit import BodySizeLimit, RateLimiter
 from .routes.auth import router as auth_router
 from .routes.events import router as events_router
@@ -97,5 +99,9 @@ def create_app(
     app.include_router(runs_router)
     app.include_router(events_router)
     app.include_router(ideas_router)
+    app.include_router(metrics_router)
+    # Added last = outermost, so it also counts requests refused with 413 or 429.
+    app.state.metrics = Metrics()
+    app.middleware("http")(metrics_middleware(app.state.metrics))
     logger.info("service started")
     return app

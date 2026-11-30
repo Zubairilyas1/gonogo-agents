@@ -17,6 +17,9 @@ RUN useradd --create-home --uid 10001 app
 WORKDIR /app
 COPY --from=build /install /usr/local
 COPY ${SERVICE_DIR}/src ./src
+COPY ${SERVICE_DIR}/alembic.ini ./alembic.ini
+COPY ${SERVICE_DIR}/migrations ./migrations
 USER 10001
 EXPOSE 8000
-CMD ["uvicorn", "src.main:app", "--host", "0.0.0.0", "--port", "8000"]
+# Migrate first (serialised by an advisory lock, so replicas can start together).
+CMD ["sh", "-c", "alembic upgrade head && exec uvicorn src.main:app --host 0.0.0.0 --port 8000"]

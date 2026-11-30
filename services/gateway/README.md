@@ -35,6 +35,20 @@ Enum columns use CHECK constraints built from `gonogo_contracts`, so the databas
 rejects anything the contracts would reject. Every foreign key is indexed, and every
 user-owned history table has a `(user_id, created_at)` index.
 
+## Migrations
+
+The container runs `alembic upgrade head` before starting the API. A Postgres advisory
+lock makes concurrent replicas wait for each other instead of migrating twice.
+
+```bash
+cd services/gateway
+alembic upgrade head                      # uses POSTGRES_* env vars
+alembic -x url=postgresql+psycopg://... downgrade base
+alembic revision --autogenerate -m "..."  # after changing a model; review the file
+```
+
+`tests/test_migrations.py` fails if a model changes without a matching migration.
+
 ## Tests
 
 ```bash

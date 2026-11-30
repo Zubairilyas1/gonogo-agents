@@ -1,0 +1,22 @@
+# Build from the repository root so shared libs/ can be copied:
+#   docker build -f services/<name>/Dockerfile -t gonogo-<name>:<sha> .
+ARG SERVICE_DIR=services/verdict
+
+FROM python:3.12.13-slim AS build
+ARG SERVICE_DIR
+WORKDIR /build
+COPY ${SERVICE_DIR}/requirements.txt ./requirements.txt
+COPY libs/contracts ./libs/contracts
+RUN pip install --no-cache-dir --prefix=/install -r requirements.txt \
+ && pip install --no-cache-dir --prefix=/install ./libs/contracts
+
+FROM python:3.12.13-slim
+ARG SERVICE_DIR
+ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1
+RUN useradd --create-home --uid 10001 app
+WORKDIR /app
+COPY --from=build /install /usr/local
+COPY ${SERVICE_DIR}/src ./src
+USER 10001
+EXPOSE 8000
+CMD ["uvicorn", "src.main:app", "--host", "0.0.0.0", "--port", "8000"]

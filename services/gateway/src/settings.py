@@ -29,6 +29,13 @@ class Settings(BaseSettings):
     jwt_secret: SecretStr = Field(default=SecretStr(""), min_length=32, validate_default=True)
     jwt_ttl_minutes: int = Field(default=60, ge=5, le=24 * 60)
 
+    # Verdict cache (Redis). Versions in force decide which stored verdicts are current;
+    # changing any of them (or the student's profile version) means a cache MISS.
+    redis_url: str = "redis://localhost:6379/0"
+    verdict_cache_ttl_s: int = Field(default=3600, ge=1)
+    rubrics_version: str = Field(default="r1", min_length=1)
+    engine_version: str = Field(default="m11@v1", min_length=1)
+
     @property
     def jwt_ttl(self) -> timedelta:
         return timedelta(minutes=self.jwt_ttl_minutes)

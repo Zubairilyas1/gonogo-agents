@@ -34,6 +34,7 @@ src/
 | GET | /auth/me | Bearer | the logged-in user; 401 if the token is missing, invalid, expired or the user was deleted |
 | GET | /profile | Bearer | the user's StudentProfile + `version`, `updated_at`; 404 if none yet |
 | PUT | /profile | Bearer | create (201) or replace (200), validated by the StudentProfile contract; `version` +1 only when something changed |
+| GET | /ideas/{id}/versions/{n}/verdict | Bearer | `{cache_hit, verdict}` with header `X-Cache: HIT/MISS`; 404 if the idea is not yours or no verdict exists for your current profile and rubric versions; 409 without a profile |
 
 `JWT_SECRET` (32+ characters, from a Secret) is required: the service refuses to start
 without it. Tokens expire after `JWT_TTL_MINUTES` (default 60).
@@ -55,6 +56,16 @@ without it. Tokens expire after `JWT_TTL_MINUTES` (default 60).
 Enum columns use CHECK constraints built from `gonogo_contracts`, so the database
 rejects anything the contracts would reject. Every foreign key is indexed, and every
 user-owned history table has a `(user_id, created_at)` index.
+
+## Verdict cache
+
+Key: `verdict:{idea_version_id}:{profile_version}:{rubric_version}:{engine_version}`, TTL
+`VERDICT_CACHE_TTL_S`. Every input that can change a verdict is in the key, so nothing
+is ever invalidated by hand: a new profile, rubric or engine version looks up a new key.
+
+Lookup: Redis → Postgres (only a verdict computed with the *current* versions) → 404
+"run validate". A stale verdict is never served. If Redis is down the cache fails open:
+every lookup is a MISS served from Postgres, never an error.
 
 ## Migrations
 

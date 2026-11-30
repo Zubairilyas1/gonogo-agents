@@ -8,6 +8,7 @@ The test database is wiped (all tables dropped) at the start of each db test.
 import os
 from collections.abc import Iterator
 
+import fakeredis
 import pytest
 from fastapi.testclient import TestClient
 from pydantic import SecretStr
@@ -73,11 +74,16 @@ def session(engine: Engine) -> Iterator[Session]:
 
 
 @pytest.fixture
-def client(engine: Engine) -> Iterator[TestClient]:
-    """The gateway app on an empty, freshly created schema."""
+def fake_redis() -> "fakeredis.FakeRedis":
+    return fakeredis.FakeRedis()
+
+
+@pytest.fixture
+def client(engine: Engine, fake_redis: "fakeredis.FakeRedis") -> Iterator[TestClient]:
+    """The gateway app on an empty, freshly created schema, with an in-memory Redis."""
     from src.db import Base
     from src.main import create_app
 
     Base.metadata.create_all(engine)
-    with TestClient(create_app(make_settings())) as c:
+    with TestClient(create_app(make_settings(), redis_client=fake_redis)) as c:
         yield c

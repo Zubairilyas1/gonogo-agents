@@ -7,13 +7,16 @@ from fastapi import Depends, HTTPException, Request, status
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from sqlalchemy.orm import Session
 
+from .cache import VerdictCache
 from .db import User
 from .db.session import session_scope
 from .repositories.profiles import ProfileRepository
 from .repositories.users import UserRepository
+from .repositories.verdicts import VerdictRepository
 from .security import InvalidToken, decode_token
 from .services.auth import AuthService
 from .services.profiles import ProfileService
+from .services.verdicts import VerdictService
 from .settings import Settings
 
 _bearer = HTTPBearer(auto_error=False)
@@ -44,6 +47,19 @@ def get_profile_service(session: SessionDep) -> ProfileService:
     return ProfileService(profiles=ProfileRepository(session))
 
 
+def get_verdict_service(
+    request: Request, session: SessionDep, settings: SettingsDep
+) -> VerdictService:
+    cache: VerdictCache = request.app.state.verdict_cache
+    return VerdictService(
+        verdicts=VerdictRepository(session),
+        profiles=ProfileRepository(session),
+        cache=cache,
+        rubrics_version=settings.rubrics_version,
+        engine_version=settings.engine_version,
+    )
+
+
 def _unauthorized(detail: str) -> HTTPException:
     return HTTPException(
         status_code=status.HTTP_401_UNAUTHORIZED,
@@ -72,3 +88,4 @@ def get_current_user(
 AuthServiceDep = Annotated[AuthService, Depends(get_auth_service)]
 CurrentUser = Annotated[User, Depends(get_current_user)]
 ProfileServiceDep = Annotated[ProfileService, Depends(get_profile_service)]
+VerdictServiceDep = Annotated[VerdictService, Depends(get_verdict_service)]

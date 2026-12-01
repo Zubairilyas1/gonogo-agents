@@ -11,6 +11,8 @@ from .db.session import get_engine, ping
 from .health import ReadyCheck
 from .health import router as health_router
 from .logging_setup import configure_logging, request_id_var
+from .metrics import Metrics
+from .metrics import router as metrics_router
 from .routes import router as traces_router
 from .settings import Settings, get_settings
 from .traces import TraceStore
@@ -33,6 +35,7 @@ def create_app(
 
     app = FastAPI(title=settings.service_name, version=settings.service_version)
     app.state.settings = settings
+    app.state.metrics = Metrics()
     app.state.store = TraceStore(get_engine(settings.database_url), settings.traces_dir)
     # Not ready until its database answers.
     app.state.ready_checks = (
@@ -54,5 +57,6 @@ def create_app(
 
     app.include_router(health_router)
     app.include_router(traces_router)
+    app.include_router(metrics_router)
     logger.info("service started")
     return app

@@ -30,10 +30,12 @@ def _store(request: Request) -> TraceStore:
 @router.post("/trace", response_model=Stored, status_code=201)
 async def add_trace(record: TraceRecord, request: Request, response: Response) -> Stored:
     try:
-        stored = await asyncio.to_thread(_store(request).add, record)
+        stored, new_run = await asyncio.to_thread(_store(request).add, record)
     except ValueError as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
-    if not stored:
+    if stored:
+        request.app.state.metrics.observe(record, new_run)  # each record counted once
+    else:
         response.status_code = 200
     return Stored(stored=stored)
 

@@ -113,8 +113,9 @@ class TraceStore:
         self._engine = engine
         self._dir = traces_dir
 
-    def add(self, record: TraceRecord) -> bool:
-        """Store one record. False if it was already stored (same run, agent, step, ts)."""
+    def add(self, record: TraceRecord) -> tuple[bool, bool]:
+        """Store one record. Returns (stored, new_run): stored is False if it was already
+        stored (same run, agent, step, ts); new_run is True for a run's first record."""
         if not SAFE_RUN_ID.match(record.run_id):
             raise ValueError("run_id may only contain letters, digits and _ . : -")
         values = record.model_dump(mode="python")
@@ -124,13 +125,15 @@ class TraceStore:
             .on_conflict_do_nothing(index_elements=["run_id", "agent", "step_id", "ts"])
             .returning(TraceRow.id)
         )
+        seen_run = select(TraceRow.id).where(TraceRow.run_id == record.run_id).limit(1)
         with self._engine.begin() as conn:
+            new_run = conn.execute(seen_run).first() is None
             stored = conn.execute(statement).first() is not None
         if stored:
             self._dir.mkdir(parents=True, exist_ok=True)
             with (self._dir / f"{record.run_id}.jsonl").open("a", encoding="utf-8") as f:
                 f.write(record.model_dump_json() + "\n")
-        return stored
+        return stored, stored and new_run
 
     def records(self, run_id: str) -> list[TraceRecord]:
         columns = [getattr(TraceRow, name) for name in TraceRecord.model_fields]

@@ -27,6 +27,8 @@ markupsafe==3.0.4
     # via mako
 opentelemetry-api==1.45.2
     # via fastapi
+prometheus-client==0.26.0
+    # via -r services/agentops/requirements.in
 psycopg==3.3.9
     # via -r services/agentops/requirements.in
 psycopg-binary==3.3.9

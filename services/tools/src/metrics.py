@@ -26,6 +26,12 @@ class Metrics:
             ["result"],
             registry=self.registry,
         )
+        self.blocked_injections = Counter(
+            "gonogo_blocked_injections_total",
+            "Fetched pages with text aimed at models removed, by kind of flag",
+            ["flag"],
+            registry=self.registry,
+        )
 
 
 @router.get("/metrics", include_in_schema=False)

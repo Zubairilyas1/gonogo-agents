@@ -22,7 +22,9 @@ class FetchResponse(BaseModel):
     url: str  # final URL including params
     status_code: int  # the site's own status (e.g. 404 is returned, not raised)
     content_type: str
-    text: str
+    text: str  # raw page: only for structure (links, ids). Never put it in a card or prompt.
+    clean_text: str  # sanitised: use this for cards and prompts
+    flags: list[str]  # what the sanitiser found and removed, e.g. ["ignore_instructions"]
     source: str
     fetched_at: datetime
     from_cache: bool = False  # True: served from Redis, no page used, no network

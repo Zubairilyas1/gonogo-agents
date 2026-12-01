@@ -6,6 +6,7 @@
   3. robots.txt   the site allows our User-Agent on this path       -> 403
   4. rate limit   wait for a token of the domain's bucket (never refused)
   5. fetch        retry 429 / 5xx / timeouts with exponential backoff -> 502 when all fail
+  6. sanitise     clean_text + flags: text aimed at models removed (src/sanitise.py)
 
 Redirects are followed only to allowed hosts: every request httpx sends,
 including each redirect hop, goes through `_guard_request`.
@@ -23,6 +24,7 @@ from .cache import CachedPage, FetchCache
 from .metrics import Metrics
 from .ratelimit import Clock, RateLimiter, Sleep
 from .robots import RobotsCache
+from .sanitise import sanitise
 from .schemas import ErrorCode, FetchRequest, FetchResponse
 from .tools_config import RetryRules, ToolsConfig
 
@@ -168,11 +170,17 @@ class Fetcher:
         from_cache: bool,
     ) -> FetchResponse:
         pages_used = self.budget.used(req.run_id)
+        # Sanitised on every answer, cached or not, so improved rules apply to old pages too.
+        cleaned = sanitise(page.text, page.content_type)
+        for flag in cleaned.flags:
+            self.metrics.blocked_injections.labels(flag).inc()
         return FetchResponse(
             url=page.url,
             status_code=page.status_code,
             content_type=page.content_type,
             text=page.text,
+            clean_text=cleaned.clean_text,
+            flags=cleaned.flags,
             source=req.source,
             fetched_at=page.fetched_at,
             from_cache=from_cache,

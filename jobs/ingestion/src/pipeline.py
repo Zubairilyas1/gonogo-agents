@@ -7,9 +7,11 @@ is never added twice (idempotent).
 """
 
 from dataclasses import dataclass
+from datetime import UTC, datetime
 from pathlib import Path
 
 from .dedupe import merge_similar
+from .index import IndexReport, KbIndexer
 from .normalise import NormaliseReport, add_items
 from .raw import read_raw_items
 from .store import load_store, save_store
@@ -23,9 +25,18 @@ class IngestionReport:
     cards_after: int
     merged_similar: int  # cards merged into a near-identical card this run
     normalise: NormaliseReport
+    run_id: str = ""
+    index: IndexReport | None = None  # None when no kb-db was given
 
 
-def run_ingestion(raw_dir: Path, cards_dir: Path) -> IngestionReport:
+def run_ingestion(
+    raw_dir: Path,
+    cards_dir: Path,
+    indexer: KbIndexer | None = None,
+    run_id: str | None = None,
+) -> IngestionReport:
+    """Update the card store; with an indexer, also chunk, embed and write to kb-db."""
+    run_id = run_id or f"ingest-{datetime.now(UTC):%Y%m%dT%H%M%SZ}"
     records = load_store(cards_dir)
     before = len(records)
     items, bad = read_raw_items(raw_dir)
@@ -33,4 +44,7 @@ def run_ingestion(raw_dir: Path, cards_dir: Path) -> IngestionReport:
     add_items(records, items, report)
     merged = merge_similar(records)
     save_store(cards_dir, records)
-    return IngestionReport(len(items), bad, before, len(records), merged, report)
+    index = None
+    if indexer is not None:
+        index = indexer.index(records, run_id, dropped=bad + sum(report.dropped.values()))
+    return IngestionReport(len(items), bad, before, len(records), merged, report, run_id, index)

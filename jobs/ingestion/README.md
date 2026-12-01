@@ -55,8 +55,36 @@ twice, so running again over the same files changes nothing (tested byte for byt
 A real run on 114 Hacker News items (2026-12-01): 92 cards, 114 sources, 22 comments
 attached; the second run added nothing and produced identical files.
 
+## Into kb-db: chunk, embed, index (S10)
+
+With `KB_DATABASE_URL` set, the run also writes the store into kb-db (tables from
+`services/kb`), in **one transaction**:
+
+1. **cards**: new rows inserted, changed rows updated, identical rows not touched.
+2. **card_sources**: new listings inserted (`(platform, kind, external_id)` is unique);
+   a listing merged into another card moves to it.
+3. Cards no longer in the store (merged away by dedupe) are deleted, with their chunks.
+4. **chunks** (`src/chunk.py`): about 300 tokens each (220 words), 40 words of overlap,
+   `chunk_id = <card_id>#c<N>` = the **evidence id**. Only new or changed chunk texts are
+   embedded and written (`plan_chunks`); chunks a shorter text no longer has are deleted.
+5. **ingestion_runs**: one row (run id, cards added, items dropped, start/finish).
+
+Embeddings: BAAI/bge-small-en-v1.5 (384 numbers, CPU) through **fastembed** (ONNX
+Runtime, no PyTorch, see `docs/decisions/DDR-004`). The model is built into the image,
+because in Kubernetes only the tool layer may reach the internet.
+
+Rerunning with the same store embeds nothing and adds nothing.
+
+| Env var | Meaning |
+|---|---|
+| `KB_DATABASE_URL` | kb-db; unset = card files only |
+| `MODEL_CACHE_DIR` | where the model lives (`/models` in the image) |
+
 ## Test
 
 ```bash
-cd jobs/ingestion && python -m pytest
+cd jobs/ingestion && python -m pytest       # FakeEmbedder: no model download, no network
+TEST_KB_DATABASE_URL=postgresql+psycopg://kb:kb@localhost:55433/kb_test python -m pytest
 ```
+
+The `db` tests migrate an empty kb-db with `services/kb`'s own migrations first.

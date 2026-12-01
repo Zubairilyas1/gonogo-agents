@@ -1,0 +1,65 @@
+# Checks on every pull request. The job names (lint, types, tests) are the
+# required status checks on main and dev: do not rename them without updating
+# branch protection.
+name: pr-checks
+
+on:
+  pull_request:
+  workflow_dispatch: # run by hand from the Actions tab
+
+permissions:
+  contents: read
+
+# A new push to the same PR cancels the older, now outdated run.
+concurrency:
+  group: pr-checks-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  lint:
+    name: lint
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ./.github/actions/setup
+      - name: ruff
+        run: bash scripts/check.sh lint
+      - name: JSON schemas match libs/contracts
+        run: python scripts/export_schemas.py --check
+      - name: ConfigMaps match config/
+        run: python scripts/sync_configmaps.py --check
+
+  types:
+    name: types
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ./.github/actions/setup
+      - name: mypy (per package)
+        run: bash scripts/check.sh types
+
+  tests:
+    name: tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    services:
+      # Real Postgres for the gateway database tests (skipped without it).
+      postgres:
+        image: postgres:16.6
+        env:
+          POSTGRES_USER: gonogo
+          POSTGRES_PASSWORD: gonogo # throwaway CI database, not a secret
+          POSTGRES_DB: gonogo_test
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U gonogo -d gonogo_test"
+          --health-interval 5s --health-timeout 5s --health-retries 10
+    env:
+      TEST_DATABASE_URL: postgresql+psycopg://gonogo:gonogo@localhost:5432/gonogo_test
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ./.github/actions/setup
+      - name: pytest (per package)
+        run: bash scripts/check.sh tests

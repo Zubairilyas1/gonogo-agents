@@ -42,6 +42,18 @@ Types: `feat`, `fix`, `test`, `docs`, `refactor`, `perf`, `build`, `ci`, `chore`
 7. README updated (how to run, env vars, endpoints).
 8. AI-usage log line added; you can explain every line.
 
+## Continuous integration
+
+`.github/workflows/pr-checks.yml` runs on every pull request, as three parallel jobs:
+
+| Job | Runs |
+|---|---|
+| `lint` | `scripts/check.sh lint` (ruff), `export_schemas.py --check`, `sync_configmaps.py --check` |
+| `types` | `scripts/check.sh types` (mypy per package; `--strict` for `libs/*` and verdict) |
+| `tests` | `scripts/check.sh tests` (pytest per package) with a Postgres 16.6 service, so database tests run |
+
+`lint`, `types` and `tests` are required status checks on `main` and `dev`. Renaming a job means updating branch protection.
+
 ## Reviewing
 
 - Review within 24 hours. Run the tests locally for non-trivial PRs.

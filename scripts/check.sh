@@ -17,9 +17,9 @@ STEP="${1:-all}"
 
 # Shared libraries (always type-checked with --strict).
 LIBS=(libs/*/)
-# Services with Python code. The UI is TypeScript and has its own checks.
+# Services and jobs with Python code. The UI is TypeScript and has its own checks.
 SERVICES=()
-for dir in services/*/; do
+for dir in services/*/ jobs/*/; do
   [[ -d "$dir/src" && -f "$dir/requirements.in" ]] && SERVICES+=("$dir")
 done
 # Services type-checked with --strict (work plan S01).

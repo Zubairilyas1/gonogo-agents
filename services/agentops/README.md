@@ -29,6 +29,28 @@ run goes); this service does not write it. The gateway can read `GET /runs/{id}/
 
 Migrations run on container start behind an advisory lock (as gateway and kb).
 
+## Prompt and rubric registry (S26)
+
+`config/registry.lock.json` records the SHA-256 of every versioned file in `rubrics/` and
+`prompts/` (`<name>@v<N>.<ext>`). A test in this service (`test_repository_files_match_the_registry`,
+run by CI) fails when a registered file was **edited in place**, a new version was **not
+registered**, or a registered version was **removed**: old verdicts refer to the versions
+they used, so a version's content must never change.
+
+```bash
+cd services/agentops
+python -m src.registry check     # what CI checks
+python -m src.registry update    # register NEW versions; refuses changed ones
+python -m src.registry list
+GET /registry                    # {"rubrics": {"demand_pain": "demand_pain@v1", ...}, "files": [...]}
+```
+
+To change a rubric: copy `demand_pain@v1.yaml` to `demand_pain@v2.yaml`, edit the copy
+(and its `version`), run `update`. Hashes ignore line endings (Windows CRLF = Linux LF).
+
+Replay of a stored run (`python -m agentops.replay <run_id>`) needs the orchestrator's
+recorded steps; it is planned with Zubair (Z16-Z19).
+
 ## Configuration
 
 | Env var | Default | Meaning |

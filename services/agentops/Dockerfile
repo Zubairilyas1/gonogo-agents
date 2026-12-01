@@ -19,6 +19,8 @@ COPY --from=build /install /usr/local
 COPY ${SERVICE_DIR}/src ./src
 COPY ${SERVICE_DIR}/alembic.ini ./alembic.ini
 COPY ${SERVICE_DIR}/migrations ./migrations
+# Registered prompt and rubric versions (GET /registry).
+COPY config/registry.lock.json ./config/registry.lock.json
 # traces/<run_id>.jsonl go to a volume mounted here.
 ENV TRACES_DIR=/data/traces
 RUN mkdir -p /data/traces && chown 10001 /data/traces

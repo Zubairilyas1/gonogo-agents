@@ -3,6 +3,7 @@
 POST /trace                every agent step, tool call and model call (libs/tracing)
 GET  /runs/{run_id}/trace  the run as a tree by parent_step, with its summary
 GET  /runs/{run_id}/summary  cost, tokens, wall time, errors ... (for the gateway)
+GET  /registry             registered prompt and rubric versions (S26)
 """
 
 import asyncio
@@ -11,6 +12,7 @@ from fastapi import APIRouter, HTTPException, Request, Response
 from gonogo_contracts import TraceRecord
 from pydantic import BaseModel
 
+from .registry import entries, latest_versions, repo_root
 from .traces import RunSummary, RunTrace, TraceStore, build_tree, summarise
 
 router = APIRouter(tags=["traces"])
@@ -52,3 +54,23 @@ async def run_trace(run_id: str, request: Request) -> RunTrace:
 @router.get("/runs/{run_id}/summary", response_model=RunSummary)
 async def run_summary(run_id: str, request: Request) -> RunSummary:
     return summarise(run_id, await _records(run_id, request))
+
+
+class RegistryEntry(BaseModel):
+    tag: str
+    path: str
+    sha256: str
+
+
+class RegistryOut(BaseModel):
+    rubrics: dict[str, str]  # name -> newest tag, the versions a verdict records
+    files: list[RegistryEntry]
+
+
+@router.get("/registry", response_model=RegistryOut)
+async def registry() -> RegistryOut:
+    root = repo_root()
+    return RegistryOut(
+        rubrics=latest_versions(root),
+        files=[RegistryEntry(tag=e.tag, path=e.path, sha256=e.sha256) for e in entries(root)],
+    )

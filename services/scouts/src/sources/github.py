@@ -2,8 +2,9 @@
 
 All through the tool layer (M5), which adds the GitHub token from its own Secret:
   - repositories  search/repositories "topic:<t> stars:>=N", sorted by stars
-  - feature requests  search/issues for open issues labelled "enhancement" or
-    "feature request" in the most-starred repositories: missing-feature evidence
+  - feature requests  search/issues for open issues labelled as a feature request
+    (enhancement, feature request, feature ...) in the most-starred repositories:
+    missing-feature evidence
 
 GitHub allows 30 searches a minute with a token (10 without), so the defaults stay
 small. Forks and archived repositories are skipped: they are not products.
@@ -29,7 +30,8 @@ DEFAULT_TOPICS = (
     "personal-finance",
     "self-hosted",
 )
-FEATURE_LABELS = ("enhancement", '"feature request"')
+# Projects name it differently; in GitHub search a comma means OR, so one query covers all.
+FEATURE_LABELS = 'enhancement,"feature request",feature-request,feature,"type: feature"'
 
 
 @dataclass
@@ -117,17 +119,16 @@ class GithubScout:
     async def _feature_requests(self, repos: list[str]) -> None:
         top = repos[: self.limits.issue_repos]
         for group in batches(top, self.limits.repos_per_issue_query):
-            for label in FEATURE_LABELS:
-                query = " ".join(f"repo:{r}" for r in group) + f" is:issue is:open label:{label}"
-                params: dict[str, str | int] = {
-                    "q": query,
-                    "sort": "reactions",
-                    "order": "desc",
-                    "per_page": self.limits.issues_per_query,
-                }
-                page, flags = await self._get(SEARCH_ISSUES, params)
-                for issue in (page or {}).get("items", []):
-                    self._issue(issue, flags)
+            in_repos = " ".join(f"repo:{r}" for r in group)
+            params: dict[str, str | int] = {
+                "q": f"{in_repos} is:issue is:open label:{FEATURE_LABELS}",
+                "sort": "reactions",
+                "order": "desc",
+                "per_page": self.limits.issues_per_query,
+            }
+            page, flags = await self._get(SEARCH_ISSUES, params)
+            for issue in (page or {}).get("items", []):
+                self._issue(issue, flags)
 
     def _issue(self, issue: dict[str, Any], flags: list[str]) -> None:
         repo = "/".join(str(issue.get("repository_url", "")).rsplit("/", 2)[-2:])

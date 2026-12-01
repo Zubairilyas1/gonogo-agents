@@ -67,8 +67,8 @@ class FakeGithub:
             if self.fail_issue_search:  # GitHub answers 403 when its search limit is hit
                 return self._page(url, {"message": "rate limit"}, status=403)
             first_repo = params["q"].split()[0].removeprefix("repo:")
-            label = params["q"].rsplit("label:", 1)[1]
-            return self._page(url, {"items": [self._issue(first_repo, label)]})
+            issues = [self._issue(first_repo, label) for label in ("enhancement", "feature")]
+            return self._page(url, {"items": issues})
         raise AssertionError(f"unexpected url {url}")
 
     @staticmethod
@@ -140,9 +140,10 @@ async def test_feature_requests_of_the_most_starred_repositories() -> None:
     await make_scout(fake).collect(items.write)
 
     issue_queries = [q["params"]["q"] for q in fake.queries if q["url"] == SEARCH_ISSUES]
-    assert len(issue_queries) == 2  # one per label
-    assert all(q.startswith("repo:acme/notewise repo:beta/planner ") for q in issue_queries)
-    assert {q.rsplit("label:", 1)[1] for q in issue_queries} == {"enhancement", '"feature request"'}
+    assert issue_queries == [
+        'repo:acme/notewise repo:beta/planner is:issue is:open'
+        ' label:enhancement,"feature request",feature-request,feature,"type: feature"'
+    ]  # one query: a comma between labels means OR
 
     issues = [i for i in items if i.kind == "issue"]
     assert {i.external_id for i in issues} == {"acme/notewise#7", "acme/notewise#8"}
@@ -153,7 +154,7 @@ async def test_feature_requests_of_the_most_starred_repositories() -> None:
 async def test_github_search_limit_is_counted_and_repos_are_kept() -> None:
     items = Collected()
     report = await make_scout(FakeGithub(fail_issue_search=True)).collect(items.write)
-    assert report.failed == 2
+    assert report.failed == 1
     assert {i.kind for i in items} == {"repo"}
 
 
@@ -169,5 +170,5 @@ async def test_every_search_is_traced_as_a_tool_call() -> None:
     out = io.StringIO()
     await make_scout(fake, out).collect(Collected().write)
     records = [TraceRecord.model_validate_json(line) for line in out.getvalue().splitlines()]
-    assert len(records) == len(fake.queries) == 4
+    assert len(records) == len(fake.queries) == 3
     assert {(r.agent, r.tool) for r in records} == {("scout_github", "fetch")}

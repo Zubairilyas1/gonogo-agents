@@ -7,7 +7,8 @@ which applies the allow-list, robots.txt, rate limits, cache and sanitiser.
 | Source | `--source` | Status |
 |---|---|---|
 | Hacker News (Show HN, Ask HN, Launch HN, comments) | `hn` | S06 |
-| GitHub, YC directory | `github`, `yc` | S07 |
+| GitHub (repositories by topic, feature-request issues) | `github` | S07 |
+| Y Combinator companies (open yc-oss API) | `yc` | S07 |
 
 ## Run a scout
 
@@ -39,6 +40,35 @@ collected. In Kubernetes this runs as a CronJob (S08) with `RAW_DIR` on a volume
 
 A real run on 2026-12-01 through a local tool layer: **114 items** (60 Show HN, 26 Ask HN,
 6 Launch HN, 22 comments) in 120 pages, 0 failures.
+
+## GitHub scout (`--source github [--topics a,b] [--issue-repos 10]`)
+
+| Step | Through M5 | Searches |
+|---|---|---|
+| Repositories per topic | `search/repositories?q=topic:<t> stars:>=50`, by stars, 50 per page | one per topic |
+| Feature requests | `search/issues` for the most-starred repositories, 5 per query, open issues labelled `enhancement,"feature request",feature-request,feature,"type: feature"` (comma = OR in GitHub search) | one per 5 repositories |
+
+- Forks and archived repositories are skipped. `link` is the repository's homepage, so
+  ingestion can match it with the same product from another source.
+- Issues are `kind: issue` with `parent_id = owner/repo`: missing-feature evidence.
+- The GitHub token is **not** in the scout: the tool layer adds it for `api.github.com`
+  from its own Secret (`GITHUB_TOKEN`). Without a token GitHub allows 10 searches a
+  minute; a refused search is counted in `failed` and the run continues.
+
+## YC scout (`--source yc [--batches 8]`)
+
+ycombinator.com's robots.txt disallows `/companies?*` (the directory search) and the
+list is built by JavaScript, so the scout reads the open **yc-oss API**
+(`yc-oss.github.io/api`, documented JSON, updated daily): `meta.json`, then the newest
+batches that have companies (about 200 companies, 340 KB each; the all-in-one file is
+11 MB, above the tool layer's limit). Title `Name - one-liner`, text the long
+description, `link` the company website, `url` its YC page, tags batch / industry /
+status / tags. YC partners' names are personal data and are not stored. yc-oss is a
+community project, not run by YC.
+
+Real runs through a local tool layer (2026-12-02): YC 8 batches **1,189 companies** in
+9 pages; GitHub `note-taking,self-hosted` **95 repositories + 30 feature requests**
+without a token; with Hacker News, **1,543 raw items from 3 sources**.
 
 ## Raw item (`src/raw.py`, read by ingestion S09)
 

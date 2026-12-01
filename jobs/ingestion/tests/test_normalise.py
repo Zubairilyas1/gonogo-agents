@@ -133,7 +133,7 @@ def test_comments_become_feedback_and_sources() -> None:
     assert "Feedback: Export is slow and there is no offline mode." in record.card.text
     assert [s.kind for s in record.sources] == ["story", "comment"]
     assert report.comments_attached == 1
-    assert report.dropped == {"comment_without_story": 1}
+    assert report.dropped == {"comment_without_parent": 1}
 
 
 def test_same_product_from_two_listings_is_one_card_with_two_sources() -> None:

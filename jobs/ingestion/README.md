@@ -18,14 +18,15 @@ sources added, comments attached, merged near-duplicates, dropped items by reaso
 | `url` | canonical product URL (`link`), else the item's own page |
 | `name`, `summary` | title without "Show HN:" / "Launch HN:" / "(YC W26)", split at " - " or ": "; summary falls back to the Ask HN question, then the first sentence |
 | `problem` | the question of an Ask HN; otherwise empty (not guessed) |
-| `stage` | `launch_hn` -> seed, `show_hn` -> launched, `ask_hn` -> idea, else unknown |
+| `stage` | `launch_hn`, `yc` -> seed; `show_hn`, `repo` -> launched; `ask_hn` -> idea; else unknown |
 | `niche_tags`, `customer` | empty: niches come from M7 (S16) |
 | `text` | title + sanitised text, plus `Feedback: ...` for each comment |
 | dates | `published_at`, `fetched_at` as dates |
 
-**Comments** are not cards: each one's text is added to its story's card as feedback
-(complaints, missing features) and it is listed as one more source. A comment whose
-story was never collected is dropped (`comment_without_story`).
+**Feedback is not a card.** Hacker News comments and GitHub feature-request issues
+(`FEEDBACK_KINDS`) are added to their parent's card as `Feedback: ...` text (complaints,
+missing features) and listed as one more source. Feedback whose parent was never
+collected is dropped (`comment_without_parent`, `issue_without_parent`).
 
 **Canonical URL** (`src/urls.py`): https, lower-case host without `www.`, no trailing
 slash, no fragment, no tracking parameters (`utm_*`, `ref`, `fbclid`, `gclid` ...),
@@ -54,6 +55,9 @@ twice, so running again over the same files changes nothing (tested byte for byt
 
 A real run on 114 Hacker News items (2026-12-01): 92 cards, 114 sources, 22 comments
 attached; the second run added nothing and produced identical files.
+With all three sources (2026-12-02): 1,543 raw items -> **1,464 cards** (1,189 YC,
+183 GitHub, 92 Hacker News) and 52 feedback items (22 comments, 30 issues); the second
+run again added nothing (same file checksums).
 
 ## Into kb-db: chunk, embed, index (S10)
 

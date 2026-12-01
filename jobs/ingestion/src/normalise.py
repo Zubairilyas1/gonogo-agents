@@ -19,7 +19,15 @@ TITLE_PREFIX = re.compile(r"^\s*(show|launch|ask)\s+hn\s*:\s*", re.IGNORECASE)
 YC_BATCH = re.compile(r"\s*\(YC\s+[A-Z]\d{2}\)", re.IGNORECASE)
 NAME_SEPARATOR = re.compile(r"\s+[–—-]\s+|:\s+")  # "Name - tagline", "Name: tagline"
 FIRST_SENTENCE = re.compile(r"^(.{20,}?[.!?])(\s|$)", re.DOTALL)
-STAGE_BY_TAG = {"launch_hn": "seed", "show_hn": "launched", "ask_hn": "idea"}
+STAGE_BY_TAG = {
+    "launch_hn": "seed",
+    "show_hn": "launched",
+    "ask_hn": "idea",
+    "yc": "seed",  # a YC company has seed funding
+    "repo": "launched",  # a GitHub repository is a working product
+}
+# Feedback on another item, not a product: added to its parent's card as text and a source.
+FEEDBACK_KINDS = {"comment", "issue"}
 MAX_NAME, MAX_SUMMARY, MAX_TEXT = 200, 500, 20_000
 FEEDBACK = "Feedback:"
 
@@ -28,7 +36,7 @@ FEEDBACK = "Feedback:"
 class NormaliseReport:
     cards_added: int = 0
     sources_added: int = 0
-    comments_attached: int = 0
+    comments_attached: int = 0  # comments and issues added to their parent's card
     dropped: dict[str, int] = field(default_factory=dict)  # reason -> count
 
     def drop(self, reason: str) -> None:
@@ -83,14 +91,15 @@ def story_to_record(item: RawItem) -> CardRecord | None:
 def add_items(
     records: dict[str, CardRecord], items: list[RawItem], report: NormaliseReport
 ) -> None:
-    """Add stories as cards and attach comments to their story's card (in place)."""
+    """Add products (stories, repositories, companies) as cards and attach feedback
+    (comments, issues) to its parent's card (in place)."""
     by_external: dict[tuple[str, str], str] = {
         (s.platform, s.external_id): card_id
         for card_id, record in records.items()
         for s in record.sources
-        if s.kind == "story"
+        if s.kind not in FEEDBACK_KINDS
     }
-    for item in (i for i in items if i.kind != "comment"):
+    for item in (i for i in items if i.kind not in FEEDBACK_KINDS):
         if by_external.get((item.source, item.external_id)) in records:
             continue  # recorded in an earlier run, possibly merged into another card
         new = story_to_record(item)
@@ -107,17 +116,18 @@ def add_items(
             report.sources_added += 1
         by_external[(item.source, item.external_id)] = new.card.id
 
-    for item in (i for i in items if i.kind == "comment"):
+    for item in (i for i in items if i.kind in FEEDBACK_KINDS):
         card_id = by_external.get((item.source, item.parent_id or ""))
         if card_id is None:
-            report.drop("comment_without_story")
+            report.drop(f"{item.kind}_without_parent")
             continue
         record = records[card_id]
         if record.has_source(item.source, item.kind, item.external_id):
             continue  # already attached in an earlier run
         record.sources.append(_source(card_id, item))
+        feedback = ". ".join(p for p in (item.title.strip(), item.text.strip()) if p)
         record.card = record.card.model_copy(
-            update={"text": _append(record.card.text, f"{FEEDBACK} {item.text.strip()}")}
+            update={"text": _append(record.card.text, f"{FEEDBACK} {feedback}")}
         )
         report.comments_attached += 1
         report.sources_added += 1

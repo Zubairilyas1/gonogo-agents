@@ -52,7 +52,9 @@ Types: `feat`, `fix`, `test`, `docs`, `refactor`, `perf`, `build`, `ci`, `chore`
 
 ```bash
 uv venv .venv --python 3.12          # or python -m venv .venv
-uv pip install -e "libs/contracts[test]" -e "libs/llm[test]"
+uv pip install -r requirements-dev.txt   # tools + shared libs, pinned
+pre-commit install                       # ruff + gitleaks on every commit
+bash scripts/check.sh                    # ruff, mypy, pytest (per package)
 cp .env.example .env
 docker compose up -d postgres kb-db redis
 ```

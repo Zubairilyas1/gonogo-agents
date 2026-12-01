@@ -1,43 +1,73 @@
-# Service template
+# M5 Tool layer (`services/tools`)
 
-Starting point for every gonogo-agents backend service (FastAPI, Python 3.12).
+The **single controlled exit to the internet**. Scouts (M4) never open a connection
+themselves: they ask this service, which checks every request first. In Kubernetes a
+NetworkPolicy lets only these pods reach the internet (Z24).
 
-## What it gives you
+## `POST /fetch`
 
-- `src/main.py`: `create_app()` factory, request-id middleware (`X-Request-ID`), router wiring.
-- `src/health.py`: `/health` (process alive) and `/ready` (runs registered dependency checks, 503 if any fails or times out).
-- `src/settings.py`: settings from environment variables only (pydantic-settings).
-- `src/logging_setup.py`: JSON-line logs to stdout with service name and request id.
-- `Dockerfile`: multi-stage, non-root (uid 10001), pinned base image, installs `libs/contracts`.
-
-## Start a new service
-
-```bash
-cp -r services/_template services/<name>
-# 1. In services/<name>/Dockerfile set: ARG SERVICE_DIR=services/<name>
-# 2. Set SERVICE_NAME default in src/settings.py
-# 3. Add dependencies to requirements.in, then pin them:
-uv pip compile services/<name>/requirements.in -o services/<name>/requirements.txt \
-   --python-version 3.12 --python-platform linux
-# 4. Register real ready checks in create_app(), add your router
+```json
+{ "url": "https://hn.algolia.com/api/v1/search", "params": { "tags": "show_hn" },
+  "method": "GET", "source": "hackernews", "run_id": "scout-hn-2026-12-01" }
 ```
 
-## Run locally
+Every request passes these checks, in order:
 
-```bash
-pip install -r services/<name>/requirements.txt -e libs/contracts
-cd services/<name> && uvicorn src.main:app --reload --port 8000
-pytest -q
+| # | Check | Refused with |
+|---|---|---|
+| 1 | **Allow-list**: `https` and an exact host from `config/tools.yaml` (look-alikes such as `api.github.com.evil.com` fail). Redirects are followed only to allowed hosts. | `403 domain_not_allowed` |
+| 2 | **Page budget**: pages per `run_id` (`budget.max_pages_per_run`) | `429 budget_exceeded` |
+| 3 | **robots.txt** of the host, cached per domain (`robots.ttl_s`) | `403 robots_disallowed` |
+| 4 | **Rate limit**: token bucket per domain (`rate_per_s`, `burst`); the request *waits*, it is not refused | - |
+| 5 | **Fetch** with User-Agent `gonogo-agents/0.1 (student project)`; 429, 5xx, timeouts and network errors are retried with exponential backoff (1 s, 2 s, 4 s ..., at least `Retry-After`, at most `backoff_max_s`) | `502 upstream_failed` |
+
+A site's own 4xx (e.g. 404) is **returned** in `status_code`, not raised: only the
+scout knows whether "not found" matters. Responses over `max_body_bytes` give 502.
+
+Answer (`200`):
+
+```json
+{ "url": "...", "status_code": 200, "content_type": "application/json", "text": "...",
+  "source": "hackernews", "fetched_at": "...", "attempts": 1, "latency_ms": 212.5,
+  "pages_used": 3, "pages_left": 117 }
 ```
 
-## Build the image
+Refusals and failures: `{ "error": "<code>", "detail": "...", "extra": { ... } }`.
 
-The build context is the **repo root** (so `libs/` can be copied); `.dockerignore` is at the root.
+### robots.txt when it cannot be read
+
+| robots.txt answer | We |
+|---|---|
+| 200 | follow its rules |
+| 404 and other 4xx | allow (the site has no rules) |
+| 401, 403 | disallow everything (the site refuses robots) |
+| 5xx, timeout | disallow for now, re-check after 5 minutes |
+
+## Configuration
+
+| Env var | Default | Meaning |
+|---|---|---|
+| `TOOLS_CONFIG` | `config/tools.yaml` (`/app/config/tools.yaml` in the image) | allow-list, rates, retries, budget; in K8s the `tools-config` ConfigMap |
+| `LOG_LEVEL` | `INFO` | |
+
+A bad config file (unknown key, upper-case host, negative rate ...) stops the service at
+start-up. The page budget is kept in memory, so it counts per pod.
+
+## Run and test
 
 ```bash
-docker build -f services/<name>/Dockerfile -t gonogo-<name>:$(git rev-parse --short HEAD) .
-docker run --rm -p 8000:8000 gonogo-<name>:<sha>
-curl localhost:8000/health
+pip install -r services/tools/requirements.txt -e libs/contracts   # Linux; on Windows use requirements.in
+cd services/tools && uvicorn src.main:app --reload --port 8000
+curl -X POST localhost:8000/fetch -H 'content-type: application/json' \
+  -d '{"url": "https://hacker-news.firebaseio.com/v0/topstories.json", "source": "hackernews", "run_id": "manual"}'
+python -m pytest            # no network: sites are faked with httpx.MockTransport
 ```
 
-Images are tagged with the commit SHA, never only `latest`.
+Rate limit, robots and backoff tests use a fake clock, so they check exact waiting
+times without sleeping.
+
+## Image
+
+```bash
+docker build -f services/tools/Dockerfile -t gonogo-tools:$(git rev-parse --short HEAD) .
+```

@@ -59,8 +59,10 @@ def test_allowed_fetch_returns_page_with_user_agent_and_params(make_client: Make
     assert data["text"] == '{"id": 1}'
     assert data["url"] == "https://api.github.com/search/repositories?q=notes"
     assert (data["pages_used"], data["pages_left"]) == (1, 1)
-    [request] = seen
-    assert request.headers["user-agent"] == "gonogo-agents/0.1 (student project)"
+    robots, page = seen  # robots.txt is read first
+    assert robots.url.path == "/robots.txt"
+    assert page.url.path == "/search/repositories"
+    assert page.headers["user-agent"] == "gonogo-agents/0.1 (student project)"
 
 
 def test_site_errors_like_404_are_returned_not_raised(make_client: MakeClient) -> None:
@@ -72,6 +74,8 @@ def test_site_errors_like_404_are_returned_not_raised(make_client: MakeClient) -
 
 def test_redirect_to_a_blocked_host_is_refused(make_client: MakeClient) -> None:
     def handler(request: httpx.Request) -> httpx.Response:
+        if request.url.path == "/robots.txt":
+            return httpx.Response(404)  # no robots rules: the page itself is fetched
         if request.url.host == "api.github.com":
             return httpx.Response(302, headers={"location": "https://evil.com/steal"})
         raise AssertionError("the blocked host must never be contacted")

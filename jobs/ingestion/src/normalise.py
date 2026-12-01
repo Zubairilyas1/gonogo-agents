@@ -91,6 +91,8 @@ def add_items(
         if s.kind == "story"
     }
     for item in (i for i in items if i.kind != "comment"):
+        if by_external.get((item.source, item.external_id)) in records:
+            continue  # recorded in an earlier run, possibly merged into another card
         new = story_to_record(item)
         if new is None:
             report.drop("no_title_or_url")

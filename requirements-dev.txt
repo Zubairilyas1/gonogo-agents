@@ -10,6 +10,7 @@ pytest==9.2.0
 pytest-asyncio==1.5.0
 pytest-cov==7.1.0
 pre-commit==4.7.0
+fakeredis==2.41.0  # gateway tests use an in-memory Redis
 
 # Runtime packages the tests import (fastapi, pydantic etc. match services/*/requirements.txt)
 fastapi==0.165.0

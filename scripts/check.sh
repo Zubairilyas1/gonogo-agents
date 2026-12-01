@@ -15,7 +15,7 @@ ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$ROOT"
 STEP="${1:-all}"
 
-# Shared libraries: mypy strict comes from pyproject.toml overrides.
+# Shared libraries (always type-checked with --strict).
 LIBS=(libs/*/)
 # Services with Python code. The UI is TypeScript and has its own checks.
 SERVICES=()
@@ -39,8 +39,8 @@ run_lint() {
 run_types() {
   local pkg flags
   for pkg in "${LIBS[@]}"; do
-    echo "== mypy $pkg"
-    (cd "$pkg" && mypy src tests)
+    echo "== mypy --strict $pkg"
+    (cd "$pkg" && mypy --strict src tests)
   done
   for pkg in "${SERVICES[@]}"; do
     flags=()

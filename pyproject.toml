@@ -21,17 +21,14 @@ python_version = "3.12"
 plugins = ["pydantic.mypy"]
 warn_unused_configs = false  # overrides for other packages look "unused" in each run
 warn_redundant_casts = true
-warn_unused_ignores = true
+warn_unused_ignores = false  # ignores needed without the pydantic plugin must not fail with it
 check_untyped_defs = true
 no_implicit_optional = true
 ignore_missing_imports = true
 
-# Strict for the shared libraries and the verdict engine (work plan S01).
-# Verdict's modules are named `src.*` like every service, so its strict mode
-# is passed on the command line by scripts/check.sh instead of listed here.
-[[tool.mypy.overrides]]
-module = ["gonogo_contracts.*", "gonogo_llm.*", "gonogo_tracing.*"]
-strict = true
+# Strict mode (libs/* and services/verdict, work plan S01) is passed as --strict
+# by scripts/check.sh. A `strict = true` override here would also switch on
+# warn_unused_ignores for every package (mypy 2.x), so it is not used.
 
 [tool.pydantic-mypy]
 init_forbid_extra = true

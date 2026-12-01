@@ -96,10 +96,13 @@ def test_trends_and_gaps_in_kb_db(kb: Engine) -> None:
         conn.execute(
             text("UPDATE cards SET published_at = '2026-11-15' WHERE id LIKE 'card_notes%'")
         )
-        for n in range(3):  # three different users ask for the same thing
+        # Three different users ask for the same thing in their own words.
+        wishes = ["offline mode needed in lecture halls", "it should work offline on trains",
+                  "no offline support at all"]  # fmt: skip
+        for n, wish in enumerate(wishes):
             conn.execute(
                 text("UPDATE chunks SET text = text || :fb WHERE card_id = :id"),
-                {"fb": f" Feedback: offline use matters for user {n}", "id": f"card_notes{n}"},
+                {"fb": f" Feedback: {wish}", "id": f"card_notes{n}"},
             )
     report = run_trends(kb, date(2026, 12, 2))
     assert report.niches == 5 and sum(report.labels.values()) == 5

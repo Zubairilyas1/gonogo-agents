@@ -54,6 +54,11 @@ part of a bigger gap ("mode" in "offline mode"). Each gap carries the chunk ids 
 feedback as `evidence_ids` (max 10), a real example quote and the niche's trend.
 `gap_id` = `gap_<niche tag>_<word>`. No model is called: same data, same gaps.
 
+Known limit: a generic word that appears in every one of the same feedback pieces (for
+example the same template sentence) ties with the real need, and the tie is broken
+alphabetically. Real feedback is phrased differently by different people, so this is
+rare; a word-rarity weight across the whole knowledge base would fix it.
+
 ## Configuration
 
 Same as the kb service: `KB_DATABASE_URL`, or `KB_POSTGRES_HOST` (default `kb-db`) /

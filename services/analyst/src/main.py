@@ -1,4 +1,4 @@
-"""M7 Niche and trend analyst: niche map over the knowledge base (gaps follow in S17)."""
+"""M7 Niche and trend analyst: niche map, trends and gaps over the knowledge base."""
 
 import asyncio
 import logging
@@ -7,6 +7,7 @@ from collections.abc import Awaitable, Callable
 
 from fastapi import FastAPI, Request, Response
 
+from .gaps_api import router as gaps_router
 from .health import ReadyCheck
 from .health import router as health_router
 from .logging_setup import configure_logging, request_id_var
@@ -52,5 +53,6 @@ def create_app(
 
     app.include_router(health_router)
     app.include_router(niches_router)
+    app.include_router(gaps_router)
     logger.info("service started")
     return app

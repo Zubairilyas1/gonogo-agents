@@ -5,6 +5,8 @@ import uuid
 from dataclasses import dataclass
 
 from gonogo_contracts import (
+    MAX_IDEA_TEXT,
+    ChallengeInput,
     DiscoverInput,
     RunAnswer,
     RunApproval,
@@ -14,13 +16,17 @@ from gonogo_contracts import (
     StartRun,
     StudentProfile,
     ValidateInput,
+    Verdict,
 )
 
 from ..clients.orchestrator import OrchestratorClient
 from ..db import Profile, TraceIndex
 from ..input_rail import clean_text
+from ..repositories.ideas import IdeaRepository
 from ..repositories.profiles import ProfileRepository
 from ..repositories.runs import RunRepository
+from ..schemas import ChallengeRequest, WhatIfRequest
+from .ideas import IdeaNotFound, NoVerdictYet
 from .profiles import FIELDS
 
 
@@ -34,6 +40,10 @@ class RunNotFound(Exception):
 
 class NothingToApprove(Exception):
     """The run has no pending approval."""
+
+
+class InvalidChange(ValueError):
+    """The what-if option does not exist, or the new text would be too long."""
 
 
 # Orchestrator state -> traces_index.status
@@ -57,12 +67,14 @@ def new_run_id() -> str:
 class StartedRun:
     status: RunStatus
     idea_id: uuid.UUID | None = None
+    version: int | None = None
 
 
 @dataclass(frozen=True)
 class RunService:
     runs: RunRepository
     profiles: ProfileRepository
+    ideas: IdeaRepository
     orchestrator: OrchestratorClient
 
     def _profile(self, user_id: uuid.UUID) -> tuple[StudentProfile, Profile]:
@@ -110,7 +122,80 @@ class RunService:
                 idea_version_id=str(version.id),
             )
         )
-        return StartedRun(status, idea_id=idea.id)
+        return StartedRun(status, idea_id=idea.id, version=version.version)
+
+    def start_challenge(
+        self, user_id: uuid.UUID, idea_id: uuid.UUID, data: ChallengeRequest
+    ) -> StartedRun:
+        """Skeptic + critic re-check one claim of the verdict on this version."""
+        profile, row = self._profile(user_id)
+        idea = self.ideas.get_owned(user_id, idea_id)
+        version = self.ideas.version(idea_id, data.version) if idea else None
+        if idea is None or version is None:
+            raise IdeaNotFound(str(idea_id))
+        if version.id not in self.ideas.latest_verdicts([version.id]):
+            raise NoVerdictYet(f"{idea_id} v{version.version}")
+        challenge = ChallengeInput(
+            dimension=data.dimension,
+            claim=clean_text(data.claim, "claim"),
+            evidence_ids=data.evidence_ids,
+        )
+        run_id = new_run_id()
+        self.runs.add(run_id, user_id, RunKind.CHALLENGE.value, idea_id=idea.id)
+        status = self.orchestrator.start(
+            StartRun(
+                run_id=run_id,
+                kind=RunKind.CHALLENGE,
+                user_id=str(user_id),
+                profile=profile,
+                profile_version=row.version,
+                challenge=challenge,
+                idea_version_id=str(version.id),
+            )
+        )
+        return StartedRun(status, idea_id=idea.id, version=version.version)
+
+    def start_whatif(
+        self, user_id: uuid.UUID, idea_id: uuid.UUID, data: WhatIfRequest
+    ) -> StartedRun:
+        """Apply one change as a new idea version and re-validate it."""
+        profile, row = self._profile(user_id)
+        idea = self.ideas.get_owned(user_id, idea_id)
+        base = self.ideas.version(idea_id, data.from_version) if idea else None
+        if idea is None or base is None:
+            raise IdeaNotFound(str(idea_id))
+        change = self._resolve_change(base.id, data)
+        text = f"{base.text}\n\nChange applied: {change}"
+        if len(text) > MAX_IDEA_TEXT:
+            raise InvalidChange(f"idea text would exceed {MAX_IDEA_TEXT} characters")
+        new = self.ideas.add_version(idea, text, row.version)
+        run_id = new_run_id()
+        self.runs.add(run_id, user_id, RunKind.VALIDATE.value, idea_id=idea.id)
+        status = self.orchestrator.start(
+            StartRun(
+                run_id=run_id,
+                kind=RunKind.VALIDATE,
+                user_id=str(user_id),
+                profile=profile,
+                profile_version=row.version,
+                validate_input=ValidateInput(title=idea.title, text=text),
+                idea_version_id=str(new.id),
+                parent_idea_version_id=str(base.id),
+            )
+        )
+        return StartedRun(status, idea_id=idea.id, version=new.version)
+
+    def _resolve_change(self, version_id: uuid.UUID, data: WhatIfRequest) -> str:
+        if data.change is not None:
+            return clean_text(data.change, "change")
+        row = self.ideas.latest_verdicts([version_id]).get(version_id)
+        if row is None:
+            raise NoVerdictYet("no verdict to take a suggestion from")
+        options = Verdict.model_validate(row.payload).what_would_make_go
+        index = data.option if data.option is not None else -1  # schema guarantees one
+        if not 0 <= index < len(options):
+            raise InvalidChange(f"option {data.option} does not exist ({len(options)} given)")
+        return options[index].change
 
     def owned(self, user_id: uuid.UUID, run_id: str) -> TraceIndex:
         row = self.runs.get_owned(run_id, user_id)

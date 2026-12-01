@@ -1,10 +1,20 @@
-"""A valid Verdict payload and DB rows for cache tests."""
+"""Valid Verdict payloads and DB rows for cache, history and compare tests."""
 
 import uuid
 from decimal import Decimal
 from typing import Any
 
-from gonogo_contracts import Gates, GateStatus, Thresholds, Verdict, VerdictLabel, Versions, Weights
+from gonogo_contracts import (
+    Dimension,
+    DimensionScore,
+    Gates,
+    GateStatus,
+    Thresholds,
+    Verdict,
+    VerdictLabel,
+    Versions,
+    Weights,
+)
 from sqlalchemy import Engine
 from sqlalchemy.orm import Session
 
@@ -15,12 +25,33 @@ WEIGHTS = Weights(
 )
 
 
-def make_verdict(score: float = 70.5, rubrics: str = "r1") -> Verdict:
+def make_scores(values: dict[Dimension, float | None]) -> list[DimensionScore]:
+    """None means the scorer abstained on that dimension."""
+    return [
+        DimensionScore(
+            dimension=d,
+            score=v,
+            confidence=0.8,
+            evidence_ids=[] if v is None else ["card_1#c1"],
+            rubric_version=f"{d.value}@v1",
+            model="fake@v1",
+            abstained=v is None,
+        )
+        for d, v in values.items()
+    ]
+
+
+def make_verdict(
+    score: float = 70.5,
+    rubrics: str = "r1",
+    scores: dict[Dimension, float | None] | None = None,
+    label: VerdictLabel = VerdictLabel.GO,
+) -> Verdict:
     return Verdict(
         idea_id="idea_1",
         version=1,
         run_id="run_1",
-        verdict=VerdictLabel.GO,
+        verdict=label,
         score=score,
         confidence=0.84,
         gates=Gates(
@@ -32,6 +63,7 @@ def make_verdict(score: float = 70.5, rubrics: str = "r1") -> Verdict:
         weights=WEIGHTS,
         thresholds=Thresholds(),
         versions=Versions(engine="m11@v1", rubrics=rubrics, profile_weights="w1"),
+        scores=make_scores(scores or {}),
     )
 
 
@@ -47,14 +79,24 @@ def add_idea(engine: Engine, user_id: str, profile_version: int = 1) -> tuple[uu
         return idea.id, iv.id
 
 
+def add_version(engine: Engine, idea_id: str, number: int, text: str = "v") -> uuid.UUID:
+    with Session(engine) as s:
+        iv = IdeaVersion(idea_id=uuid.UUID(idea_id), version=number, text=text, profile_version=1)
+        s.add(iv)
+        s.commit()
+        return iv.id
+
+
 def add_verdict(
     engine: Engine,
     version_id: uuid.UUID,
     profile_version: int,
     rubrics: str = "r1",
     score: float = 70.5,
+    scores: dict[Dimension, float | None] | None = None,
+    label: VerdictLabel = VerdictLabel.GO,
 ) -> None:
-    verdict = make_verdict(score, rubrics)
+    verdict = make_verdict(score, rubrics, scores, label)
     payload: dict[str, Any] = verdict.model_dump(mode="json")
     with Session(engine) as s:
         s.add(

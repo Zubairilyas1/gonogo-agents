@@ -5,6 +5,7 @@ import pytest
 from pydantic import ValidationError
 
 from gonogo_contracts import (
+    ChallengeInput,
     RunEvent,
     RunEventType,
     RunKind,
@@ -70,3 +71,28 @@ def test_event_round_trip() -> None:
     )
     assert RunEvent.model_validate_json(ev.model_dump_json()) == ev
     assert RunKind("validate") is RunKind.VALIDATE
+
+
+def test_challenge_run_needs_claim_and_idea_version() -> None:
+    claim = {"dimension": "competition", "claim": "There are 12 competitors"}
+    run = _start(kind="challenge", challenge=claim, idea_version_id="iv1")
+    assert run.challenge is not None and run.challenge.dimension == "competition"
+    with pytest.raises(ValidationError, match="challenge input"):
+        _start(kind="challenge", idea_version_id="iv1")
+
+
+def test_challenge_evidence_ids_are_checked() -> None:
+    ok = ChallengeInput(dimension="risk", claim="c", evidence_ids=["card_1#c2"])  # type: ignore[arg-type]
+    assert ok.evidence_ids == ["card_1#c2"]
+    with pytest.raises(ValidationError, match="invalid evidence id"):
+        ChallengeInput(dimension="risk", claim="c", evidence_ids=["oops"])  # type: ignore[arg-type]
+
+
+def test_whatif_run_records_parent_version() -> None:
+    run = _start(
+        kind="validate",
+        validate_input={"title": "t", "text": "x"},
+        idea_version_id="iv2",
+        parent_idea_version_id="iv1",
+    )
+    assert run.parent_idea_version_id == "iv1"

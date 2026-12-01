@@ -27,7 +27,8 @@
     "RunKind": {
       "enum": [
         "discover",
-        "validate"
+        "validate",
+        "challenge"
       ],
       "title": "RunKind",
       "type": "string"

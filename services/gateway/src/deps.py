@@ -11,12 +11,14 @@ from .cache import VerdictCache
 from .clients.orchestrator import OrchestratorClient
 from .db import User
 from .db.session import session_scope
+from .repositories.ideas import IdeaRepository
 from .repositories.profiles import ProfileRepository
 from .repositories.runs import RunRepository
 from .repositories.users import UserRepository
 from .repositories.verdicts import VerdictRepository
 from .security import InvalidToken, decode_token
 from .services.auth import AuthService
+from .services.ideas import IdeaService
 from .services.profiles import ProfileService
 from .services.runs import RunService
 from .services.verdicts import VerdictService
@@ -68,8 +70,13 @@ def get_run_service(request: Request, session: SessionDep) -> RunService:
     return RunService(
         runs=RunRepository(session),
         profiles=ProfileRepository(session),
+        ideas=IdeaRepository(session),
         orchestrator=orchestrator,
     )
+
+
+def get_idea_service(session: SessionDep) -> IdeaService:
+    return IdeaService(ideas=IdeaRepository(session))
 
 
 def _unauthorized(detail: str) -> HTTPException:
@@ -102,3 +109,4 @@ CurrentUser = Annotated[User, Depends(get_current_user)]
 ProfileServiceDep = Annotated[ProfileService, Depends(get_profile_service)]
 VerdictServiceDep = Annotated[VerdictService, Depends(get_verdict_service)]
 RunServiceDep = Annotated[RunService, Depends(get_run_service)]
+IdeaServiceDep = Annotated[IdeaService, Depends(get_idea_service)]

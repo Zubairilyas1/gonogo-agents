@@ -5,6 +5,7 @@ from .knowledge import EvidenceItem, IdeaCard
 from .profile import StudentProfile
 from .runs import (
     MAX_IDEA_TEXT,
+    ChallengeInput,
     DiscoverInput,
     PendingApproval,
     RunAnswer,
@@ -48,6 +49,7 @@ SCHEMA_MODELS: dict[str, type[Contract]] = {
 __all__ = [
     "SCHEMA_MODELS",
     "MAX_IDEA_TEXT",
+    "ChallengeInput",
     "Compute",
     "Contract",
     "Dimension",

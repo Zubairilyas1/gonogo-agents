@@ -1,5 +1,34 @@
 {
   "$defs": {
+    "ChallengeInput": {
+      "additionalProperties": false,
+      "description": "A claim on a verdict card the student disputes (Description 5.3, Challenge).",
+      "properties": {
+        "claim": {
+          "maxLength": 500,
+          "minLength": 1,
+          "title": "Claim",
+          "type": "string"
+        },
+        "dimension": {
+          "$ref": "#/$defs/Dimension"
+        },
+        "evidence_ids": {
+          "description": "Evidence the claim rests on, if known",
+          "items": {
+            "type": "string"
+          },
+          "title": "Evidence Ids",
+          "type": "array"
+        }
+      },
+      "required": [
+        "dimension",
+        "claim"
+      ],
+      "title": "ChallengeInput",
+      "type": "object"
+    },
     "Compute": {
       "enum": [
         "laptop",
@@ -7,6 +36,18 @@
         "paid"
       ],
       "title": "Compute",
+      "type": "string"
+    },
+    "Dimension": {
+      "enum": [
+        "demand_pain",
+        "competition",
+        "differentiation",
+        "feasibility",
+        "risk",
+        "learning"
+      ],
+      "title": "Dimension",
       "type": "string"
     },
     "DiscoverInput": {
@@ -52,7 +93,8 @@
     "RunKind": {
       "enum": [
         "discover",
-        "validate"
+        "validate",
+        "challenge"
       ],
       "title": "RunKind",
       "type": "string"
@@ -142,6 +184,17 @@
   "additionalProperties": false,
   "description": "Gateway -> orchestrator: POST /runs.",
   "properties": {
+    "challenge": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/ChallengeInput"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null
+    },
     "discover": {
       "anyOf": [
         {
@@ -163,11 +216,24 @@
         }
       ],
       "default": null,
-      "description": "Set for validate runs",
+      "description": "Set for validate and challenge runs",
       "title": "Idea Version Id"
     },
     "kind": {
       "$ref": "#/$defs/RunKind"
+    },
+    "parent_idea_version_id": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "description": "What-if: the version this was derived from (reuse unchanged work)",
+      "title": "Parent Idea Version Id"
     },
     "profile": {
       "$ref": "#/$defs/StudentProfile"

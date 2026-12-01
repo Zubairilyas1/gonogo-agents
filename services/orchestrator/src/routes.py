@@ -90,7 +90,12 @@ async def run_events(
                 if event.type == RunEventType.DONE:
                     return
             if not events and (await manager.status(run_id)).state.finished:
-                return  # finished and fully replayed (done event already sent earlier)
+                # The runner saves the final state *before* appending its last events
+                # (result, done), so read once more: closing now could drop them.
+                for event in await manager.runner.events.read(run_id, last):
+                    last = event.seq
+                    yield sse(event)
+                return
             if time.monotonic() - last_sent > HEARTBEAT_S:
                 last_sent = time.monotonic()
                 yield b": keep-alive\n\n"  # stops proxies closing a paused run's stream

@@ -5,21 +5,23 @@ M9 scorers          POST /score   ScoreRequest    -> ScoreResponse
 M4 scouts           POST /scout   ScoutRequest    -> ScoutResponse   (on demand, deep search)
 M8 skeptic          POST /skeptic SkepticRequest  -> SkepticResponse
 M12 critic          POST /judge   JudgeRequest    -> JudgeResponse
+M7 analyst, M8 ideation (Discover): see the section at the end of this module.
 
 Each service validates its input and output against these models, so a change on
 one side fails tests on the other instead of failing at run time.
 """
 
+import re
 from datetime import date
 from enum import StrEnum
 from typing import Any
 
 from pydantic import Field, model_validator
 
-from .common import Contract, Dimension
+from .common import EVIDENCE_ID_PATTERN, Contract, Dimension
 from .knowledge import EvidenceItem
 from .profile import StudentProfile
-from .runs import ChallengeInput, ValidateInput
+from .runs import MAX_IDEA_TEXT, ChallengeInput, ValidateInput
 from .scoring import DimensionScore
 from .verdict import Verdict
 
@@ -165,9 +167,117 @@ class Judgement(Contract):
 
 class JudgeRequest(Contract):
     claims: list[ChallengeInput]
-    evidence: list[EvidenceItem]
+    evidence: list[EvidenceItem] = Field(
+        default_factory=list,
+        description="Known evidence; the critic fetches any other cited ids from M6",
+    )
 
 
 class JudgeResponse(Contract):
     judgements: list[Judgement]
     usage: Usage = Field(default_factory=Usage)
+
+
+# --- M7 niche analyst and M8 ideation (Discover) ----------------------------------------
+#
+# M7 analyst   POST /gaps       GapsRequest     -> GapsResponse
+# M8 ideation  POST /ideate     IdeateRequest   -> IdeateResponse
+# M8 ideation  POST /gap-check  GapCheckRequest -> GapCheckResponse
+# M8 ideation  POST /debate     DebateRequest   -> DebateResponse   (skeptic, per idea)
+
+
+class Trend(StrEnum):
+    RISING = "rising"
+    FLAT = "flat"
+    SATURATED = "saturated"
+
+
+class Gap(Contract):
+    """An unmet need found by M7 in the knowledge base, with its evidence."""
+
+    gap_id: str = Field(pattern=r"^gap_[a-z0-9_]+$", examples=["gap_edtech_revision"])
+    niche: str = Field(min_length=1, max_length=200)
+    description: str = Field(min_length=1, max_length=500)
+    evidence_ids: list[str] = Field(min_length=1)
+    trend: Trend
+
+    @model_validator(mode="after")
+    def _ids_valid(self) -> "Gap":
+        _check_evidence_ids(self.evidence_ids)
+        return self
+
+
+class GapsRequest(Contract):
+    niche: str | None = Field(default=None, max_length=200)
+    k: int = Field(default=10, ge=1, le=50)
+
+
+class GapsResponse(Contract):
+    gaps: list[Gap]
+    usage: Usage = Field(default_factory=Usage)
+
+
+class IdeaCandidate(Contract):
+    """An idea proposed in the debate. It must cite the gaps it answers."""
+
+    idea_id: str = Field(pattern=r"^cand_[a-z0-9_]+$")
+    title: str = Field(min_length=1, max_length=200)
+    text: str = Field(min_length=1, max_length=MAX_IDEA_TEXT)
+    gap_ids: list[str] = Field(min_length=1)
+    evidence_ids: list[str] = Field(default_factory=list)
+
+    @model_validator(mode="after")
+    def _ids_valid(self) -> "IdeaCandidate":
+        _check_evidence_ids(self.evidence_ids)
+        return self
+
+
+class IdeateRequest(Contract):
+    profile: StudentProfile
+    gaps: list[Gap]
+    count: int = Field(ge=1, le=20)
+    avoid_titles: list[str] = Field(
+        default_factory=list, description="Ideas already proposed or dropped; do not repeat"
+    )
+
+
+class IdeateResponse(Contract):
+    ideas: list[IdeaCandidate]
+    usage: Usage = Field(default_factory=Usage)
+
+
+class GapCheck(Contract):
+    idea_id: str
+    ok: bool = Field(description="The idea really answers its cited gaps and is not a copy")
+    reason: str = ""
+
+
+class GapCheckRequest(Contract):
+    ideas: list[IdeaCandidate]
+    gaps: list[Gap]
+
+
+class GapCheckResponse(Contract):
+    results: list[GapCheck]
+    usage: Usage = Field(default_factory=Usage)
+
+
+class IdeaObjection(Contract):
+    idea_id: str
+    objection: ChallengeInput
+
+
+class DebateRequest(Contract):
+    ideas: list[IdeaCandidate]
+    gaps: list[Gap]
+
+
+class DebateResponse(Contract):
+    objections: list[IdeaObjection] = Field(description="Skeptic objections, each with evidence")
+    usage: Usage = Field(default_factory=Usage)
+
+
+def _check_evidence_ids(ids: list[str]) -> None:
+    for eid in ids:
+        if re.fullmatch(EVIDENCE_ID_PATTERN, eid) is None:
+            raise ValueError(f"invalid evidence id: {eid}")

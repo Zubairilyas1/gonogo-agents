@@ -105,3 +105,24 @@ def test_only_feasibility_scorer_gets_the_profile() -> None:
         ScoreRequest(
             scorer=ScorerName.RISK, idea=idea, profile=profile, evidence=[], rubrics_version="r1"
         )
+
+
+def test_gap_and_candidate_require_evidence_and_gap_citations() -> None:
+    from gonogo_contracts import Gap, IdeaCandidate, Trend
+
+    gap = Gap(
+        gap_id="gap_edtech_revision",
+        niche="edtech",
+        description="Students lack revision planning",
+        evidence_ids=["card_1#c1"],
+        trend=Trend.RISING,
+    )
+    assert gap.trend == "rising"
+    with pytest.raises(ValidationError):  # a gap must have evidence
+        Gap(gap_id="gap_x", niche="n", description="d", evidence_ids=[], trend=Trend.FLAT)
+    with pytest.raises(ValidationError, match="invalid evidence id"):
+        Gap(gap_id="gap_x", niche="n", description="d", evidence_ids=["bad"], trend=Trend.FLAT)
+    with pytest.raises(ValidationError):  # an idea must cite at least one gap
+        IdeaCandidate(idea_id="cand_1", title="t", text="x", gap_ids=[])
+    ok = IdeaCandidate(idea_id="cand_1", title="t", text="x", gap_ids=["gap_edtech_revision"])
+    assert ok.evidence_ids == []

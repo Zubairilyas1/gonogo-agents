@@ -207,3 +207,41 @@ def test_unfinished_runs_resume_after_restart(backends: Backends) -> None:
     with _app(backends, workflows=wf) as c:
         assert _wait(c, "run_crashed", "done")["state"] == "done"
     assert calls == ["b"]
+
+
+class LateEventLog:
+    """Reproduces the race: the run is already DONE, but its last events land only
+    after the stream's first (empty) read."""
+
+    def __init__(self, inner: Any, late: list[Any]) -> None:
+        self.inner = inner
+        self.late = late
+        self.reads = 0
+
+    async def append(self, run_id: str, make: Any) -> Any:
+        return await self.inner.append(run_id, make)
+
+    async def read(self, run_id: str, after: int) -> list[Any]:
+        self.reads += 1
+        if self.reads == 1:
+            return []  # nothing yet...
+        return self.late  # ...then result and done appear
+
+
+def test_stream_does_not_drop_events_written_after_the_final_state() -> None:
+    from datetime import UTC, datetime
+
+    from gonogo_contracts import RunEvent, RunEventType
+
+    backends = memory_backends()
+    late = [
+        RunEvent(run_id="run_done", seq=0, type=RunEventType.RESULT, ts=datetime.now(UTC)),
+        RunEvent(run_id="run_done", seq=1, type=RunEventType.DONE, ts=datetime.now(UTC)),
+    ]
+    backends.events = LateEventLog(backends.events, late)
+    record = make_record("run_done")
+    record.status = record.status.model_copy(update={"state": "done"})
+    asyncio.run(backends.store.create(record))
+    with _app(backends, workflows={}) as c:
+        events = _sse(c.get("/runs/run_done/events").text)
+    assert [e["event"] for e in events] == ["result", "done"]

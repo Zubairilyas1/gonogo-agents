@@ -17,21 +17,34 @@ import httpx
 from gonogo_contracts import (
     SCORER_DIMENSIONS,
     ChallengeInput,
+    DebateRequest,
+    DebateResponse,
     Dimension,
     DimensionScore,
     EvidenceItem,
+    Gap,
+    GapCheck,
+    GapCheckRequest,
+    GapCheckResponse,
+    GapsRequest,
+    GapsResponse,
+    IdeaCandidate,
+    IdeaObjection,
+    IdeateRequest,
+    IdeateResponse,
     Judgement,
     JudgeRequest,
     JudgeResponse,
     ScoreRequest,
-    ScorerName,
     ScoreResponse,
+    ScorerName,
     ScoutRequest,
     ScoutResponse,
     SearchRequest,
     SearchResponse,
     SkepticRequest,
     SkepticResponse,
+    Trend,
     Unknown,
     Usage,
 )
@@ -192,6 +205,8 @@ def agents(
         skeptic=FakeSkeptic(objections),
         critic=FakeCritic(accept),
         engine=real_verdict_engine(),
+        analyst=FakeAnalyst(),
+        ideation=FakeIdeation([]),
     )
     return bundle, kb, scouts, scorers
 
@@ -209,3 +224,106 @@ def hours_unknown(low: float, high: float) -> dict[ScorerName, dict[str, Any]]:
             ]
         }
     }
+
+
+# --- discover fakes ---------------------------------------------------------------------
+
+GAPS = [
+    Gap(
+        gap_id="gap_revision",
+        niche="edtech",
+        description="Students lack revision planning before exams",
+        evidence_ids=["card_1#c1", "card_2#c1"],
+        trend=Trend.RISING,
+    ),
+    Gap(
+        gap_id="gap_group_work",
+        niche="edtech",
+        description="Group projects have no fair task split",
+        evidence_ids=["card_3#c1"],
+        trend=Trend.FLAT,
+    ),
+]
+
+
+def candidate(title: str, gaps: list[str] | None = None) -> IdeaCandidate:
+    slug = title.lower().replace(" ", "_")
+    return IdeaCandidate(
+        idea_id=f"cand_{slug}",
+        title=title,
+        text=f"{title}: a tool for students.",
+        gap_ids=gaps or ["gap_revision"],
+        evidence_ids=["card_1#c1"],
+    )
+
+
+class FakeAnalyst:
+    def __init__(self, gaps: list[Gap] | None = None) -> None:
+        self.gaps_list = GAPS if gaps is None else gaps
+        self.calls = 0
+
+    async def gaps(self, req: GapsRequest) -> GapsResponse:
+        self.calls += 1
+        return GapsResponse(gaps=self.gaps_list, usage=Usage(cost_usd=0.001))
+
+
+class FakeIdeation:
+    """Scripted debate: per round the ideator proposes the next batch; the gap analyst
+    rejects titles in `copies`; the skeptic objects to titles in `objections`."""
+
+    def __init__(
+        self,
+        rounds: list[list[IdeaCandidate]],
+        copies: set[str] | None = None,
+        objections: dict[str, list[str]] | None = None,
+    ) -> None:
+        self.rounds = rounds
+        self.copies = copies or set()
+        self.objections = objections or {}  # title -> evidence ids (empty = unsupported)
+        self.ideate_requests: list[IdeateRequest] = []
+
+    async def ideate(self, req: IdeateRequest) -> IdeateResponse:
+        self.ideate_requests.append(req)
+        batch = self.rounds[len(self.ideate_requests) - 1]
+        return IdeateResponse(ideas=batch, usage=Usage(cost_usd=0.002))
+
+    async def gap_check(self, req: GapCheckRequest) -> GapCheckResponse:
+        return GapCheckResponse(
+            results=[
+                GapCheck(
+                    idea_id=i.idea_id,
+                    ok=i.title not in self.copies,
+                    reason="renamed copy of Notion" if i.title in self.copies else "",
+                )
+                for i in req.ideas
+            ]
+        )
+
+    async def debate(self, req: DebateRequest) -> DebateResponse:
+        return DebateResponse(
+            objections=[
+                IdeaObjection(
+                    idea_id=i.idea_id,
+                    objection=ChallengeInput(
+                        dimension=D.COMPETITION,
+                        claim=f"{i.title} already exists as a free app",
+                        evidence_ids=self.objections[i.title],
+                    ),
+                )
+                for i in req.ideas
+                if i.title in self.objections
+            ]
+        )
+
+
+class TitleScorers(FakeScorers):
+    """Scorer overrides chosen by idea title, to give ideas different verdicts."""
+
+    def __init__(self, by_title: dict[str, dict[ScorerName, dict[str, Any]]]) -> None:
+        super().__init__()
+        self.by_title = by_title
+
+    async def score(self, req: ScoreRequest) -> ScoreResponse:
+        self.requests.append(req)
+        overrides = self.by_title.get(req.idea.title, {}).get(req.scorer, {})
+        return score_response(req.scorer, **overrides)

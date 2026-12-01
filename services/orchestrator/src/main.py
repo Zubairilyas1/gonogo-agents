@@ -16,7 +16,9 @@ from gonogo_contracts import RunKind
 
 from .clients.agents import (
     Agents,
+    HttpAnalyst,
     HttpCritic,
+    HttpIdeation,
     HttpKnowledgeBase,
     HttpScorers,
     HttpScouts,
@@ -42,6 +44,7 @@ from .logging_setup import configure_logging, request_id_var
 from .manager import RunManager
 from .routes import router as runs_router
 from .settings import Settings, get_settings
+from .workflows.discover import DiscoverSettings, build_discover
 from .workflows.validate import ValidateSettings, build_validate
 
 logger = logging.getLogger(__name__)
@@ -88,14 +91,21 @@ def http_agents(settings: Settings) -> Agents:
         skeptic=HttpSkeptic(service("ideation", settings.ideation_url)),
         critic=HttpCritic(service("critic", settings.critic_url)),
         engine=HttpVerdictEngine(service("verdict", settings.verdict_url)),
+        analyst=HttpAnalyst(service("analyst", settings.analyst_url)),
+        ideation=HttpIdeation(service("ideation", settings.ideation_url)),
     )
 
 
 def default_workflows(settings: Settings) -> dict[RunKind, Workflow]:
-    validate = build_validate(
-        http_agents(settings), ValidateSettings(rubrics_version=settings.rubrics_version)
-    )
-    return {RunKind.VALIDATE: validate}
+    agents = http_agents(settings)
+    return {
+        RunKind.VALIDATE: build_validate(
+            agents, ValidateSettings(rubrics_version=settings.rubrics_version)
+        ),
+        RunKind.DISCOVER: build_discover(
+            agents, DiscoverSettings(rubrics_version=settings.rubrics_version)
+        ),
+    }
 
 
 def create_app(

@@ -17,6 +17,9 @@ class Strict(BaseModel):
 class DomainRule(Strict):
     rate_per_s: float = Field(gt=0)  # tokens added per second
     burst: int = Field(ge=1)  # bucket size: requests allowed back to back
+    # Name of an env var (a K8s Secret) holding an API token for this domain. The tool
+    # layer adds "Authorization: Bearer <token>"; scouts never see it.
+    auth_env: str | None = Field(default=None, pattern=r"^[A-Z][A-Z0-9_]*$")
 
 
 class RetryRules(Strict):

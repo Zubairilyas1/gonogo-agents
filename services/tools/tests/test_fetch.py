@@ -134,3 +134,36 @@ def test_bad_config_stops_start_up(config_path: Path, bad: str) -> None:
     config_path.write_text(text, encoding="utf-8")
     with pytest.raises(ValidationError):
         load_config(config_path)
+
+
+# --- per-domain credentials ------------------------------------------------------------
+def _headers_seen(make_client: MakeClient, url: str) -> list[httpx.Headers]:
+    seen: list[httpx.Headers] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        if request.url.path != "/robots.txt":
+            seen.append(request.headers)
+        return httpx.Response(200, text="ok")
+
+    response = make_client(handler).post("/fetch", json=fetch_body(url))
+    assert response.status_code == 200
+    assert "secret-token" not in response.text  # never echoed back to the scout
+    return seen
+
+
+def test_token_is_added_only_for_its_domain(
+    make_client: MakeClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv("TEST_GITHUB_TOKEN", "secret-token")
+    [github] = _headers_seen(make_client, "https://api.github.com/repos/x")
+    [hn] = _headers_seen(make_client, "https://hacker-news.firebaseio.com/v0/item/1.json")
+    assert github["authorization"] == "Bearer secret-token"
+    assert "authorization" not in hn
+
+
+def test_no_token_set_means_no_header(
+    make_client: MakeClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.delenv("TEST_GITHUB_TOKEN", raising=False)
+    [github] = _headers_seen(make_client, "https://api.github.com/repos/x")
+    assert "authorization" not in github

@@ -13,6 +13,7 @@ including each redirect hop, goes through `_guard_request`.
 """
 
 import asyncio
+import os
 import time
 from datetime import UTC, datetime
 from email.utils import parsedate_to_datetime
@@ -190,15 +191,25 @@ class Fetcher:
             pages_left=self.budget.limit - pages_used,
         )
 
+    def _auth_headers(self, host: str) -> dict[str, str]:
+        """The domain's API token, read from its env var at request time (never stored).
+
+        httpx drops Authorization on a redirect to another host, so it cannot leak.
+        """
+        env = self.config.domains[host].auth_env
+        token = os.environ.get(env, "") if env else ""
+        return {"Authorization": f"Bearer {token}"} if token else {}
+
     async def _send(self, method: str, url: httpx.URL, host: str) -> tuple[httpx.Response, int]:
         """Send with rate limit and retries. Returns (response, attempts used)."""
         rules = self.config.retry
+        headers = self._auth_headers(host)
         problem = ""
         for attempt in range(1, rules.max_attempts + 1):
             await self.limiter.acquire(host, self._sleep)
             retry_after: float | None = None
             try:
-                response = await self.client.request(method, url)
+                response = await self.client.request(method, url, headers=headers)
             except httpx.TransportError as exc:  # timeouts, refused connections, resets
                 problem = f"{type(exc).__name__}: {exc}"
             except httpx.HTTPError as exc:  # e.g. too many redirects: retrying will not help

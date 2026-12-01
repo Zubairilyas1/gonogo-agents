@@ -16,6 +16,7 @@ from .search.engine import HybridSearch
 from .search.rerank import FastReranker, Reranker
 from .search.routes import router as search_router
 from .settings import Settings, get_settings
+from .stats import router as stats_router
 
 logger = logging.getLogger(__name__)
 
@@ -65,5 +66,6 @@ def create_app(
 
     app.include_router(health_router)
     app.include_router(search_router)
+    app.include_router(stats_router)
     logger.info("service started")
     return app

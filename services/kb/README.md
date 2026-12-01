@@ -3,7 +3,7 @@
 Searchable memory of ideas and the source of every piece of evidence. Its own database,
 **kb-db**: Postgres 16 with **pgvector** (`pgvector/pgvector:0.8.0-pg16`).
 
-S12: schema and migrations. S13: search and evidence API (below). S15: `GET /stats`.
+S12: schema and migrations. S13: search and evidence API. S15: `GET /stats` (below).
 
 ## API (S13)
 
@@ -21,6 +21,18 @@ they are merged.
 
 `#` starts a URL fragment and is never sent to the server, so a raw evidence id in a URL
 path arrives cut off. Use `POST /evidence` (ids in the body) or encode `#` as `%23`.
+
+### Freshness and coverage: `GET /stats[?as_of=YYYY-MM-DD]` (S15)
+
+Used by the drift reports (S29). Age of a card = days since `published_at` (or
+`fetched_at` if unknown), on `as_of` (default today).
+
+| Field | Meaning |
+|---|---|
+| `overall`, `by_source[]` | cards, `median_age_days`, `pct_older_than_90_days`, newest, oldest |
+| `by_niche[]`, `cards_without_niche` | coverage of the niche map (M7) |
+| `chunks`, `chunks_without_embedding` | a non-zero second number means ingestion did not finish embedding |
+| `last_ingestion` | latest `ingestion_runs` row: run id, finished, added, dropped |
 
 ### How search works (`src/search/`)
 

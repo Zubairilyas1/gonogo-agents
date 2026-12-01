@@ -12,7 +12,7 @@ from fastapi.testclient import TestClient
 from sqlalchemy import Engine, create_engine, text
 
 from src.main import create_app
-from src.niches import run_clustering
+from src.niches import run_clustering, run_trends
 from src.settings import Settings
 
 from .data import cards
@@ -88,3 +88,30 @@ def test_niches_endpoint(kb: Engine) -> None:
     body = TestClient(create_app(settings, ready_checks={})).get("/niches").json()
     assert len(body) == 5
     assert {"name", "keywords", "size", "trend_slope", "trend_label"} <= set(body[0])
+
+
+def test_trends_and_gaps_in_kb_db(kb: Engine) -> None:
+    run_clustering(kb)
+    with kb.begin() as conn:  # the notes cards: recent launches, and repeated feedback
+        conn.execute(
+            text("UPDATE cards SET published_at = '2026-11-15' WHERE id LIKE 'card_notes%'")
+        )
+        for n in range(3):  # three different users ask for the same thing
+            conn.execute(
+                text("UPDATE chunks SET text = text || :fb WHERE card_id = :id"),
+                {"fb": f" Feedback: offline use matters for user {n}", "id": f"card_notes{n}"},
+            )
+    report = run_trends(kb, date(2026, 12, 2))
+    assert report.niches == 5 and sum(report.labels.values()) == 5
+    with kb.connect() as conn:
+        months = conn.execute(text("SELECT count(*) FROM niche_stats")).scalar()
+        labels = conn.execute(text("SELECT trend_label FROM niches")).scalars().all()
+    assert months == 5 * 12
+    assert set(labels) <= {"rising", "flat", "saturated"}
+
+    settings = Settings.model_validate({"KB_DATABASE_URL": TEST_KB_DATABASE_URL})
+    api = TestClient(create_app(settings, ready_checks={}))
+    gaps = api.post("/gaps", json={"k": 5}).json()["gaps"]
+    [offline] = [g for g in gaps if g["gap_id"].endswith("_offline")]
+    assert sorted(offline["evidence_ids"]) == ["card_notes0#c0", "card_notes1#c0", "card_notes2#c0"]
+    assert api.post("/gaps", json={"niche": "no such niche"}).json()["gaps"] == []

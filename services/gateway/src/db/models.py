@@ -151,6 +151,9 @@ class VerdictRow(CreatedAt, Base):
         ForeignKey("idea_versions.id", ondelete="CASCADE"), nullable=False, index=True
     )
     run_id: Mapped[str] = mapped_column(String(64), nullable=False, index=True)
+    # Profile version the verdict was computed with. With rubrics_version and
+    # engine_version it decides whether a stored verdict is still current.
+    profile_version: Mapped[int] = mapped_column(Integer, nullable=False)
     verdict: Mapped[str] = mapped_column(String(30), nullable=False)
     stability: Mapped[str] = mapped_column(String(20), nullable=False)
     score: Mapped[Decimal | None] = mapped_column(Numeric(5, 2))
@@ -171,6 +174,16 @@ class VerdictRow(CreatedAt, Base):
         CheckConstraint(_in("stability", _values(Stability)), name="stability_valid"),
         CheckConstraint("score IS NULL OR score BETWEEN 0 AND 100", name="score_range"),
         CheckConstraint("confidence BETWEEN 0 AND 1", name="confidence_range"),
+        CheckConstraint("profile_version >= 1", name="profile_version_positive"),
+        # Looking up the current verdict for an idea version under given versions.
+        Index(
+            "ix_verdicts_current",
+            "version_id",
+            "profile_version",
+            "rubrics_version",
+            "engine_version",
+            "created_at",
+        ),
     )
 
 

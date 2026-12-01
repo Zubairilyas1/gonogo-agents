@@ -5,7 +5,7 @@ from alembic import command
 from alembic.autogenerate import compare_metadata
 from alembic.config import Config
 from alembic.migration import MigrationContext
-from sqlalchemy import Engine, inspect
+from sqlalchemy import Engine, inspect, text
 
 from src.db import Base
 
@@ -52,3 +52,29 @@ def test_migrations_match_models(engine: Engine) -> None:
         ctx = MigrationContext.configure(conn, opts={"compare_type": True})
         diff = compare_metadata(ctx, Base.metadata)
     assert diff == []
+
+
+def test_0002_backfills_profile_version_from_idea_version(engine: Engine) -> None:
+    cfg = _alembic()
+    command.upgrade(cfg, "0001")
+    with engine.begin() as conn:
+        conn.execute(
+            text(
+                "INSERT INTO users (id, email, password_hash) VALUES "
+                "('00000000-0000-0000-0000-000000000001', 'a@nu.edu.pk', 'x');"
+                "INSERT INTO ideas (id, user_id, title, source) VALUES "
+                "('00000000-0000-0000-0000-000000000002', "
+                "'00000000-0000-0000-0000-000000000001', 't', 'own');"
+                "INSERT INTO idea_versions (id, idea_id, version, text, profile_version) VALUES "
+                "('00000000-0000-0000-0000-000000000003', "
+                "'00000000-0000-0000-0000-000000000002', 1, 'x', 4);"
+                "INSERT INTO verdicts (id, version_id, run_id, verdict, stability, confidence, "
+                "engine_version, rubrics_version, weights_version, payload) VALUES "
+                "('00000000-0000-0000-0000-000000000004', "
+                "'00000000-0000-0000-0000-000000000003', 'r', 'GO', 'STABLE', 0.8, "
+                "'m11@v1', 'r1', 'w1', '{}');"
+            )
+        )
+    command.upgrade(cfg, "0002")
+    with engine.connect() as conn:
+        assert conn.execute(text("SELECT profile_version FROM verdicts")).scalar_one() == 4

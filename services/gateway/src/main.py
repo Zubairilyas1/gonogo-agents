@@ -5,14 +5,17 @@ import logging
 import uuid
 from collections.abc import Awaitable, Callable
 
+import redis
 from fastapi import FastAPI, Request, Response
 
+from .cache import VerdictCache
 from .db.session import get_engine, ping, session_factory
 from .health import ReadyCheck
 from .health import router as health_router
 from .logging_setup import configure_logging, request_id_var
 from .routes.auth import router as auth_router
 from .routes.profile import router as profile_router
+from .routes.verdicts import router as verdicts_router
 from .settings import Settings, get_settings
 
 logger = logging.getLogger(__name__)
@@ -26,7 +29,9 @@ def _postgres_check(settings: Settings) -> ReadyCheck:
 
 
 def create_app(
-    settings: Settings | None = None, ready_checks: dict[str, ReadyCheck] | None = None
+    settings: Settings | None = None,
+    ready_checks: dict[str, ReadyCheck] | None = None,
+    redis_client: redis.Redis | None = None,
 ) -> FastAPI:
     settings = settings or get_settings()
     configure_logging(settings.service_name, settings.log_level)
@@ -34,6 +39,11 @@ def create_app(
     app = FastAPI(title=settings.service_name, version=settings.service_version)
     app.state.settings = settings
     app.state.session_factory = session_factory(settings.database_url)
+    # Short timeouts: a slow Redis must turn into a fast cache miss, not a slow request.
+    client = redis_client or redis.Redis.from_url(
+        settings.redis_url, socket_timeout=0.5, socket_connect_timeout=0.5
+    )
+    app.state.verdict_cache = VerdictCache(client, settings.verdict_cache_ttl_s)
     app.state.ready_checks = (
         ready_checks if ready_checks is not None else {"postgres": _postgres_check(settings)}
     )
@@ -54,5 +64,6 @@ def create_app(
     app.include_router(health_router)
     app.include_router(auth_router)
     app.include_router(profile_router)
+    app.include_router(verdicts_router)
     logger.info("service started")
     return app

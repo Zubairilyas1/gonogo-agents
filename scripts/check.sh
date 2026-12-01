@@ -15,8 +15,12 @@ ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$ROOT"
 STEP="${1:-all}"
 
-# Shared libraries (always type-checked with --strict).
-LIBS=(libs/*/)
+# Shared libraries (always type-checked with --strict). Only real packages count:
+# switching branches can leave a folder holding nothing but ignored caches.
+LIBS=()
+for dir in libs/*/; do
+  [[ -f "$dir/pyproject.toml" ]] && LIBS+=("$dir")
+done
 # Services with Python code. The UI is TypeScript and has its own checks.
 SERVICES=()
 for dir in services/*/; do

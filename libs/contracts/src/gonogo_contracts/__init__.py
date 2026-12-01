@@ -3,6 +3,20 @@
 from .common import Compute, Contract, Dimension, Goal
 from .knowledge import EvidenceItem, IdeaCard
 from .profile import StudentProfile
+from .runs import (
+    MAX_IDEA_TEXT,
+    DiscoverInput,
+    PendingApproval,
+    RunAnswer,
+    RunApproval,
+    RunEvent,
+    RunEventType,
+    RunKind,
+    RunState,
+    RunStatus,
+    StartRun,
+    ValidateInput,
+)
 from .scoring import DimensionScore
 from .trace import TraceKind, TraceRecord
 from .verdict import (
@@ -26,25 +40,40 @@ SCHEMA_MODELS: dict[str, type[Contract]] = {
     "dimension_score": DimensionScore,
     "verdict": Verdict,
     "trace_record": TraceRecord,
+    "start_run": StartRun,
+    "run_status": RunStatus,
+    "run_event": RunEvent,
 }
 
 __all__ = [
     "SCHEMA_MODELS",
+    "MAX_IDEA_TEXT",
     "Compute",
     "Contract",
     "Dimension",
     "DimensionScore",
+    "DiscoverInput",
     "EvidenceItem",
     "GateStatus",
     "Gates",
     "Goal",
     "IdeaCard",
+    "PendingApproval",
+    "RunAnswer",
+    "RunApproval",
+    "RunEvent",
+    "RunEventType",
+    "RunKind",
+    "RunState",
+    "RunStatus",
     "Sensitivity",
     "Stability",
+    "StartRun",
     "StudentProfile",
     "Thresholds",
     "TraceKind",
     "TraceRecord",
+    "ValidateInput",
     "Verdict",
     "VerdictLabel",
     "Versions",

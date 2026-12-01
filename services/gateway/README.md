@@ -35,6 +35,12 @@ src/
 | GET | /profile | Bearer | the user's StudentProfile + `version`, `updated_at`; 404 if none yet |
 | PUT | /profile | Bearer | create (201) or replace (200), validated by the StudentProfile contract; `version` +1 only when something changed |
 | GET | /ideas/{id}/versions/{n}/verdict | Bearer | `{cache_hit, verdict}` with header `X-Cache: HIT/MISS`; 404 if the idea is not yours or no verdict exists for your current profile and rubric versions; 409 without a profile |
+| POST | /discover | Bearer | `{niche?, count}` → 202 `{run_id, state}`; 409 without a profile; own limit (5/min) |
+| POST | /validate | Bearer | `{title, text≤4000}` → 202 `{run_id, state, idea_id}`; saves the idea as version 1 |
+| GET | /runs/{id} | Bearer | RunStatus (state, spend, open question or pending approval, result); 404 if not yours |
+| GET | /runs/{id}/events | Bearer | live progress as Server-Sent Events (agent, tool calls, spend); resume with `Last-Event-ID` |
+| POST | /runs/{id}/answer | Bearer | answer the open question (U4); 409 if none |
+| POST | /runs/{id}/approve | Bearer | `{approve}` for the pending expensive step (U5); decision saved in `approvals`; 409 if none |
 
 `JWT_SECRET` (32+ characters, from a Secret) is required: the service refuses to start
 without it. Tokens expire after `JWT_TTL_MINUTES` (default 60).
@@ -56,6 +62,28 @@ without it. Tokens expire after `JWT_TTL_MINUTES` (default 60).
 Enum columns use CHECK constraints built from `gonogo_contracts`, so the database
 rejects anything the contracts would reject. Every foreign key is indexed, and every
 user-owned history table has a `(user_id, created_at)` index.
+
+## Runs
+
+The gateway checks the user, records the run in `traces_index` (that is how ownership
+is checked), and forwards to the orchestrator (`ORCHESTRATOR_URL`, contracts in
+`gonogo_contracts.runs`). If the orchestrator is unreachable: `503` with `Retry-After`,
+and nothing is saved (no orphan idea or run). Text is cleaned of control characters
+before it reaches any agent.
+
+**SSE from the UI:** `EventSource` cannot send an `Authorization` header, so use a
+fetch-based client such as `@microsoft/fetch-event-source`. Tokens are never put in
+URLs (they would end up in access logs).
+
+## Abuse protection
+
+- Rate limits in Redis (fixed one-minute windows, shared by all replicas):
+  `RATE_LIMIT_IP_PER_MIN` (10) per IP on `/auth/*` to slow password guessing, and
+  `RATE_LIMIT_USER_PER_MIN` (60) per user on everything that needs a login.
+  Over the limit: `429` with `Retry-After`. If Redis is down, requests are allowed.
+- `X-Forwarded-For` is used only when `TRUST_FORWARDED_FOR=true` (behind our ingress),
+  so a client cannot reset its budget by spoofing the header.
+- Bodies over `MAX_BODY_BYTES` (64 KB) get `413`, including chunked uploads.
 
 ## Verdict cache
 

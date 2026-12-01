@@ -1,0 +1,132 @@
+{
+  "$defs": {
+    "PendingApproval": {
+      "additionalProperties": false,
+      "properties": {
+        "action": {
+          "examples": [
+            "deep search: 40 more pages"
+          ],
+          "minLength": 1,
+          "title": "Action",
+          "type": "string"
+        },
+        "estimated_cost_usd": {
+          "minimum": 0,
+          "title": "Estimated Cost Usd",
+          "type": "number"
+        }
+      },
+      "required": [
+        "action",
+        "estimated_cost_usd"
+      ],
+      "title": "PendingApproval",
+      "type": "object"
+    },
+    "RunKind": {
+      "enum": [
+        "discover",
+        "validate"
+      ],
+      "title": "RunKind",
+      "type": "string"
+    },
+    "RunState": {
+      "enum": [
+        "queued",
+        "running",
+        "waiting_answer",
+        "waiting_approval",
+        "done",
+        "error",
+        "stopped_budget",
+        "blocked"
+      ],
+      "title": "RunState",
+      "type": "string"
+    }
+  },
+  "additionalProperties": false,
+  "description": "GET /runs/{id}: where a run is and, when done, its result.",
+  "properties": {
+    "approval": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/PendingApproval"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null
+    },
+    "created_at": {
+      "format": "date-time",
+      "title": "Created At",
+      "type": "string"
+    },
+    "error": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Error"
+    },
+    "kind": {
+      "$ref": "#/$defs/RunKind"
+    },
+    "question": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Question"
+    },
+    "result": {
+      "anyOf": [
+        {
+          "additionalProperties": true,
+          "type": "object"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "description": "Discover: ranked ideas; validate: the Verdict",
+      "title": "Result"
+    },
+    "run_id": {
+      "title": "Run Id",
+      "type": "string"
+    },
+    "spend_usd": {
+      "default": 0.0,
+      "minimum": 0,
+      "title": "Spend Usd",
+      "type": "number"
+    },
+    "state": {
+      "$ref": "#/$defs/RunState"
+    }
+  },
+  "required": [
+    "run_id",
+    "kind",
+    "state",
+    "created_at"
+  ],
+  "title": "RunStatus",
+  "type": "object"
+}

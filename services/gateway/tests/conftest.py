@@ -7,6 +7,7 @@ The test database is wiped (all tables dropped) at the start of each db test.
 
 import os
 from collections.abc import Iterator
+from typing import TYPE_CHECKING
 
 import fakeredis
 import pytest
@@ -14,6 +15,9 @@ from fastapi.testclient import TestClient
 from pydantic import SecretStr
 from sqlalchemy import Engine, create_engine, make_url, text
 from sqlalchemy.orm import Session
+
+if TYPE_CHECKING:
+    from .fake_orchestrator import FakeOrchestrator
 
 TEST_DATABASE_URL = os.environ.get("TEST_DATABASE_URL", "")
 # Test-only signing key; Settings reads JWT_SECRET from the environment.
@@ -79,11 +83,26 @@ def fake_redis() -> "fakeredis.FakeRedis":
 
 
 @pytest.fixture
-def client(engine: Engine, fake_redis: "fakeredis.FakeRedis") -> Iterator[TestClient]:
-    """The gateway app on an empty, freshly created schema, with an in-memory Redis."""
+def orchestrator() -> "FakeOrchestrator":
+    from .fake_orchestrator import FakeOrchestrator
+
+    return FakeOrchestrator()
+
+
+@pytest.fixture
+def client(
+    engine: Engine, fake_redis: "fakeredis.FakeRedis", orchestrator: "FakeOrchestrator"
+) -> Iterator[TestClient]:
+    """The gateway app on an empty schema, with in-memory Redis and a fake orchestrator."""
     from src.db import Base
     from src.main import create_app
 
     Base.metadata.create_all(engine)
-    with TestClient(create_app(make_settings(), redis_client=fake_redis)) as c:
+    app = create_app(
+        make_settings(),
+        redis_client=fake_redis,
+        orchestrator_transport=orchestrator.transport(),
+        orchestrator_async_transport=orchestrator.transport(),
+    )
+    with TestClient(app) as c:
         yield c

@@ -2,14 +2,15 @@
 
 import uuid
 
-from fastapi import APIRouter, HTTPException, Path, Response, status
+from fastapi import APIRouter, Depends, HTTPException, Path, Response, status
 from gonogo_contracts import Verdict
 from pydantic import BaseModel
 
 from ..deps import CurrentUser, VerdictServiceDep
+from ..ratelimit import limit_by_user
 from ..services.verdicts import IdeaVersionNotFound, NoCurrentVerdict, ProfileMissing
 
-router = APIRouter(prefix="/ideas", tags=["verdicts"])
+router = APIRouter(prefix="/ideas", tags=["verdicts"], dependencies=[Depends(limit_by_user("api"))])
 
 
 class VerdictOut(BaseModel):

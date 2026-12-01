@@ -66,3 +66,9 @@ def test_bad_requests_are_rejected(api: TestClient) -> None:
     assert api.post("/search", json={"query": ""}).status_code == 422
     assert api.post("/search", json={"query": "x", "k": 51}).status_code == 422
     assert api.post("/evidence", json={"ids": ["not-an-id"]}).status_code == 422
+
+
+def test_reranking_puts_the_best_matching_chunk_first(api: TestClient) -> None:
+    # "syncs notes laptop phone" fits c1 best word for word; c0 is about notes too
+    r = api.post("/search", json={"query": "syncs notes laptop phone", "k": 2})
+    assert ids(r.json())[0] == "card_notes1#c1"

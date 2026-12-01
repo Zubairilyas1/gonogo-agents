@@ -4,6 +4,7 @@ from fastapi.testclient import TestClient
 
 from src.main import create_app
 from src.search.embed import FakeQueryEmbedder
+from src.search.rerank import OverlapReranker
 from src.settings import Settings
 
 
@@ -22,7 +23,12 @@ async def _slow() -> bool:
 
 def _client(**checks: object) -> TestClient:
     settings = Settings(service_name="svc-test", ready_check_timeout=0.1)
-    app = create_app(settings, ready_checks=checks, embedder=FakeQueryEmbedder())  # type: ignore[arg-type]
+    app = create_app(
+        settings,
+        ready_checks=checks,  # type: ignore[arg-type]
+        embedder=FakeQueryEmbedder(),
+        reranker=OverlapReranker(),
+    )
     return TestClient(app)
 
 

@@ -11,6 +11,7 @@ from sqlalchemy import Engine, text
 from src.main import create_app
 from src.search.embed import FakeQueryEmbedder, hash_vector
 from src.search.engine import vector_literal
+from src.search.rerank import OverlapReranker
 from src.settings import Settings
 
 from .conftest import TEST_KB_DATABASE_URL
@@ -77,4 +78,7 @@ def load(engine: Engine) -> None:
 
 def client() -> TestClient:
     settings = Settings.model_validate({"KB_DATABASE_URL": TEST_KB_DATABASE_URL})
-    return TestClient(create_app(settings, ready_checks={}, embedder=FakeQueryEmbedder()))
+    app = create_app(
+        settings, ready_checks={}, embedder=FakeQueryEmbedder(), reranker=OverlapReranker()
+    )
+    return TestClient(app)

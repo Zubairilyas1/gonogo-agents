@@ -3,7 +3,8 @@
   1. vector     top VECTOR_K chunks by cosine distance to the embedded question (HNSW)
   2. full text  top TEXT_K chunks by ts_rank_cd for websearch_to_tsquery (GIN)
   3. fuse       reciprocal rank fusion of the two lists
-  4. answer     the best k as EvidenceItems (evidence_id = chunk_id, so they resolve)
+  4. rerank     a cross-encoder reorders the best RERANK_K fused candidates
+  5. answer     the best k as EvidenceItems (evidence_id = chunk_id, so they resolve)
 
 Vector search finds the same meaning in other words; full text finds exact names
 and rare terms that embeddings blur. Each alone misses things the other finds.
@@ -16,6 +17,7 @@ from sqlalchemy import Engine, text
 
 from .embed import QueryEmbedder
 from .fusion import rrf
+from .rerank import RERANK_K, Reranker, order_by_scores
 from .schemas import SearchRequest
 
 VECTOR_K = 50
@@ -51,9 +53,10 @@ def vector_literal(vector: list[float]) -> str:
 
 
 class HybridSearch:
-    def __init__(self, engine: Engine, embedder: QueryEmbedder) -> None:
+    def __init__(self, engine: Engine, embedder: QueryEmbedder, reranker: Reranker) -> None:
         self._engine = engine
         self._embedder = embedder
+        self._reranker = reranker
 
     def search(self, req: SearchRequest) -> list[EvidenceItem]:
         query_vector = vector_literal(self._embedder.embed_query(req.query))
@@ -62,8 +65,12 @@ class HybridSearch:
                 VECTOR_SQL, {"query_vector": query_vector, "limit": VECTOR_K}
             ).scalars().all()
             by_text = conn.execute(TEXT_SQL, {"query": req.query, "limit": TEXT_K}).scalars().all()
-        ranked = [chunk_id for chunk_id, _ in rrf([by_vector, by_text])][: req.k]
-        return self.lookup(ranked)
+        fused = [chunk_id for chunk_id, _ in rrf([by_vector, by_text])][:RERANK_K]
+        candidates = self.lookup(fused)
+        scores = self._reranker.score(req.query, [item.quote for item in candidates])
+        by_id = {item.evidence_id: item for item in candidates}
+        best = order_by_scores([item.evidence_id for item in candidates], scores)[: req.k]
+        return [by_id[evidence_id] for evidence_id in best]
 
     def lookup(self, evidence_ids: list[str]) -> list[EvidenceItem]:
         """EvidenceItems for these ids, in the same order; unknown ids are left out."""

@@ -13,6 +13,7 @@ from .health import router as health_router
 from .logging_setup import configure_logging, request_id_var
 from .search.embed import FastQueryEmbedder, QueryEmbedder
 from .search.engine import HybridSearch
+from .search.rerank import FastReranker, Reranker
 from .search.routes import router as search_router
 from .settings import Settings, get_settings
 
@@ -30,14 +31,15 @@ def create_app(
     settings: Settings | None = None,
     ready_checks: dict[str, ReadyCheck] | None = None,
     embedder: QueryEmbedder | None = None,
+    reranker: Reranker | None = None,
 ) -> FastAPI:
-    """`embedder` replaces the real model in tests."""
+    """`embedder` and `reranker` replace the real models in tests."""
     settings = settings or get_settings()
     configure_logging(settings.service_name, settings.log_level)
     engine = get_engine(settings.kb_database_url)
-    # The model loads once, at start: a missing model stops the pod instead of failing
-    # the first search. It ships inside the image (pods cannot reach the internet).
-    search = HybridSearch(engine, embedder or FastQueryEmbedder())
+    # Models load once, at start: a missing model stops the pod instead of failing the
+    # first search. They ship inside the image (pods cannot reach the internet).
+    search = HybridSearch(engine, embedder or FastQueryEmbedder(), reranker or FastReranker())
 
     app = FastAPI(title=settings.service_name, version=settings.service_version)
     app.state.settings = settings

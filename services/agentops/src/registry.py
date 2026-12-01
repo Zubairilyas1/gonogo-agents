@@ -94,7 +94,8 @@ def update(root: Path) -> list[str]:
     path = root / LOCK
     path.parent.mkdir(parents=True, exist_ok=True)
     merged = dict(sorted({**lock, **{p: files[p] for p in added}}.items()))
-    path.write_text(json.dumps({"files": merged}, indent=2) + "\n", encoding="utf-8")
+    content = json.dumps({"files": merged}, indent=2) + "\n"
+    path.write_text(content, encoding="utf-8", newline="\n")  # LF on every system
     return added
 
 

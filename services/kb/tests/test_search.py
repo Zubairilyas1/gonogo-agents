@@ -1,6 +1,8 @@
 """Search against a real kb-db (CI). Fake vectors: a query equal to a chunk's text is
 that chunk's exact vector, so vector search can be checked without the model."""
 
+from urllib.parse import quote
+
 import pytest
 from fastapi.testclient import TestClient
 from gonogo_contracts import EvidenceItem
@@ -16,6 +18,11 @@ def api(engine: Engine) -> TestClient:
     search_data.migrate()
     search_data.load(engine)
     return search_data.client()
+
+
+def evidence_url(evidence_id: str) -> str:
+    """'#' starts a URL fragment and is never sent to the server: encode it as %23."""
+    return "/evidence/" + quote(evidence_id, safe="")
 
 
 def ids(response: dict[str, list[dict[str, str]]]) -> list[str]:
@@ -41,7 +48,7 @@ def test_results_are_contract_evidence_items_that_resolve(api: TestClient) -> No
     for item in found:
         evidence = EvidenceItem.model_validate(item)
         assert evidence.evidence_id.startswith(evidence.card_id + "#c")
-        resolved = api.get(f"/evidence/{evidence.evidence_id}")
+        resolved = api.get(evidence_url(evidence.evidence_id))
         assert resolved.status_code == 200
         assert resolved.json()["quote"] == evidence.quote
         assert api.get(f"/cards/{evidence.card_id}").status_code == 200
@@ -58,7 +65,8 @@ def test_k_limits_the_answer(api: TestClient) -> None:
 def test_unknown_ids_are_absent_or_404(api: TestClient) -> None:
     batch = api.post("/evidence", json={"ids": ["card_notes1#c0", "card_nothere#c0"]}).json()
     assert [i["evidence_id"] for i in batch["items"]] == ["card_notes1#c0"]
-    assert api.get("/evidence/card_nothere#c0").status_code == 404
+    assert api.get(evidence_url("card_nothere#c0")).status_code == 404
+    assert api.get(evidence_url("card_notes1#c0")).status_code == 200
     assert api.get("/cards/card_nothere").status_code == 404
 
 

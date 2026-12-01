@@ -2,7 +2,8 @@
 
 POST /search                 hybrid search -> ranked EvidenceItems (orchestrator, ideation)
 POST /evidence {ids}         resolve many evidence ids (critic claim check, M12)
-GET  /evidence/{id}          resolve one evidence id
+GET  /evidence/{id}          resolve one evidence id; encode '#' as %23 in the URL
+                             (card_8f21%23c2), because '#' starts a URL fragment
 GET  /cards/{id}             one idea card
 
 The database work is synchronous (SQLAlchemy); it runs in a worker thread so one

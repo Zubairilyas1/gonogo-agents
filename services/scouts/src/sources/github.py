@@ -71,6 +71,23 @@ class GithubScout:
             self.report.stopped_by_budget = True
         return self.report
 
+    async def search(
+        self, query: str, per_page: int, write: Callable[[RawItem], bool]
+    ) -> ScoutReport:
+        """On demand: repositories that best match `query` (one search page)."""
+        self._write = write
+        try:
+            params: dict[str, str | int] = {
+                "q": f"{query} stars:>={self.limits.min_stars}",
+                "per_page": per_page,
+            }
+            page, flags = await self._get(SEARCH_REPOS, params)
+            for repo in (page or {}).get("items", []):
+                self._repo(repo, flags)
+        except BudgetUsedUp:
+            self.report.stopped_by_budget = True
+        return self.report
+
     async def _get(self, url: str, params: dict[str, str | int]) -> tuple[Any, list[str]]:
         try:
             return await self.tools.get_json(url, params)
@@ -92,29 +109,33 @@ class GithubScout:
             }
             page, flags = await self._get(SEARCH_REPOS, params)
             for repo in (page or {}).get("items", []):
-                if repo.get("fork") or repo.get("archived"):
-                    self.report.skipped += 1
-                    continue
-                name = repo["full_name"]
-                description = (repo.get("description") or "").strip()
-                topics = list(repo.get("topics") or [])
-                self._emit(
-                    kind="repo",
-                    external_id=name,
-                    url=repo["html_url"],
-                    link=repo.get("homepage") or None,
-                    title=f"{repo['name']} - {description}" if description else repo["name"],
-                    text="\n".join(
-                        [description] + ([f"Topics: {', '.join(topics)}"] if topics else [])
-                    ).strip(),
-                    tags=["repo", *topics],
-                    score=repo.get("stargazers_count"),
-                    comment_count=repo.get("open_issues_count"),
-                    published_at=parse_time(repo.get("created_at")),
-                    flags=flags,
-                )
-                found[name] = int(repo.get("stargazers_count") or 0)
+                if self._repo(repo, flags):
+                    found[repo["full_name"]] = int(repo.get("stargazers_count") or 0)
         return sorted(found, key=lambda name: (-found[name], name))
+
+    def _repo(self, repo: dict[str, Any], flags: list[str]) -> bool:
+        """One repository as a raw item; False for forks and archived ones."""
+        if repo.get("fork") or repo.get("archived"):
+            self.report.skipped += 1
+            return False
+        description = (repo.get("description") or "").strip()
+        topics = list(repo.get("topics") or [])
+        self._emit(
+            kind="repo",
+            external_id=repo["full_name"],
+            url=repo["html_url"],
+            link=repo.get("homepage") or None,
+            title=f"{repo['name']} - {description}" if description else repo["name"],
+            text="\n".join(
+                [description] + ([f"Topics: {', '.join(topics)}"] if topics else [])
+            ).strip(),
+            tags=["repo", *topics],
+            score=repo.get("stargazers_count"),
+            comment_count=repo.get("open_issues_count"),
+            published_at=parse_time(repo.get("created_at")),
+            flags=flags,
+        )
+        return True
 
     async def _feature_requests(self, repos: list[str]) -> None:
         top = repos[: self.limits.issue_repos]

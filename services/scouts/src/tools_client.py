@@ -58,6 +58,11 @@ class ToolsClient:
         self.pages_left: int | None = None
         self._http = httpx.AsyncClient(timeout=TIMEOUT_S, transport=transport)
 
+    @property
+    def fetches(self) -> int:
+        """Requests sent to the tool layer so far (each one is a page of the budget)."""
+        return self._step
+
     async def fetch(self, url: str, params: dict[str, str | int] | None = None) -> Fetched:
         body = {"url": url, "params": params or {}, "source": self.source, "run_id": self.run_id}
         self._step += 1

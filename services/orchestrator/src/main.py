@@ -1,0 +1,99 @@
+"""M3 orchestrator service: runs Discover/Validate/Challenge workflows for the gateway.
+
+Started with `uvicorn --factory src.main:create_app`, so settings are read at start-up.
+"""
+
+import logging
+import uuid
+from collections.abc import AsyncIterator, Awaitable, Callable
+from contextlib import asynccontextmanager
+from dataclasses import dataclass
+
+import redis.asyncio as aioredis
+from fastapi import FastAPI, Request, Response
+from gonogo_contracts import RunKind
+
+from .engine.budget import load_budgets
+from .engine.runner import Runner
+from .engine.state import EventLog, RedisEventLog, RedisRunStore, RunStore
+from .engine.tracing import JsonlTracer, Tracer
+from .engine.workflow import Workflow
+from .health import ReadyCheck
+from .health import router as health_router
+from .logging_setup import configure_logging, request_id_var
+from .manager import RunManager
+from .routes import router as runs_router
+from .settings import Settings, get_settings
+from .workflows import REGISTRY
+
+logger = logging.getLogger(__name__)
+
+
+@dataclass
+class Backends:
+    """Storage the app runs on; tests pass in-memory versions."""
+
+    store: RunStore
+    events: EventLog
+    tracer: Tracer
+    ready_checks: dict[str, ReadyCheck]
+
+
+def redis_backends(settings: Settings) -> Backends:
+    client = aioredis.Redis.from_url(
+        settings.redis_url, socket_timeout=2.0, socket_connect_timeout=2.0
+    )
+
+    async def redis_ready() -> bool:
+        return bool(await client.ping())
+
+    return Backends(
+        store=RedisRunStore(client),
+        events=RedisEventLog(client),
+        tracer=JsonlTracer(settings.traces_dir),
+        ready_checks={"redis": redis_ready},
+    )
+
+
+def create_app(
+    settings: Settings | None = None,
+    backends: Backends | None = None,
+    workflows: dict[RunKind, Workflow] | None = None,
+) -> FastAPI:
+    settings = settings or get_settings()
+    configure_logging(settings.service_name, settings.log_level)
+    backends = backends or redis_backends(settings)
+    # Fail fast on a broken budgets file: a pod must not run without spending caps.
+    runner = Runner(
+        backends.store, backends.events, backends.tracer, load_budgets(settings.budgets_config)
+    )
+    manager = RunManager(runner, REGISTRY if workflows is None else workflows)
+
+    @asynccontextmanager
+    async def lifespan(_: FastAPI) -> AsyncIterator[None]:
+        await manager.resume_unfinished()
+        yield
+        await manager.shutdown()
+
+    app = FastAPI(title=settings.service_name, version=settings.service_version, lifespan=lifespan)
+    app.state.settings = settings
+    app.state.manager = manager
+    app.state.ready_checks = backends.ready_checks
+
+    @app.middleware("http")
+    async def request_id(
+        request: Request, call_next: Callable[[Request], Awaitable[Response]]
+    ) -> Response:
+        rid = request.headers.get("X-Request-ID") or uuid.uuid4().hex
+        token = request_id_var.set(rid)
+        try:
+            response = await call_next(request)
+        finally:
+            request_id_var.reset(token)
+        response.headers["X-Request-ID"] = rid
+        return response
+
+    app.include_router(health_router)
+    app.include_router(runs_router)
+    logger.info("service started", extra={"workflows": sorted(k.value for k in manager.workflows)})
+    return app

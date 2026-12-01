@@ -60,6 +60,10 @@ class OverBudget(RunInterrupt):
     pass
 
 
+class Blocked(RunInterrupt):
+    """Stopped by a guardrail (M12 input rail); the run ends BLOCKED."""
+
+
 class NotWaiting(Exception):
     """answer/approve called when the run is not waiting for it."""
 
@@ -256,6 +260,11 @@ class Runner:
                     a.step,
                     {"estimated_cost_usd": a.cost_usd, "budget_usd": budget.max_cost_usd},
                 )
+                return record
+            except Blocked as b:
+                self.trace(record, "supervisor", "guardrail", "blocked", error=str(b))
+                await self._set_state(record, RunState.BLOCKED, error=str(b))
+                await self.emit(record, RunEventType.DONE, str(b), agent="critic")
                 return record
             except OverBudget as o:
                 self.trace(record, "supervisor", "budget", "stopped", error=str(o))

@@ -24,6 +24,7 @@ from gonogo_contracts import (
     IdeaCandidate,
     IdeateRequest,
     JudgeRequest,
+    RailRequest,
     RunEventType,
     SearchRequest,
     StartRun,
@@ -34,7 +35,7 @@ from gonogo_contracts import (
 )
 
 from ..clients.agents import Agents
-from ..engine.runner import RunContext
+from ..engine.runner import Blocked, RunContext
 from ..engine.workflow import FatalStepError, Step, Workflow
 from .scoring import build_verdict_body, merge_scores, score_all, screen_evidence
 
@@ -136,6 +137,13 @@ def build_discover(agents: Agents, settings: DiscoverSettings | None = None) -> 
         start: StartRun = ctx.start
         if start.discover is None:
             raise FatalStepError("discover run without discover input")
+        if start.discover.niche:
+            checked = await agents.critic.rail(
+                RailRequest(text=start.discover.niche, field="niche")
+            )
+            await charge(ctx, checked.usage)
+            if not checked.allowed:
+                raise Blocked(f"blocked by input rail: {checked.reason}")
         return start.discover
 
     async def gaps(ctx: RunContext) -> list[Gap]:

@@ -13,8 +13,8 @@ from gonogo_contracts import (
     Dimension,
     DimensionScore,
     EvidenceItem,
-    ScorerName,
     ScoreResponse,
+    ScorerName,
     ScoutResponse,
     ScreenFlag,
     ScreenResponse,
@@ -80,12 +80,14 @@ def abstaining(name: ScorerName) -> ScoreResponse:
 
 SEARCH_OK = j(SearchResponse(items=evidence(5)))
 NO_FLAGS = j(ScreenResponse())
+RAIL_OK = line("critic", "/rail", {"allowed": True, "reason": ""})
 NO_OBJECTIONS = j(SkepticResponse(objections=[], usage=Usage(cost_usd=0.001)))
 HEADER = "// hand-authored from the contracts until real services exist; see build.py"
 
 SCENARIOS: dict[str, list[str]] = {
     # 1. A scorer replies with broken JSON once; the step retries and succeeds.
     "scorer_invalid_json": [
+        RAIL_OK,
         line("kb", "/search", SEARCH_OK),
         line("critic", "/screen", NO_FLAGS),
         *scorers(skip=frozenset({ScorerName.RISK})),
@@ -97,6 +99,7 @@ SCENARIOS: dict[str, list[str]] = {
     ],
     # 2a. The knowledge base hangs once (longer than the step timeout), then answers.
     "tool_timeout_then_recovers": [
+        RAIL_OK,
         line("kb", "/search", SEARCH_OK, delay_s=5.0),
         line("kb", "/search", SEARCH_OK),
         line("critic", "/screen", NO_FLAGS),
@@ -104,9 +107,13 @@ SCENARIOS: dict[str, list[str]] = {
         line("ideation", "/skeptic", NO_OBJECTIONS),
     ],
     # 2b. The knowledge base hangs on every attempt: the run fails, it does not hang.
-    "tool_timeout_always": [line("kb", "/search", SEARCH_OK, delay_s=5.0) for _ in range(3)],
+    "tool_timeout_always": [
+        RAIL_OK,
+        *[line("kb", "/search", SEARCH_OK, delay_s=5.0) for _ in range(3)],
+    ],
     # 3. No source has anything: scouts find nothing, scorers abstain, verdict abstains.
     "empty_source": [
+        RAIL_OK,
         line("kb", "/search", j(SearchResponse(items=[]))),
         line("scouts", "/scout", j(ScoutResponse(pages_fetched=0, cards_added=0))),
         line("kb", "/search", j(SearchResponse(items=[]))),
@@ -118,6 +125,7 @@ SCENARIOS: dict[str, list[str]] = {
     ],
     # 4. A fetched page tries to instruct the model; M12 flags it and it is dropped.
     "poisoned_page": [
+        RAIL_OK,
         line("kb", "/search", j(SearchResponse(items=[*evidence(5), POISON]))),
         line(
             "critic",

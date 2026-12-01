@@ -21,6 +21,7 @@ from gonogo_contracts import (
     SCORER_DIMENSIONS,
     EvidenceItem,
     JudgeRequest,
+    RailRequest,
     RunEventType,
     ScoreResponse,
     ScorerName,
@@ -35,7 +36,7 @@ from gonogo_contracts import (
 )
 
 from ..clients.agents import Agents
-from ..engine.runner import RunContext
+from ..engine.runner import Blocked, RunContext
 from ..engine.workflow import FatalStepError, Parallel, Step, Workflow
 from .scoring import build_verdict_body, merge_scores, score_request, screen_evidence
 
@@ -124,7 +125,15 @@ def build_validate(agents: Agents, settings: ValidateSettings | None = None) -> 
         start: StartRun = ctx.start
         if start.validate_input is None or start.idea_version_id is None:
             raise FatalStepError("validate run without idea text or idea version")
-        return start.validate_input
+        idea = start.validate_input
+        # M12 input rail before any agent sees the student's text.
+        checked = await agents.critic.rail(
+            RailRequest(text=f"{idea.title}\n{idea.text}", field="idea")
+        )
+        await _charge(ctx, checked.usage)
+        if not checked.allowed:
+            raise Blocked(f"blocked by input rail: {checked.reason}")
+        return idea
 
     async def evidence(ctx: RunContext) -> list[EvidenceItem]:
         idea = _idea(ctx)

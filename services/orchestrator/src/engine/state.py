@@ -6,6 +6,7 @@ its position in the log, assigned atomically by the store (no duplicate ids even
 two writers race).
 """
 
+import json
 from typing import Any, Protocol
 
 import redis.asyncio as aioredis
@@ -33,6 +34,7 @@ class RunRecord(BaseModel):
     spend: Spend = Field(default_factory=Spend)
     approved_extra_usd: float = Field(default=0.0, description="Cost the user approved over budget")
     waiting_step: str | None = Field(default=None, description="Step paused for answer/approval")
+    waiting_key: str | None = Field(default=None, description="Answer key of the open question")
     trace_seq: int = 0
 
     @property
@@ -154,3 +156,37 @@ class RedisEventLog:
     async def read(self, run_id: str, after: int) -> list[RunEvent]:
         raw = await self._r.lrange(f"run:{run_id}:events", after + 1, -1)
         return [RunEvent.model_validate_json(r) for r in raw if r]
+
+
+# --- step cache (re-run only steps whose inputs changed) ---------------------------------
+
+
+class StepCache(Protocol):
+    async def get(self, key: str) -> Any | None: ...
+
+    async def set(self, key: str, value: Any) -> None: ...
+
+
+class MemoryStepCache:
+    def __init__(self) -> None:
+        self.entries: dict[str, str] = {}
+
+    async def get(self, key: str) -> Any | None:
+        raw = self.entries.get(key)
+        return None if raw is None else json.loads(raw)
+
+    async def set(self, key: str, value: Any) -> None:
+        self.entries[key] = json.dumps(value)
+
+
+class RedisStepCache:
+    def __init__(self, client: "aioredis.Redis", ttl_s: int = RETENTION_S) -> None:
+        self._r = client
+        self._ttl_s = ttl_s
+
+    async def get(self, key: str) -> Any | None:
+        raw = await self._r.get(f"stepcache:{key}")
+        return None if raw is None else json.loads(raw)
+
+    async def set(self, key: str, value: Any) -> None:
+        await self._r.set(f"stepcache:{key}", json.dumps(value), ex=self._ttl_s)

@@ -87,6 +87,7 @@ class StartRun(Contract):
     idea_version_id: str | None = Field(
         default=None, description="Set for validate and challenge runs"
     )
+    idea_version: int | None = Field(default=None, ge=1, description="Version number (1, 2, ...)")
     parent_idea_version_id: str | None = Field(
         default=None,
         description="What-if: the version this was derived from (reuse unchanged work)",

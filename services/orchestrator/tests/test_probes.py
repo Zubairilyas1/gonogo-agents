@@ -23,7 +23,7 @@ async def _slow() -> bool:
 
 def _client(**checks: object) -> TestClient:
     settings = Settings(service_name="svc-test", ready_check_timeout=0.1)
-    return TestClient(create_app(settings, backends=memory_backends(checks)))
+    return TestClient(create_app(settings, backends=memory_backends(checks), workflows={}))
 
 
 def test_health_always_ok() -> None:

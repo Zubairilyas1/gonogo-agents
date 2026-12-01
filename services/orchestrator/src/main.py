@@ -9,13 +9,31 @@ from collections.abc import AsyncIterator, Awaitable, Callable
 from contextlib import asynccontextmanager
 from dataclasses import dataclass
 
+import httpx
 import redis.asyncio as aioredis
 from fastapi import FastAPI, Request, Response
 from gonogo_contracts import RunKind
 
+from .clients.agents import (
+    Agents,
+    HttpCritic,
+    HttpKnowledgeBase,
+    HttpScorers,
+    HttpScouts,
+    HttpService,
+    HttpSkeptic,
+    HttpVerdictEngine,
+)
 from .engine.budget import load_budgets
 from .engine.runner import Runner
-from .engine.state import EventLog, RedisEventLog, RedisRunStore, RunStore
+from .engine.state import (
+    EventLog,
+    RedisEventLog,
+    RedisRunStore,
+    RedisStepCache,
+    RunStore,
+    StepCache,
+)
 from .engine.tracing import JsonlTracer, Tracer
 from .engine.workflow import Workflow
 from .health import ReadyCheck
@@ -24,7 +42,7 @@ from .logging_setup import configure_logging, request_id_var
 from .manager import RunManager
 from .routes import router as runs_router
 from .settings import Settings, get_settings
-from .workflows import REGISTRY
+from .workflows.validate import ValidateSettings, build_validate
 
 logger = logging.getLogger(__name__)
 
@@ -37,6 +55,7 @@ class Backends:
     events: EventLog
     tracer: Tracer
     ready_checks: dict[str, ReadyCheck]
+    cache: StepCache | None = None
 
 
 def redis_backends(settings: Settings) -> Backends:
@@ -52,7 +71,31 @@ def redis_backends(settings: Settings) -> Backends:
         events=RedisEventLog(client),
         tracer=JsonlTracer(settings.traces_dir),
         ready_checks={"redis": redis_ready},
+        cache=RedisStepCache(client),
     )
+
+
+def http_agents(settings: Settings) -> Agents:
+    client = httpx.AsyncClient(timeout=settings.service_timeout_s)
+
+    def service(name: str, url: str) -> HttpService:
+        return HttpService(name, url, client)
+
+    return Agents(
+        kb=HttpKnowledgeBase(service("kb", settings.kb_url)),
+        scorers=HttpScorers(service("validators", settings.validators_url)),
+        scouts=HttpScouts(service("scouts", settings.scouts_url)),
+        skeptic=HttpSkeptic(service("ideation", settings.ideation_url)),
+        critic=HttpCritic(service("critic", settings.critic_url)),
+        engine=HttpVerdictEngine(service("verdict", settings.verdict_url)),
+    )
+
+
+def default_workflows(settings: Settings) -> dict[RunKind, Workflow]:
+    validate = build_validate(
+        http_agents(settings), ValidateSettings(rubrics_version=settings.rubrics_version)
+    )
+    return {RunKind.VALIDATE: validate}
 
 
 def create_app(
@@ -65,9 +108,14 @@ def create_app(
     backends = backends or redis_backends(settings)
     # Fail fast on a broken budgets file: a pod must not run without spending caps.
     runner = Runner(
-        backends.store, backends.events, backends.tracer, load_budgets(settings.budgets_config)
+        backends.store,
+        backends.events,
+        backends.tracer,
+        load_budgets(settings.budgets_config),
+        cache=backends.cache,
+        versions={"rubrics": settings.rubrics_version, "engine": settings.engine_version},
     )
-    manager = RunManager(runner, REGISTRY if workflows is None else workflows)
+    manager = RunManager(runner, default_workflows(settings) if workflows is None else workflows)
 
     @asynccontextmanager
     async def lifespan(_: FastAPI) -> AsyncIterator[None]:

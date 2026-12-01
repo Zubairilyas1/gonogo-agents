@@ -26,6 +26,12 @@ class Step:
     # the budget is checked before the step and the user may be asked to approve.
     expensive_cost_usd: float | None = None
     approval_action: str = ""
+    # Run only if this returns True for the outputs so far; otherwise the step is
+    # skipped and its output is None (so no approval is asked for unneeded work).
+    when: Callable[[dict[str, Any]], bool] | None = None
+    # Inputs that fully determine the output. Set means a step whose inputs (and
+    # the versions in force) are unchanged reuses its cached output: no call, no cost.
+    cache_key: Callable[[dict[str, Any], Any], Any] | None = None
 
     def __post_init__(self) -> None:
         if self.retries < 0 or self.timeout_s <= 0 or self.backoff_s < 0:
@@ -47,7 +53,7 @@ class Parallel:
 Node = Step | Parallel
 
 
-def _no_result(outputs: dict[str, Any]) -> dict[str, Any]:
+def _no_result(outputs: dict[str, Any], start: Any) -> dict[str, Any]:
     return {}
 
 
@@ -55,8 +61,8 @@ def _no_result(outputs: dict[str, Any]) -> dict[str, Any]:
 class Workflow:
     name: str
     nodes: tuple[Node, ...]
-    # Builds RunStatus.result from all step outputs when the run finishes.
-    result: Callable[[dict[str, Any]], dict[str, Any]] = field(default=_no_result)
+    # Builds RunStatus.result from all step outputs (and the run input) at the end.
+    result: Callable[[dict[str, Any], Any], dict[str, Any]] = field(default=_no_result)
 
     def __post_init__(self) -> None:
         names = [s.name for n in self.nodes for s in (n.steps if isinstance(n, Parallel) else (n,))]

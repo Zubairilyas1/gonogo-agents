@@ -112,6 +112,7 @@ def test_whatif_with_suggestion_creates_version_2(
     sent = orchestrator.started[-1]
     assert sent.kind == RunKind.VALIDATE
     assert sent.parent_idea_version_id == str(v1)
+    assert sent.idea_version == 2
     assert sent.idea_version_id == str(_version_id(engine, idea_id, 2))
     assert sent.validate_input is not None
     assert sent.validate_input.text.endswith("Change applied: raise competition from 2 to 3")

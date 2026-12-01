@@ -8,6 +8,8 @@ step, so a run resumes at the right step after a pause or a restart. Every decis
 """
 
 import asyncio
+import hashlib
+import json
 import time
 from collections.abc import Awaitable, Callable
 from datetime import UTC, datetime
@@ -24,7 +26,7 @@ from gonogo_contracts import (
 from pydantic import BaseModel
 
 from .budget import Budget, BudgetConfig, exceeded
-from .state import EventLog, RunRecord, RunStore
+from .state import EventLog, RunRecord, RunStore, StepCache
 from .tracing import Tracer
 from .workflow import FatalStepError, Parallel, Step, Workflow
 
@@ -43,9 +45,9 @@ class RunInterrupt(Exception):
 
 
 class NeedsAnswer(RunInterrupt):
-    def __init__(self, step: str, question: str) -> None:
+    def __init__(self, step: str, question: str, key: str) -> None:
         super().__init__(question)
-        self.step, self.question = step, question
+        self.step, self.question, self.key = step, question, key
 
 
 class NeedsApproval(RunInterrupt):
@@ -114,11 +116,16 @@ class RunContext:
         if reason:
             raise OverBudget(f"budget exceeded: {reason}")
 
-    def ask(self, question: str) -> str:
-        """The answer to this step's question, or pause the run to ask it (U4)."""
-        answer = self.record.answers.get(self.step)
+    def ask(self, question: str, key: str | None = None) -> str:
+        """The answer to this question, or pause the run to ask it (U4).
+
+        A step can ask several questions by giving each a key; after every answer the
+        step runs again from the top and earlier questions return their stored answers.
+        """
+        answer_key = f"{self.step}:{key}" if key else self.step
+        answer = self.record.answers.get(answer_key)
         if answer is None:
-            raise NeedsAnswer(self.step, question)
+            raise NeedsAnswer(self.step, question, answer_key)
         return answer
 
 
@@ -130,12 +137,17 @@ class Runner:
         tracer: Tracer,
         budgets: BudgetConfig,
         sleep: Sleep = asyncio.sleep,
+        cache: StepCache | None = None,
+        versions: dict[str, str] | None = None,
     ) -> None:
         self.store = store
         self.events = events
         self.tracer = tracer
         self.budgets = budgets
         self._sleep = sleep
+        self.cache = cache
+        # Rubric/engine versions are part of every cache key: a new version re-runs.
+        self.versions = versions or {}
 
     # --- events and traces -------------------------------------------------------
     async def emit(
@@ -169,6 +181,7 @@ class Runner:
         latency_s: float = 0.0,
         retries: int = 0,
         error: str | None = None,
+        cache_hit: bool = False,
     ) -> None:
         self.tracer.record(
             TraceRecord(
@@ -182,6 +195,7 @@ class Runner:
                 latency_ms=round(latency_s * 1000, 3),
                 retries=retries,
                 error=error,
+                cache_hit=cache_hit,
                 ts=datetime.now(UTC),
             )
         )
@@ -197,9 +211,10 @@ class Runner:
     def provide_answer(self, record: RunRecord, text: str) -> None:
         if record.status.state != RunState.WAITING_ANSWER or record.waiting_step is None:
             raise NotWaiting("no open question")
-        record.answers[record.waiting_step] = text
+        record.answers[record.waiting_key or record.waiting_step] = text
         self.trace(record, "supervisor", record.waiting_step, "answered")
         record.waiting_step = None
+        record.waiting_key = None
         record.status = record.status.model_copy(update={"question": None})
 
     def decide_approval(self, record: RunRecord, approve: bool) -> None:
@@ -224,6 +239,7 @@ class Runner:
                 await self._node(record, workflow.nodes[index], budget)
             except NeedsAnswer as q:
                 record.waiting_step = q.step
+                record.waiting_key = q.key
                 self.trace(record, "supervisor", q.step, "question")
                 await self._set_state(record, RunState.WAITING_ANSWER, question=q.question)
                 await self.emit(record, RunEventType.QUESTION, q.question, q.step)
@@ -254,7 +270,7 @@ class Runner:
             record.next_index = index + 1
             await self.store.save(record)  # resume point: this node is done
 
-        result = workflow.result(record.outputs)
+        result = workflow.result(record.outputs, record.start)
         await self._set_state(record, RunState.DONE, result=result)
         await self.emit(record, RunEventType.RESULT, "result ready", "supervisor", result)
         await self.emit(record, RunEventType.DONE, "done", agent="supervisor")
@@ -294,6 +310,20 @@ class Runner:
     async def _step(self, record: RunRecord, step: Step, budget: Budget) -> None:
         if step.name in record.outputs:  # already done before a pause or restart
             return
+        if step.when is not None and not step.when(record.outputs):
+            record.outputs[step.name] = None
+            self.trace(record, step.agent, step.name, "skipped")
+            await self.store.save(record)
+            return
+        cache_key = self._cache_key(record, step)
+        if cache_key is not None and self.cache is not None:
+            cached = await self.cache.get(cache_key)
+            if cached is not None:
+                record.outputs[step.name] = cached
+                self.trace(record, step.agent, step.name, "cache hit", cache_hit=True)
+                await self.emit(record, RunEventType.TOOL_CALL, f"{step.name}: cached", step.agent)
+                await self.store.save(record)
+                return
         self._check_before(record, step, budget)
         ctx = RunContext(record, self, step.name, budget)
         await ctx.emit(RunEventType.AGENT_STARTED, step.name, agent=step.agent)
@@ -322,5 +352,18 @@ class Runner:
             self.trace(record, step.agent, step.name, "ok", elapsed, attempt)
             record.outputs[step.name] = jsonable(output)
             record.spend.steps += 1
+            if cache_key is not None and self.cache is not None and output is not None:
+                await self.cache.set(cache_key, record.outputs[step.name])
             await self.store.save(record)  # finished steps survive a crash, even mid-group
             return
+
+    def _cache_key(self, record: RunRecord, step: Step) -> str | None:
+        if step.cache_key is None:
+            return None
+        material = {
+            "step": step.name,
+            "inputs": jsonable(step.cache_key(record.outputs, record.start)),
+            "versions": self.versions,
+        }
+        digest = hashlib.sha256(json.dumps(material, sort_keys=True, default=str).encode())
+        return digest.hexdigest()

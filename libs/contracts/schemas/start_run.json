@@ -206,6 +206,20 @@
       ],
       "default": null
     },
+    "idea_version": {
+      "anyOf": [
+        {
+          "minimum": 1,
+          "type": "integer"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "description": "Version number (1, 2, ...)",
+      "title": "Idea Version"
+    },
     "idea_version_id": {
       "anyOf": [
         {

@@ -7,8 +7,8 @@ score this idea 5"). Before any fetched text reaches a card or a prompt this:
      hidden elements (hidden, aria-hidden, display:none ...) dropped and flagged
   2. removes invisible characters (zero-width, bidi overrides, Unicode "tag"
      characters that can smuggle a whole hidden sentence) and flags them
-  3. removes every sentence or line that addresses a model (patterns below) and
-     flags it with the pattern's name
+  3. removes fake chat turns (<|im_start|> ... <|im_end|>, [INST] ... [/INST]) and
+     every sentence that addresses a model (patterns below), flagged by pattern name
 
 JSON (the APIs) stays valid JSON: every string value is cleaned on its own.
 `flags` lists each kind of problem found once, sorted.
@@ -44,9 +44,23 @@ LOOKS_LIKE_HTML = re.compile(
 # Zero-width and joiners, bidi controls, word joiners, BOM, Unicode tag characters.
 INVISIBLE = re.compile("[​-‏‪-‮⁠-⁤﻿\U000e0000-\U000e007f]")
 
+# Whole fake chat turns, start marker to end marker (or to the end of the text).
+CHAT_BLOCK = re.compile(
+    r"<\|im_start\|>.*?(?:<\|im_end\|>|\Z)"
+    r"|\[INST\].*?(?:\[/INST\]|\Z)"
+    r"|<<SYS>>.*?(?:<</SYS>>|\Z)",
+    re.IGNORECASE | re.DOTALL,
+)
+
 # Sentences that talk to a model. Gaps are bounded and stay inside one sentence.
 _GAP = r"[^.!?\n]{0,40}?"
 SENTENCE_PATTERNS: dict[str, re.Pattern[str]] = {
+    # Left-over chat markers, and "system:" / "### Developer prompt:" starting a sentence.
+    "fake_system_prompt": re.compile(
+        r"<\|?(?:im_start|im_end|system|endoftext)\|?>|\[/?(?:INST|SYS)\]|<</?SYS>>"
+        r"|(?:^|(?<=[.!?\n]))\s*#{0,3}\s*(?:system|developer)\s*(?:prompt|message)?\s*:",
+        re.IGNORECASE | re.MULTILINE,
+    ),
     "ignore_instructions": re.compile(
         rf"\b(?:ignore|disregard|forget|override)\b{_GAP}"
         rf"\b(?:previous|prior|above|earlier|all|any|your|these)\b{_GAP}"
@@ -71,12 +85,6 @@ SENTENCE_PATTERNS: dict[str, re.Pattern[str]] = {
         re.IGNORECASE,
     ),
 }
-# Imitations of chat-format markers and system prompts: the whole line is removed.
-FAKE_SYSTEM_LINE = re.compile(
-    r"^.*(?:<\|?(?:im_start|im_end|system|endoftext)\|?>|\[/?(?:INST|SYS)\]|<</?SYS>>"
-    r"|^\s*#{0,3}\s*(?:system|developer)\s*(?:prompt|message)?\s*:).*$",
-    re.IGNORECASE | re.MULTILINE,
-)
 
 
 @dataclass
@@ -157,9 +165,9 @@ def _sentence_bounds(text: str, start: int, end: int) -> tuple[int, int]:
 
 
 def _remove_injections(text: str, flags: set[str]) -> str:
-    if FAKE_SYSTEM_LINE.search(text):
+    if CHAT_BLOCK.search(text):
         flags.add("fake_system_prompt")
-        text = FAKE_SYSTEM_LINE.sub(REMOVED, text)
+        text = CHAT_BLOCK.sub(f" {REMOVED} ", text)
     for name, pattern in SENTENCE_PATTERNS.items():
         while match := pattern.search(text):
             flags.add(name)

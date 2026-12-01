@@ -8,12 +8,15 @@ niche_tags. Same cards in, same niches out.
 
 import json
 import re
+from collections import defaultdict
 from dataclasses import dataclass
+from datetime import date
 
 import numpy as np
 from sqlalchemy import Engine, text
 
 from .cluster import NicheGroup, find_niches
+from .trends import WINDOW_MONTHS, classify, last_months, monthly_series
 
 CARDS_SQL = text(
     """
@@ -81,3 +84,59 @@ def _write(engine: Engine, groups: list[NicheGroup]) -> int:
                 {"niche_id": niche_id, "tags": [tag(group.name)], "ids": group.card_ids},
             )
     return removed
+
+
+# --- trends (S17) ----------------------------------------------------------------------
+NICHE_CARDS_SQL = text(
+    """
+    SELECT c.niche_id, c.published_at, count(s.id) AS sources
+    FROM cards c LEFT JOIN card_sources s ON s.card_id = c.id
+    WHERE c.niche_id IS NOT NULL
+    GROUP BY c.id
+    """
+)
+
+
+@dataclass
+class TrendReport:
+    niches: int
+    labels: dict[str, int]  # label -> number of niches
+
+
+def run_trends(engine: Engine, as_of: date) -> TrendReport:
+    """Monthly niche_stats and trend slope/label for every niche (one transaction)."""
+    with engine.connect() as conn:
+        niche_ids = [row.id for row in conn.execute(text("SELECT id FROM niches"))]
+        per_niche: dict[int, list[tuple[date | None, int]]] = defaultdict(list)
+        for row in conn.execute(NICHE_CARDS_SQL):
+            per_niche[row.niche_id].append((row.published_at, row.sources))
+    window_start = last_months(as_of, WINDOW_MONTHS)[0]
+    labels: dict[str, int] = defaultdict(int)
+    with engine.begin() as conn:
+        for niche_id in niche_ids:
+            series = monthly_series(per_niche[niche_id], as_of)
+            trend = classify(series)
+            labels[trend.label] += 1
+            conn.execute(
+                text("DELETE FROM niche_stats WHERE niche_id = :n AND month >= :start"),
+                {"n": niche_id, "start": window_start},
+            )
+            conn.execute(
+                text(
+                    "INSERT INTO niche_stats (niche_id, month, launches, mentions)"
+                    " VALUES (:n, :month, :launches, :mentions)"
+                ),
+                [
+                    {"n": niche_id, "month": s.month, "launches": s.launches,
+                     "mentions": s.mentions}
+                    for s in series
+                ],
+            )  # fmt: skip
+            conn.execute(
+                text(
+                    "UPDATE niches SET trend_slope = :slope, trend_label = :label,"
+                    " updated_at = now() WHERE id = :n"
+                ),
+                {"slope": trend.slope, "label": trend.label, "n": niche_id},
+            )
+    return TrendReport(len(niche_ids), dict(labels))

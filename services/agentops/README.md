@@ -1,0 +1,45 @@
+# M13 AgentOps (`services/agentops`)
+
+S25: the **trace store**. Every agent step, tool call and model call sends one
+`TraceRecord` here (`libs/tracing`, `POST $AGENTOPS_URL/trace`). Later tasks add replay
+and the prompt/rubric registry (S26), metrics and the dashboard (S27), the evaluation
+harness (S28) and drift reports (S29).
+
+## API
+
+| Endpoint | Answer |
+|---|---|
+| `POST /trace` (a `TraceRecord`) | `201 {"stored": true}`; the same record again: `200 {"stored": false}` |
+| `GET /runs/{run_id}/trace` | `{run_id, summary, tree}`: records nested by `parent_step`, siblings by time; a record whose parent is unknown is a root, so nothing is hidden |
+| `GET /runs/{run_id}/summary` | steps, tokens in/out, cost, wall time (first record to the end of the last), errors, retries, fallbacks, cache hits, per agent |
+
+Unknown run: 404. A `run_id` with anything but letters, digits and `_ . : -` is refused
+(it is also a file name).
+
+## Storage
+
+- Postgres database `agentops` (on the app Postgres server), table `traces`: one row per
+  record, unique on `(run_id, agent, step_id, ts)` so a record sent twice is stored once.
+  Indexes for one run `(run_id, step_id)` and for the dashboard `(agent, ts)`.
+- `traces/<run_id>.jsonl` on a volume: the file the gateway's `traces_index.trace_path`
+  points to, and the input for replay (S26).
+
+The gateway owns `traces_index` (it creates the row and updates status and cost while a
+run goes); this service does not write it. The gateway can read `GET /runs/{id}/summary`.
+
+Migrations run on container start behind an advisory lock (as gateway and kb).
+
+## Configuration
+
+| Env var | Default | Meaning |
+|---|---|---|
+| `AGENTOPS_DATABASE_URL` | unset | wins over the parts below |
+| `POSTGRES_HOST` / `_PORT` / `_DB` / `_USER` / `_PASSWORD` | `postgres` / 5432 / `agentops` / `gonogo` / empty | password from a Secret |
+| `TRACES_DIR` | `traces` (`/data/traces` in the image) | JSON-lines files per run |
+
+## Test
+
+```bash
+export TEST_DATABASE_URL=postgresql+psycopg://gonogo:gonogo@localhost:55432/gonogo_test
+cd services/agentops && python -m pytest
+```

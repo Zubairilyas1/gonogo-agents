@@ -1,0 +1,94 @@
+# gateway (M1 API + M2 persistence)
+
+The only entrance to the system: auth, profile, ideas, verdict history and approvals.
+Owns the Postgres application tables (Guide Section 2, Figure 1).
+
+## Layout
+
+```
+src/
+  db/            SQLAlchemy models, base (naming convention), session handling
+  main.py        app factory, probes
+  settings.py    env vars only (POSTGRES_*; password from a Secret)
+migrations/      Alembic (runs on container start)
+tests/
+```
+
+Layered as in Assignment 1:
+
+```
+src/
+  routes/        HTTP only: parse request, call a service, map errors to status codes
+  services/      business rules, no SQL and no HTTP (unit-tested with fake repositories)
+  repositories/  the only code that builds SQL
+  security.py    argon2id password hashing, JWT create/verify
+  deps.py        per-request DB session, current user from the Bearer token
+```
+
+## API
+
+| Method | Path | Auth | Result |
+|---|---|---|---|
+| POST | /auth/register | none | 201 `{id, email}`; 409 if the email exists; 422 on a bad email or a password outside 8-128 chars |
+| POST | /auth/login | none | 200 `{access_token, token_type, expires_in}`; 401 on a wrong email or password (same message for both) |
+| GET | /auth/me | Bearer | the logged-in user; 401 if the token is missing, invalid, expired or the user was deleted |
+| GET | /profile | Bearer | the user's StudentProfile + `version`, `updated_at`; 404 if none yet |
+| PUT | /profile | Bearer | create (201) or replace (200), validated by the StudentProfile contract; `version` +1 only when something changed |
+| GET | /ideas/{id}/versions/{n}/verdict | Bearer | `{cache_hit, verdict}` with header `X-Cache: HIT/MISS`; 404 if the idea is not yours or no verdict exists for your current profile and rubric versions; 409 without a profile |
+
+`JWT_SECRET` (32+ characters, from a Secret) is required: the service refuses to start
+without it. Tokens expire after `JWT_TTL_MINUTES` (default 60).
+
+## Tables
+
+| Table | Holds |
+|---|---|
+| users | email (lowercase, unique), password hash |
+| profiles | StudentProfile fields + `version` (bumped on every change, part of cache keys) |
+| ideas | user's ideas, `source` own or generated |
+| idea_versions | idea text per version, profile version used |
+| verdicts | M11 result per version: label, stability, score, confidence, versions, full JSON |
+| dimension_scores | six scores per verdict, evidence ids, rubric version, abstained |
+| approvals | human decisions on actions above budget |
+| traces_index | one row per run: cost, latency, status, path to `traces/<run_id>.jsonl` |
+| conversations | chat turns per idea |
+
+Enum columns use CHECK constraints built from `gonogo_contracts`, so the database
+rejects anything the contracts would reject. Every foreign key is indexed, and every
+user-owned history table has a `(user_id, created_at)` index.
+
+## Verdict cache
+
+Key: `verdict:{idea_version_id}:{profile_version}:{rubric_version}:{engine_version}`, TTL
+`VERDICT_CACHE_TTL_S`. Every input that can change a verdict is in the key, so nothing
+is ever invalidated by hand: a new profile, rubric or engine version looks up a new key.
+
+Lookup: Redis → Postgres (only a verdict computed with the *current* versions) → 404
+"run validate". A stale verdict is never served. If Redis is down the cache fails open:
+every lookup is a MISS served from Postgres, never an error.
+
+## Migrations
+
+The container runs `alembic upgrade head` before starting the API. A Postgres advisory
+lock makes concurrent replicas wait for each other instead of migrating twice.
+
+```bash
+cd services/gateway
+alembic upgrade head                      # uses POSTGRES_* env vars
+alembic -x url=postgresql+psycopg://... downgrade base
+alembic revision --autogenerate -m "..."  # after changing a model; review the file
+```
+
+`tests/test_migrations.py` fails if a model changes without a matching migration.
+
+## Tests
+
+```bash
+docker run -d --name gonogo-testdb -e POSTGRES_USER=gonogo -e POSTGRES_PASSWORD=gonogo \
+  -e POSTGRES_DB=gonogo_test -p 55432:5432 postgres:16.6
+export TEST_DATABASE_URL=postgresql+psycopg://gonogo:gonogo@localhost:55432/gonogo_test
+cd services/gateway && pytest -q
+```
+
+Without `TEST_DATABASE_URL` the database tests are skipped. The test database is wiped
+before each database test, so never point it at real data.

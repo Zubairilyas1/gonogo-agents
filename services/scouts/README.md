@@ -41,6 +41,45 @@ collected. In Kubernetes this runs as a CronJob (S08) with `RAW_DIR` on a volume
 A real run on 2026-12-01 through a local tool layer: **114 items** (60 Show HN, 26 Ask HN,
 6 Launch HN, 22 comments) in 120 pages, 0 failures.
 
+## On demand: `POST /scout` (S08, the orchestrator's deep search)
+
+```json
+{ "query": "offline lecture notes", "max_pages": 40 }
+-> { "pages_fetched": 2, "cards_added": 37, "usage": { "cost_usd": 0.0, ... } }
+```
+
+Request and response mirror Zubair's `ScoutRequest` / `ScoutResponse` contracts.
+Only sources that can be searched by a question run: Hacker News (Algolia relevance
+search) and GitHub (repository search), one page each, while `max_pages` lasts. YC is
+read in whole batches, so it stays on the schedule.
+
+- **A failing source is logged and skipped; the others still run** (malformed answer,
+  tool layer unreachable ...). Refused pages are counted inside each scout.
+- New items go to `$RAW_DIR/<source>/scout-ondemand-...jsonl` and become searchable after
+  the next ingestion run (see "Known limits").
+- Without `TOOLS_URL` the endpoint answers 503.
+
+## Schedule (`k8s/cronjobs.yaml`)
+
+| CronJob | Schedule | Command |
+|---|---|---|
+| `scout-hn` | every 6 hours | `python -m src.cli --source hn` |
+| `scout-github` | daily 02:30 | `--source github` |
+| `scout-yc` | Mondays 03:00 | `--source yc` |
+| `ingestion` (jobs/ingestion) | every 6 hours at :45 | raw items -> cards -> kb-db |
+
+All: `concurrencyPolicy: Forbid`, a deadline, non-root, no privilege escalation,
+requests and limits, the shared volume `scout-data`. Scout pods have `TOOLS_URL` and no
+other way out (NetworkPolicy). Ingestion reads `KB_DATABASE_URL` from the Secret
+`kb-db` (key `database-url`). `tests/test_cronjobs.py` checks all of this.
+
+## Known limits
+
+- On-demand items are searchable only after ingestion runs (the CronJob, every 6 hours).
+  For the deep search to see them at once, ingestion needs to run right after
+  `/scout` (integration, Z27).
+- The schedules are first guesses; measure and adjust (Z26).
+
 ## GitHub scout (`--source github [--topics a,b] [--issue-repos 10]`)
 
 | Step | Through M5 | Searches |
@@ -88,7 +127,7 @@ without a token; with Hacker News, **1,543 raw items from 3 sources**.
 | Env var | Default | Meaning |
 |---|---|---|
 | `TOOLS_URL` | none (required) | tool layer, e.g. `http://tools:8000` |
-| `RAW_DIR` | `data/raw` (`/data/raw` in the image) | where raw items are written |
+| `RAW_DIR` | `data/raw` (`/data/raw` in the image) | where raw items are written (CLI and `POST /scout`) |
 | `AGENTOPS_URL` | unset | M13 for trace records; unset = stdout only |
 
 ## Test

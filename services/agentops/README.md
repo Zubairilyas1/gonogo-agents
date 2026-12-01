@@ -51,6 +51,34 @@ To change a rubric: copy `demand_pain@v1.yaml` to `demand_pain@v2.yaml`, edit th
 Replay of a stored run (`python -m agentops.replay <run_id>`) needs the orchestrator's
 recorded steps; it is planned with Zubair (Z16-Z19).
 
+## Metrics and dashboard (S27)
+
+`GET /metrics` (Prometheus), updated as each new trace record is stored (a re-sent
+record counts once); labels are agent names and fixed values, never run ids.
+
+| Metric | Dashboard panel |
+|---|---|
+| `gonogo_agent_cost_usd_total{agent}`, `gonogo_runs_total` | cost per run (= per verdict for validate runs) |
+| `gonogo_agent_latency_seconds{agent}` (histogram) | latency per agent, p95 |
+| `gonogo_agent_cache_total{result}` | cache hit rate, with the gateway's verdict cache and the tool layer's fetch cache |
+| `gonogo_agent_fallbacks_total{agent}` | fallbacks to the hosted model |
+| `gonogo_agent_errors_total{agent}`, `gonogo_agent_tokens_total{agent,direction}`, `gonogo_agent_steps_total{agent,kind}` | errors, tokens, activity |
+| `gonogo_blocked_injections_total{flag}` (tool layer) | blocked injections |
+| `gonogo_approvals_total{decision}` (gateway/orchestrator, requested) | approvals |
+
+`k8s/observability/`: `prometheus.yaml` (scrapes pods annotated `prometheus.io/scrape: "true"`,
+read-only RBAC), `grafana.yaml` (Prometheus datasource and dashboard provisioned, admin
+password from the Secret `grafana-admin`) and `dashboard.json` (the committed dashboard).
+
+```bash
+kubectl apply -f k8s/observability/prometheus.yaml -f k8s/observability/grafana.yaml
+kubectl create configmap grafana-dashboards -n idea-validator   --from-file=gonogo.json=k8s/observability/dashboard.json --dry-run=client -o yaml | kubectl apply -f -
+kubectl port-forward svc/grafana 3000:3000 -n idea-validator     # http://localhost:3000
+```
+
+`tests/test_observability.py` checks that every dashboard query names a metric that
+exists and that the manifests are non-root, probed and limited.
+
 ## Configuration
 
 | Env var | Default | Meaning |

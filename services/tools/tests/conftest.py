@@ -19,6 +19,7 @@ timeout_s: 5
 max_body_bytes: 1000
 retry: { max_attempts: 3, backoff_base_s: 1.0, backoff_max_s: 4.0 }
 robots: { ttl_s: 3600 }
+cache: { ttl_s: 60 }
 budget: { max_pages_per_run: 2 }
 domains:
   api.github.com: { rate_per_s: 1.0, burst: 2 }

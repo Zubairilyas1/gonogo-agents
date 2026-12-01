@@ -25,7 +25,8 @@ class FetchResponse(BaseModel):
     text: str
     source: str
     fetched_at: datetime
-    attempts: int  # 1 = no retry was needed
+    from_cache: bool = False  # True: served from Redis, no page used, no network
+    attempts: int  # 1 = no retry was needed, 0 = served from the cache
     latency_ms: float
     pages_used: int  # pages this run has used so far
     pages_left: int

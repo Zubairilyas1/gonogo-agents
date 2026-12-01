@@ -29,6 +29,8 @@ class Settings(BaseSettings):
     ready_check_timeout: float = 2.0
     # Allow-list, rates, retries, budget. In Kubernetes: the ConfigMap "tools-config".
     tools_config: Path = Field(default_factory=default_config_path)
+    # Fetch cache. Unset: no cache (every fetch goes to the site).
+    redis_url: str | None = None
 
 
 @lru_cache

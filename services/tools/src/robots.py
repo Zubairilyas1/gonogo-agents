@@ -1,6 +1,10 @@
-"""robots.txt check with a per-domain cache (Python's urllib.robotparser).
+"""robots.txt check with a per-domain cache.
 
-What an unreadable robots.txt means (RFC 9309, and urllib.robotparser for 401/403):
+Parsed with protego, which follows RFC 9309 including the `*` and `$` wildcards and
+"the most specific rule wins". Python's urllib.robotparser ignores wildcards: it read
+Hacker News's `Allow: /*.json$` / `Disallow: /` as "disallow everything".
+
+What an unreadable robots.txt means (RFC 9309; 401/403 treated as a refusal):
   200            -> follow the rules in it
   401, 403       -> disallow everything (the site refuses robots)
   other 4xx      -> allow everything (the site has no rules)
@@ -11,7 +15,8 @@ import asyncio
 import time
 from collections.abc import Awaitable, Callable
 from dataclasses import dataclass
-from urllib.robotparser import RobotFileParser
+
+from protego import Protego
 
 from .ratelimit import Clock
 
@@ -23,24 +28,22 @@ RobotsFetcher = Callable[[str], Awaitable[tuple[int | None, str]]]
 
 @dataclass
 class _Entry:
-    parser: RobotFileParser
+    parser: Protego
     expires: float
 
 
-DISALLOW_ALL = ["User-agent: *", "Disallow: /"]
-ALLOW_ALL: list[str] = []
+DISALLOW_ALL = "User-agent: *\nDisallow: /\n"
+ALLOW_ALL = ""
 
 
-def parse_robots(status: int | None, text: str) -> RobotFileParser:
+def parse_robots(status: int | None, text: str) -> Protego:
     if status is not None and 200 <= status < 300:
-        lines = text.splitlines()
+        content = text
     elif status is not None and 400 <= status < 500 and status not in (401, 403):
-        lines = ALLOW_ALL
+        content = ALLOW_ALL
     else:  # 401, 403, 5xx or no answer
-        lines = DISALLOW_ALL
-    parser = RobotFileParser()
-    parser.parse(lines)
-    return parser
+        content = DISALLOW_ALL
+    return Protego.parse(content)
 
 
 class RobotsCache:
@@ -53,9 +56,9 @@ class RobotsCache:
 
     async def allowed(self, host: str, url: str, user_agent: str) -> bool:
         parser = await self._parser(host)
-        return parser.can_fetch(user_agent, url)
+        return bool(parser.can_fetch(url, user_agent))
 
-    async def _parser(self, host: str) -> RobotFileParser:
+    async def _parser(self, host: str) -> Protego:
         # The lock stops many parallel requests from each downloading robots.txt.
         lock = self._locks.setdefault(host, asyncio.Lock())
         async with lock:

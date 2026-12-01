@@ -50,7 +50,7 @@ Types: `feat`, `fix`, `test`, `docs`, `refactor`, `perf`, `build`, `ci`, `chore`
 |---|---|
 | `lint` | `scripts/check.sh lint` (ruff), `export_schemas.py --check`, `sync_configmaps.py --check` |
 | `types` | `scripts/check.sh types` (mypy per package; `--strict` for `libs/*` and verdict) |
-| `tests` | `scripts/check.sh tests` (pytest per package) with a Postgres 16.6 service, so database tests run |
+| `tests` | `scripts/check.sh tests` (pytest per package) with Postgres 16.6 and Redis 7.4.1 services, so database and cache tests run |
 
 `lint`, `types` and `tests` are required status checks on `main` and `dev`. Renaming a job means updating branch protection.
 

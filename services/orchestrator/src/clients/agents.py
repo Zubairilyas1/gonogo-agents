@@ -25,6 +25,8 @@ from gonogo_contracts import (
     ScoreResponse,
     ScoutRequest,
     ScoutResponse,
+    ScreenRequest,
+    ScreenResponse,
     SearchRequest,
     SearchResponse,
     SkepticRequest,
@@ -56,6 +58,8 @@ class Skeptic(Protocol):
 
 class Critic(Protocol):
     async def judge(self, req: JudgeRequest) -> JudgeResponse: ...
+
+    async def screen(self, req: ScreenRequest) -> ScreenResponse: ...
 
 
 class VerdictEngine(Protocol):
@@ -144,6 +148,9 @@ class HttpCritic:
 
     async def judge(self, req: JudgeRequest) -> JudgeResponse:
         return await self._s.post("/judge", req, JudgeResponse)
+
+    async def screen(self, req: ScreenRequest) -> ScreenResponse:
+        return await self._s.post("/screen", req, ScreenResponse)
 
 
 class HttpVerdictEngine:

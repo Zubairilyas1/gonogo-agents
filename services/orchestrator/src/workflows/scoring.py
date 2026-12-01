@@ -12,12 +12,13 @@ from gonogo_contracts import (
     ScoreRequest,
     ScoreResponse,
     ScorerName,
+    ScreenRequest,
     StudentProfile,
     Usage,
     ValidateInput,
 )
 
-from ..clients.agents import Scorers
+from ..clients.agents import Critic, Scorers
 from ..engine.workflow import FatalStepError
 
 Charge = Callable[[Usage], Awaitable[None]]
@@ -111,3 +112,19 @@ def build_verdict_body(
         "objections": objections or [],
         "rubrics_version": rubrics_version,
     }
+
+
+async def screen_evidence(
+    critic: Critic, evidence: list[EvidenceItem], charge: Charge
+) -> tuple[list[EvidenceItem], list[dict[str, str]]]:
+    """Ask M12 to flag passages that try to instruct a model; drop them.
+
+    Fetched text is data, never instructions: a flagged passage never reaches a scorer.
+    """
+    if not evidence:
+        return [], []
+    response = await critic.screen(ScreenRequest(evidence=evidence))
+    await charge(response.usage)
+    flagged = {f.evidence_id: f.reason for f in response.flags}
+    clean = [e for e in evidence if e.evidence_id not in flagged]
+    return clean, [{"evidence_id": k, "reason": v} for k, v in flagged.items()]

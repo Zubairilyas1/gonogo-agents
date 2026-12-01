@@ -40,6 +40,9 @@ from gonogo_contracts import (
     ScorerName,
     ScoutRequest,
     ScoutResponse,
+    ScreenFlag,
+    ScreenRequest,
+    ScreenResponse,
     SearchRequest,
     SearchResponse,
     SkepticRequest,
@@ -157,8 +160,19 @@ class FakeSkeptic:
 
 
 class FakeCritic:
-    def __init__(self, accept: bool) -> None:
+    def __init__(self, accept: bool, flag: dict[str, str] | None = None) -> None:
         self.accept = accept
+        self.flag = flag or {}  # evidence id -> reason, for screen
+        self.screened: list[list[str]] = []
+
+    async def screen(self, req: ScreenRequest) -> ScreenResponse:
+        self.screened.append([e.evidence_id for e in req.evidence])
+        flags = [
+            ScreenFlag(evidence_id=e.evidence_id, reason=self.flag[e.evidence_id])
+            for e in req.evidence
+            if e.evidence_id in self.flag
+        ]
+        return ScreenResponse(flags=flags)
 
     async def judge(self, req: JudgeRequest) -> JudgeResponse:
         return JudgeResponse(

@@ -19,9 +19,11 @@ from .sources.github import DEFAULT_TOPICS, GithubLimits, GithubScout
 from .sources.github import SOURCE as GITHUB_SOURCE
 from .sources.hackernews import SOURCE as HN_SOURCE
 from .sources.hackernews import HackerNewsScout, HnLimits, ScoutReport
+from .sources.yc import SOURCE as YC_SOURCE
+from .sources.yc import YcLimits, YcScout
 from .tools_client import ToolsClient
 
-SOURCES = {"hn": HN_SOURCE, "github": GITHUB_SOURCE}
+SOURCES = {"hn": HN_SOURCE, "github": GITHUB_SOURCE, "yc": YC_SOURCE}
 
 
 def parse_args(argv: list[str]) -> argparse.Namespace:
@@ -41,6 +43,9 @@ def parse_args(argv: list[str]) -> argparse.Namespace:
         "--issue-repos", type=int, default=GithubLimits.issue_repos,
         help="github: repositories whose feature requests are read",
     )
+    parser.add_argument(
+        "--batches", type=int, default=YcLimits.batches, help="yc: newest batches to read"
+    )
     return parser.parse_args(argv)
 
 
@@ -48,6 +53,8 @@ async def collect(
     args: argparse.Namespace, tools: ToolsClient, write: Callable[[RawItem], bool]
 ) -> ScoutReport:
     """Run the scout of args.source with its options."""
+    if args.source == "yc":
+        return await YcScout(tools, YcLimits(batches=args.batches)).collect(write)
     if args.source == "github":
         limits = GithubLimits(topics=args.topics.split(","), issue_repos=args.issue_repos)
         return await GithubScout(tools, limits).collect(write)

@@ -8,17 +8,20 @@ import argparse
 import asyncio
 import json
 import sys
+from collections.abc import Callable
 from datetime import UTC, datetime
 
 from gonogo_tracing import TraceClient
 
-from .raw import JsonlWriter
+from .raw import JsonlWriter, RawItem
 from .settings import get_settings
+from .sources.github import DEFAULT_TOPICS, GithubLimits, GithubScout
+from .sources.github import SOURCE as GITHUB_SOURCE
 from .sources.hackernews import SOURCE as HN_SOURCE
-from .sources.hackernews import HackerNewsScout, HnLimits
+from .sources.hackernews import HackerNewsScout, HnLimits, ScoutReport
 from .tools_client import ToolsClient
 
-SOURCES = {"hn": HN_SOURCE}  # github and yc follow in S07
+SOURCES = {"hn": HN_SOURCE, "github": GITHUB_SOURCE}
 
 
 def parse_args(argv: list[str]) -> argparse.Namespace:
@@ -31,7 +34,25 @@ def parse_args(argv: list[str]) -> argparse.Namespace:
     parser.add_argument(
         "--comments", type=int, default=HnLimits.comments_per_story, help="replies per Show HN"
     )
+    parser.add_argument(
+        "--topics", default=",".join(DEFAULT_TOPICS), help="github: comma-separated topics"
+    )
+    parser.add_argument(
+        "--issue-repos", type=int, default=GithubLimits.issue_repos,
+        help="github: repositories whose feature requests are read",
+    )
     return parser.parse_args(argv)
+
+
+async def collect(
+    args: argparse.Namespace, tools: ToolsClient, write: Callable[[RawItem], bool]
+) -> ScoutReport:
+    """Run the scout of args.source with its options."""
+    if args.source == "github":
+        limits = GithubLimits(topics=args.topics.split(","), issue_repos=args.issue_repos)
+        return await GithubScout(tools, limits).collect(write)
+    hn = HnLimits(args.show, args.ask, args.launch, args.comments)
+    return await HackerNewsScout(tools, hn).collect(write)
 
 
 async def run(args: argparse.Namespace) -> dict[str, object]:
@@ -45,8 +66,7 @@ async def run(args: argparse.Namespace) -> dict[str, object]:
     tools = ToolsClient(settings.tools_url, source, run_id, tracer, agent=f"scout_{args.source}")
     writer = JsonlWriter(settings.raw_dir, source, run_id)
     try:
-        limits = HnLimits(args.show, args.ask, args.launch, args.comments)
-        report = await HackerNewsScout(tools, limits).collect(writer.write)
+        report = await collect(args, tools, writer.write)
     finally:
         await tools.aclose()
         tracer.close()

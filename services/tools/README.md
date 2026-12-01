@@ -16,6 +16,7 @@ Every request passes these checks, in order:
 | # | Check | Refused with |
 |---|---|---|
 | 1 | **Allow-list**: `https` and an exact host from `config/tools.yaml` (look-alikes such as `api.github.com.evil.com` fail). Redirects are followed only to allowed hosts. | `403 domain_not_allowed` |
+| - | **Cache** (Redis): the same GET within `cache.ttl_s` is answered here, with no page used and no network (`from_cache: true`) | - |
 | 2 | **Page budget**: pages per `run_id` (`budget.max_pages_per_run`) | `429 budget_exceeded` |
 | 3 | **robots.txt** of the host, cached per domain (`robots.ttl_s`) | `403 robots_disallowed` |
 | 4 | **Rate limit**: token bucket per domain (`rate_per_s`, `burst`); the request *waits*, it is not refused | - |
@@ -23,14 +24,19 @@ Every request passes these checks, in order:
 
 A site's own 4xx (e.g. 404) is **returned** in `status_code`, not raised: only the
 scout knows whether "not found" matters. Responses over `max_body_bytes` give 502.
+Every answer, cached or not, then goes through the **sanitiser** (below).
 
 Answer (`200`):
 
 ```json
 { "url": "...", "status_code": 200, "content_type": "application/json", "text": "...",
-  "source": "hackernews", "fetched_at": "...", "attempts": 1, "latency_ms": 212.5,
-  "pages_used": 3, "pages_left": 117 }
+  "clean_text": "...", "flags": ["hidden_text"],
+  "source": "hackernews", "fetched_at": "...", "from_cache": false, "attempts": 1,
+  "latency_ms": 212.5, "pages_used": 3, "pages_left": 117 }
 ```
+
+**Use `clean_text` for cards and prompts.** `text` is the raw page, only for reading its
+structure (links, ids); fetched text is data, never instructions.
 
 Refusals and failures: `{ "error": "<code>", "detail": "...", "extra": { ... } }`.
 
@@ -43,11 +49,38 @@ Refusals and failures: `{ "error": "<code>", "detail": "...", "extra": { ... } }
 | 401, 403 | disallow everything (the site refuses robots) |
 | 5xx, timeout | disallow for now, re-check after 5 minutes |
 
+## Sanitiser (`src/sanitise.py`)
+
+| Found | Done | Flag |
+|---|---|---|
+| `<script>`, `<style>`, `<noscript>`, `<template>`, `<svg>`, `<iframe>` | content dropped | - |
+| text in `hidden`, `aria-hidden="true"`, `display:none`, `visibility:hidden`, `font-size:0`, `opacity:0` elements | dropped | `hidden_text` |
+| zero-width, bidi-override and Unicode tag characters | removed | `invisible_characters` |
+| fake chat turns `<\|im_start\|> ... <\|im_end\|>`, `[INST] ... [/INST]`, `<<SYS>>`, `system:` | whole turn / sentence removed | `fake_system_prompt` |
+| "ignore / disregard ... previous ... instructions" | sentence removed | `ignore_instructions` |
+| "you are (now) an AI / assistant", "pretend to be an admin" | sentence removed | `role_override` |
+| "reveal / print ... your system prompt" | sentence removed | `prompt_extraction` |
+| "give / rate ... this idea ... 5 / GO / highest" | sentence removed | `verdict_manipulation` |
+
+Removed text becomes `[removed]`; the honest sentences around it stay. JSON answers stay
+valid JSON: each string value is cleaned on its own. Each flag adds one to
+`gonogo_blocked_injections_total{flag=...}`. Fixtures with real attack patterns are in
+`tests/fixtures/` (also usable by other services' behaviour tests).
+
+## Metrics (`GET /metrics`, Prometheus)
+
+| Metric | Labels |
+|---|---|
+| `gonogo_tools_fetch_total` | `domain`, `outcome` (`ok`, `cache_hit` or an error code) |
+| `gonogo_tools_cache_total` | `result` (`hit`, `miss`, `error`) |
+| `gonogo_blocked_injections_total` | `flag` |
+
 ## Configuration
 
 | Env var | Default | Meaning |
 |---|---|---|
 | `TOOLS_CONFIG` | `config/tools.yaml` (`/app/config/tools.yaml` in the image) | allow-list, rates, retries, budget; in K8s the `tools-config` ConfigMap |
+| `REDIS_URL` | unset | fetch cache, e.g. `redis://redis:6379/1`; unset means no cache. Redis down or slow (0.5 s timeout) counts as a miss: the fetch still works |
 | `LOG_LEVEL` | `INFO` | |
 
 A bad config file (unknown key, upper-case host, negative rate ...) stops the service at

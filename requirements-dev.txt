@@ -23,4 +23,5 @@ uvicorn==0.55.0
 # Shared libraries, installed editable so changes are picked up without reinstalling
 -e ./libs/contracts[test]
 -e ./libs/llm[test]
+-e ./libs/tracing[test]
 -e ./libs/rubrics[test]

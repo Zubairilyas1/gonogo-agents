@@ -56,6 +56,17 @@ jobs:
         options: >-
           --health-cmd "pg_isready -U gonogo -d gonogo_test"
           --health-interval 5s --health-timeout 5s --health-retries 10
+      # Knowledge base: Postgres with pgvector, for the kb migration and search tests.
+      kb-db:
+        image: pgvector/pgvector:0.8.0-pg16
+        env:
+          POSTGRES_USER: kb
+          POSTGRES_PASSWORD: kb # throwaway CI database, not a secret
+          POSTGRES_DB: kb_test
+        ports: ["5433:5432"]
+        options: >-
+          --health-cmd "pg_isready -U kb -d kb_test"
+          --health-interval 5s --health-timeout 5s --health-retries 10
       # Real Redis for the cache round-trip test (same image as docker-compose).
       redis:
         image: redis:7.4.1
@@ -66,8 +77,28 @@ jobs:
     env:
       TEST_DATABASE_URL: postgresql+psycopg://gonogo:gonogo@localhost:5432/gonogo_test
       TEST_REDIS_URL: redis://localhost:6379/15
+      TEST_KB_DATABASE_URL: postgresql+psycopg://kb:kb@localhost:5433/kb_test
     steps:
       - uses: actions/checkout@v7
       - uses: ./.github/actions/setup
       - name: pytest (per package)
         run: bash scripts/check.sh tests
+
+  ui:
+    name: ui (typecheck, tests, build)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: services/ui
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24.19.0
+          cache: npm
+          cache-dependency-path: services/ui/package-lock.json
+      - run: npm ci --no-fund --no-audit
+      - run: npm run typecheck
+      - run: npm test
+      - run: npm run build

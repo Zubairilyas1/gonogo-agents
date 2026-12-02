@@ -1,0 +1,226 @@
+{
+  "title": "gonogo-agents: AgentOps",
+  "uid": "gonogo-agentops",
+  "schemaVersion": 39,
+  "version": 1,
+  "refresh": "30s",
+  "time": {
+    "from": "now-6h",
+    "to": "now"
+  },
+  "tags": [
+    "gonogo",
+    "agentops"
+  ],
+  "panels": [
+    {
+      "id": 1,
+      "type": "stat",
+      "title": "Cost per run (USD, last hour)",
+      "description": "Model cost divided by runs; one validate run gives one verdict, so this is the cost per verdict.",
+      "gridPos": {
+        "x": 0,
+        "y": 0,
+        "w": 6,
+        "h": 6
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "currencyUSD",
+          "decimals": 4
+        }
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum(increase(gonogo_agent_cost_usd_total[1h])) / clamp_min(sum(increase(gonogo_runs_total[1h])), 1)"
+        }
+      ]
+    },
+    {
+      "id": 2,
+      "type": "timeseries",
+      "title": "Latency per agent (p95, seconds)",
+      "gridPos": {
+        "x": 6,
+        "y": 0,
+        "w": 18,
+        "h": 8
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "s"
+        }
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "legendFormat": "{{agent}}",
+          "expr": "histogram_quantile(0.95, sum by (le, agent) (rate(gonogo_agent_latency_seconds_bucket[5m])))"
+        }
+      ]
+    },
+    {
+      "id": 3,
+      "type": "timeseries",
+      "title": "Cache hit rate",
+      "description": "Agent tool and model calls, the gateway's verdict cache and the tool layer's fetch cache.",
+      "gridPos": {
+        "x": 0,
+        "y": 8,
+        "w": 12,
+        "h": 8
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percentunit",
+          "min": 0,
+          "max": 1
+        }
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "legendFormat": "agent calls",
+          "expr": "sum(rate(gonogo_agent_cache_total{result=\"hit\"}[5m])) / sum(rate(gonogo_agent_cache_total[5m]))"
+        },
+        {
+          "refId": "B",
+          "legendFormat": "verdict cache",
+          "expr": "sum(rate(gonogo_verdict_cache_total{result=\"hit\"}[5m])) / sum(rate(gonogo_verdict_cache_total[5m]))"
+        },
+        {
+          "refId": "C",
+          "legendFormat": "fetch cache",
+          "expr": "sum(rate(gonogo_tools_cache_total{result=\"hit\"}[5m])) / sum(rate(gonogo_tools_cache_total[5m]))"
+        }
+      ]
+    },
+    {
+      "id": 4,
+      "type": "timeseries",
+      "title": "Fallbacks to the hosted model (per hour)",
+      "gridPos": {
+        "x": 12,
+        "y": 8,
+        "w": 12,
+        "h": 8
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "legendFormat": "{{agent}}",
+          "expr": "sum by (agent) (increase(gonogo_agent_fallbacks_total[1h]))"
+        }
+      ]
+    },
+    {
+      "id": 5,
+      "type": "timeseries",
+      "title": "Approvals asked (expensive steps)",
+      "description": "Runs that paused for approval above budget (gateway/orchestrator, U4).",
+      "gridPos": {
+        "x": 0,
+        "y": 16,
+        "w": 12,
+        "h": 8
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "legendFormat": "{{decision}}",
+          "expr": "sum by (decision) (increase(gonogo_approvals_total[1h]))"
+        }
+      ]
+    },
+    {
+      "id": 6,
+      "type": "timeseries",
+      "title": "Blocked injections (per hour)",
+      "description": "Text aimed at models removed from fetched pages by the tool layer's sanitiser.",
+      "gridPos": {
+        "x": 12,
+        "y": 16,
+        "w": 12,
+        "h": 8
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "legendFormat": "{{flag}}",
+          "expr": "sum by (flag) (increase(gonogo_blocked_injections_total[1h]))"
+        }
+      ]
+    },
+    {
+      "id": 7,
+      "type": "timeseries",
+      "title": "Errors per agent (per hour)",
+      "gridPos": {
+        "x": 0,
+        "y": 24,
+        "w": 12,
+        "h": 8
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "legendFormat": "{{agent}}",
+          "expr": "sum by (agent) (increase(gonogo_agent_errors_total[1h]))"
+        }
+      ]
+    },
+    {
+      "id": 8,
+      "type": "timeseries",
+      "title": "Model tokens per hour",
+      "gridPos": {
+        "x": 12,
+        "y": 24,
+        "w": 12,
+        "h": 8
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "legendFormat": "{{agent}} {{direction}}",
+          "expr": "sum by (agent, direction) (increase(gonogo_agent_tokens_total[1h]))"
+        }
+      ]
+    },
+    {
+      "id": 9,
+      "type": "stat",
+      "title": "Drift (newest report)",
+      "description": "Verdict shift on the same labelled ideas vs a week before (0 = same, alert at 0.2), card age, stale share, cards without a niche.",
+      "gridPos": {
+        "x": 0,
+        "y": 32,
+        "w": 24,
+        "h": 6
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "legendFormat": "verdict shift",
+          "expr": "gonogo_drift_verdict_distance"
+        },
+        {
+          "refId": "B",
+          "legendFormat": "median card age (days)",
+          "expr": "gonogo_drift_median_age_days"
+        },
+        {
+          "refId": "C",
+          "legendFormat": "% older than 90 days",
+          "expr": "gonogo_drift_pct_older_than_90_days"
+        },
+        {
+          "refId": "D",
+          "legendFormat": "cards without niche",
+          "expr": "gonogo_drift_cards_without_niche"
+        }
+      ]
+    }
+  ]
+}

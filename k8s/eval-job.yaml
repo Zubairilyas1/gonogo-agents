@@ -1,0 +1,57 @@
+# Evaluation run (M13, S28): the labelled ideas through the real system, results to a volume.
+# Jenkins' nightly stage applies it and then checks the result against eval/baseline.json.
+#
+# The labelled set comes from the committed file (one source of truth):
+#   kubectl create configmap eval-labelled -n idea-validator \
+#     --from-file=verdicts.jsonl=eval/labelled/verdicts.jsonl --dry-run=client -o yaml | kubectl apply -f -
+# A Job runs once; delete the old one before applying again:
+#   kubectl delete job evaluation -n idea-validator --ignore-not-found
+#   kubectl apply -f k8s/eval-job.yaml && kubectl wait --for=condition=complete job/evaluation \
+#     -n idea-validator --timeout=60m
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata: { name: eval-results, namespace: idea-validator }
+spec:
+  accessModes: [ReadWriteOnce]
+  resources: { requests: { storage: 256Mi } }
+---
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: evaluation
+  namespace: idea-validator
+  labels: { app: evaluation }
+spec:
+  backoffLimit: 0 # a failed evaluation is a result to look at, not something to retry
+  activeDeadlineSeconds: 3600
+  template:
+    metadata: { labels: { app: evaluation } }
+    spec:
+      restartPolicy: Never
+      securityContext: { runAsNonRoot: true, runAsUser: 10001, fsGroup: 10001 }
+      containers:
+        - name: evaluate
+          image: ghcr.io/zubairilyas1/gonogo-agentops:0000000 # set per release by Jenkins
+          command:
+            - python
+            - -m
+            - src.evaluate
+            - --labelled
+            - /eval/labelled/verdicts.jsonl
+            - --gateway
+            - http://gateway:8000
+            - --out
+            - /eval/results
+          env:
+            - name: AGENTOPS_DATABASE_URL # behaviour checks read the runs' traces
+              valueFrom: { secretKeyRef: { name: agentops-db, key: database-url } }
+          resources:
+            requests: { cpu: 50m, memory: 128Mi }
+            limits: { cpu: 500m, memory: 256Mi }
+          securityContext: { allowPrivilegeEscalation: false, readOnlyRootFilesystem: true }
+          volumeMounts:
+            - { name: labelled, mountPath: /eval/labelled, readOnly: true }
+            - { name: results, mountPath: /eval/results }
+      volumes:
+        - { name: labelled, configMap: { name: eval-labelled } }
+        - { name: results, persistentVolumeClaim: { claimName: eval-results } }

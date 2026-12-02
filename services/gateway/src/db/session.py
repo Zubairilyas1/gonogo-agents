@@ -6,7 +6,6 @@ from functools import lru_cache
 from sqlalchemy import Engine, create_engine, text
 from sqlalchemy.orm import Session, sessionmaker
 
-
 # Without this a connect to an unreachable host (or one a NetworkPolicy silently
 # drops) can hang forever, freezing readiness probes and requests.
 CONNECT_TIMEOUT_S = 3

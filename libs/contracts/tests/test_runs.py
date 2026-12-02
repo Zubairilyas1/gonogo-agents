@@ -2,8 +2,6 @@ from datetime import UTC, datetime
 from typing import Any
 
 import pytest
-from pydantic import ValidationError
-
 from gonogo_contracts import (
     ChallengeInput,
     RunEvent,
@@ -14,14 +12,15 @@ from gonogo_contracts import (
     StudentProfile,
     ValidateInput,
 )
+from pydantic import ValidationError
 
 PROFILE = StudentProfile(
     user_id="u1",
     hours_per_week=10,
     weeks_available=6,
     team_size=2,
-    compute="laptop",  # type: ignore[arg-type]
-    goal="portfolio",  # type: ignore[arg-type]
+    compute="laptop",
+    goal="portfolio",
 )
 
 
@@ -82,10 +81,10 @@ def test_challenge_run_needs_claim_and_idea_version() -> None:
 
 
 def test_challenge_evidence_ids_are_checked() -> None:
-    ok = ChallengeInput(dimension="risk", claim="c", evidence_ids=["card_1#c2"])  # type: ignore[arg-type]
+    ok = ChallengeInput(dimension="risk", claim="c", evidence_ids=["card_1#c2"])
     assert ok.evidence_ids == ["card_1#c2"]
     with pytest.raises(ValidationError, match="invalid evidence id"):
-        ChallengeInput(dimension="risk", claim="c", evidence_ids=["oops"])  # type: ignore[arg-type]
+        ChallengeInput(dimension="risk", claim="c", evidence_ids=["oops"])
 
 
 def test_whatif_run_records_parent_version() -> None:

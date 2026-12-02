@@ -101,6 +101,26 @@ Labelled line: `{"id", "idea": {"title", "text"}, "profile": StudentProfile, "la
 (a Job, the labelled set from a ConfigMap made from the committed file, results on the
 `eval-results` volume), applied by Jenkins' nightly stage.
 
+## Drift reports (S29)
+
+```bash
+python -m src.drift --kb http://kb:8000 --results eval/results   # after each ingestion
+```
+
+Writes `eval/results/drift_<date>.json`:
+
+| Part | From | Shows |
+|---|---|---|
+| `freshness` | kb `GET /stats` (S15) | median card age, share older than 90 days, per source, last ingestion |
+| `coverage` | kb `GET /stats` | cards per niche, cards without a niche, chunks without embeddings |
+| `verdicts` | evaluations (S28) | label shares of the newest evaluation vs the newest one at least 7 days older, and their **total variation distance** (0 = same answers, 1 = all changed); `alert` from 0.2 |
+
+The labelled ideas are the same in every evaluation, so a verdict shift means the system
+moved (new data, a new rubric or model version). `/metrics` shows the newest report as
+gauges (`gonogo_drift_verdict_distance`, `..._median_age_days`,
+`..._pct_older_than_90_days`, `..._cards_without_niche`); the dashboard's "Drift" panel
+plots them. `RESULTS_DIR` (default `eval/results`) is where agentops reads them.
+
 ## Configuration
 
 | Env var | Default | Meaning |
@@ -108,6 +128,7 @@ Labelled line: `{"id", "idea": {"title", "text"}, "profile": StudentProfile, "la
 | `AGENTOPS_DATABASE_URL` | unset | wins over the parts below |
 | `POSTGRES_HOST` / `_PORT` / `_DB` / `_USER` / `_PASSWORD` | `postgres` / 5432 / `agentops` / `gonogo` / empty | password from a Secret |
 | `TRACES_DIR` | `traces` (`/data/traces` in the image) | JSON-lines files per run |
+| `RESULTS_DIR` | `eval/results` | evaluation and drift reports (dashboard gauges) |
 
 ## Test
 

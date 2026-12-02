@@ -28,6 +28,8 @@ class Settings(BaseSettings):
     postgres_password: SecretStr = SecretStr("")
     # One traces/<run_id>.jsonl per run (a volume in K8s); the gateway's trace_path.
     traces_dir: Path = Path("traces")
+    # Evaluation and drift reports (eval/results; a volume in K8s).
+    results_dir: Path = Path("eval/results")
 
     @property
     def database_url(self) -> str:

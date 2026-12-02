@@ -4,16 +4,32 @@
   "schemaVersion": 39,
   "version": 1,
   "refresh": "30s",
-  "time": { "from": "now-6h", "to": "now" },
-  "tags": ["gonogo", "agentops"],
+  "time": {
+    "from": "now-6h",
+    "to": "now"
+  },
+  "tags": [
+    "gonogo",
+    "agentops"
+  ],
   "panels": [
     {
       "id": 1,
       "type": "stat",
       "title": "Cost per run (USD, last hour)",
       "description": "Model cost divided by runs; one validate run gives one verdict, so this is the cost per verdict.",
-      "gridPos": { "x": 0, "y": 0, "w": 6, "h": 6 },
-      "fieldConfig": { "defaults": { "unit": "currencyUSD", "decimals": 4 } },
+      "gridPos": {
+        "x": 0,
+        "y": 0,
+        "w": 6,
+        "h": 6
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "currencyUSD",
+          "decimals": 4
+        }
+      },
       "targets": [
         {
           "refId": "A",
@@ -25,8 +41,17 @@
       "id": 2,
       "type": "timeseries",
       "title": "Latency per agent (p95, seconds)",
-      "gridPos": { "x": 6, "y": 0, "w": 18, "h": 8 },
-      "fieldConfig": { "defaults": { "unit": "s" } },
+      "gridPos": {
+        "x": 6,
+        "y": 0,
+        "w": 18,
+        "h": 8
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "s"
+        }
+      },
       "targets": [
         {
           "refId": "A",
@@ -40,8 +65,19 @@
       "type": "timeseries",
       "title": "Cache hit rate",
       "description": "Agent tool and model calls, the gateway's verdict cache and the tool layer's fetch cache.",
-      "gridPos": { "x": 0, "y": 8, "w": 12, "h": 8 },
-      "fieldConfig": { "defaults": { "unit": "percentunit", "min": 0, "max": 1 } },
+      "gridPos": {
+        "x": 0,
+        "y": 8,
+        "w": 12,
+        "h": 8
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percentunit",
+          "min": 0,
+          "max": 1
+        }
+      },
       "targets": [
         {
           "refId": "A",
@@ -64,7 +100,12 @@
       "id": 4,
       "type": "timeseries",
       "title": "Fallbacks to the hosted model (per hour)",
-      "gridPos": { "x": 12, "y": 8, "w": 12, "h": 8 },
+      "gridPos": {
+        "x": 12,
+        "y": 8,
+        "w": 12,
+        "h": 8
+      },
       "targets": [
         {
           "refId": "A",
@@ -78,7 +119,12 @@
       "type": "timeseries",
       "title": "Approvals asked (expensive steps)",
       "description": "Runs that paused for approval above budget (gateway/orchestrator, U4).",
-      "gridPos": { "x": 0, "y": 16, "w": 12, "h": 8 },
+      "gridPos": {
+        "x": 0,
+        "y": 16,
+        "w": 12,
+        "h": 8
+      },
       "targets": [
         {
           "refId": "A",
@@ -92,7 +138,12 @@
       "type": "timeseries",
       "title": "Blocked injections (per hour)",
       "description": "Text aimed at models removed from fetched pages by the tool layer's sanitiser.",
-      "gridPos": { "x": 12, "y": 16, "w": 12, "h": 8 },
+      "gridPos": {
+        "x": 12,
+        "y": 16,
+        "w": 12,
+        "h": 8
+      },
       "targets": [
         {
           "refId": "A",
@@ -105,7 +156,12 @@
       "id": 7,
       "type": "timeseries",
       "title": "Errors per agent (per hour)",
-      "gridPos": { "x": 0, "y": 24, "w": 12, "h": 8 },
+      "gridPos": {
+        "x": 0,
+        "y": 24,
+        "w": 12,
+        "h": 8
+      },
       "targets": [
         {
           "refId": "A",
@@ -118,12 +174,51 @@
       "id": 8,
       "type": "timeseries",
       "title": "Model tokens per hour",
-      "gridPos": { "x": 12, "y": 24, "w": 12, "h": 8 },
+      "gridPos": {
+        "x": 12,
+        "y": 24,
+        "w": 12,
+        "h": 8
+      },
       "targets": [
         {
           "refId": "A",
           "legendFormat": "{{agent}} {{direction}}",
           "expr": "sum by (agent, direction) (increase(gonogo_agent_tokens_total[1h]))"
+        }
+      ]
+    },
+    {
+      "id": 9,
+      "type": "stat",
+      "title": "Drift (newest report)",
+      "description": "Verdict shift on the same labelled ideas vs a week before (0 = same, alert at 0.2), card age, stale share, cards without a niche.",
+      "gridPos": {
+        "x": 0,
+        "y": 32,
+        "w": 24,
+        "h": 6
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "legendFormat": "verdict shift",
+          "expr": "gonogo_drift_verdict_distance"
+        },
+        {
+          "refId": "B",
+          "legendFormat": "median card age (days)",
+          "expr": "gonogo_drift_median_age_days"
+        },
+        {
+          "refId": "C",
+          "legendFormat": "% older than 90 days",
+          "expr": "gonogo_drift_pct_older_than_90_days"
+        },
+        {
+          "refId": "D",
+          "legendFormat": "cards without niche",
+          "expr": "gonogo_drift_cards_without_niche"
         }
       ]
     }

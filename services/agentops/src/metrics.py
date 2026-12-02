@@ -12,15 +12,20 @@ series stays small. Dashboard queries (k8s/observability/dashboard.json):
 Blocked injections come from the tool layer's own /metrics (gonogo_blocked_injections_total).
 """
 
+from typing import Any
+
 from fastapi import APIRouter, Request, Response
 from gonogo_contracts import TraceKind, TraceRecord
 from prometheus_client import (
     CONTENT_TYPE_LATEST,
     CollectorRegistry,
     Counter,
+    Gauge,
     Histogram,
     generate_latest,
 )
+
+from .drift import latest_drift
 
 router = APIRouter(tags=["metrics"])
 
@@ -61,6 +66,32 @@ class Metrics:
         self.runs = Counter(
             "gonogo_runs_total", "Runs seen (their first trace record)", registry=self.registry
         )
+        # From the newest drift report (S29), read at every scrape.
+        self.drift_distance = Gauge(
+            "gonogo_drift_verdict_distance",
+            "Total variation distance of verdict labels, newest evaluation vs a week before",
+            registry=self.registry,
+        )
+        self.drift_age = Gauge(
+            "gonogo_drift_median_age_days", "Median age of knowledge-base cards in days",
+            registry=self.registry,
+        )  # fmt: skip
+        self.drift_stale = Gauge(
+            "gonogo_drift_pct_older_than_90_days", "Share of cards older than 90 days (%)",
+            registry=self.registry,
+        )  # fmt: skip
+        self.drift_no_niche = Gauge(
+            "gonogo_drift_cards_without_niche", "Cards not in any niche", registry=self.registry
+        )
+
+    def show_drift(self, report: dict[str, Any] | None) -> None:
+        """Set the drift gauges from a drift report (missing values stay at 0)."""
+        if report is None:
+            return
+        self.drift_distance.set(report["verdicts"].get("distance") or 0.0)
+        self.drift_age.set(report["freshness"].get("median_age_days") or 0.0)
+        self.drift_stale.set(report["freshness"].get("pct_older_than_90_days") or 0.0)
+        self.drift_no_niche.set(report["coverage"].get("cards_without_niche") or 0)
 
     def observe(self, record: TraceRecord, new_run: bool) -> None:
         agent = record.agent
@@ -85,4 +116,5 @@ class Metrics:
 @router.get("/metrics", include_in_schema=False)
 def metrics_endpoint(request: Request) -> Response:
     metrics: Metrics = request.app.state.metrics
+    metrics.show_drift(latest_drift(request.app.state.settings.results_dir))
     return Response(generate_latest(metrics.registry), media_type=CONTENT_TYPE_LATEST)

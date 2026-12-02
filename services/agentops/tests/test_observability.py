@@ -14,7 +14,7 @@ from src.metrics import Metrics
 from .conftest import RUN
 
 OBS = Path(__file__).resolve().parents[3] / "k8s" / "observability"
-METRIC = re.compile(r"\bgonogo_[a-z_]+")
+METRIC = re.compile(r"\bgonogo_[a-z0-9_]+")  # names may contain digits ("90_days")
 # Metrics other services expose: tool layer (S05) and gateway (Z13).
 OTHER_SERVICES = {"gonogo_tools_cache_total", "gonogo_blocked_injections_total",
                   "gonogo_verdict_cache_total"}  # fmt: skip

@@ -29,6 +29,10 @@ class RobotsRules(Strict):
     ttl_s: float = Field(gt=0)
 
 
+class CacheRules(Strict):
+    ttl_s: int = Field(ge=1)
+
+
 class BudgetRules(Strict):
     max_pages_per_run: int = Field(ge=1)
 
@@ -40,6 +44,7 @@ class ToolsConfig(Strict):
     max_body_bytes: int = Field(gt=0)
     retry: RetryRules
     robots: RobotsRules
+    cache: CacheRules
     budget: BudgetRules
     domains: dict[str, DomainRule] = Field(min_length=1)
 

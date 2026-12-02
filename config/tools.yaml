@@ -15,6 +15,9 @@ retry:
 robots:
   ttl_s: 86400           # re-read a site's robots.txt once a day
 
+cache:
+  ttl_s: 3600            # the same GET within an hour is served from Redis (2xx answers only)
+
 budget:
   max_pages_per_run: 120 # safety net; the orchestrator's budgets.yaml has the real per-run caps
 

@@ -1,10 +1,12 @@
 """Fetcher: the checks every outgoing request passes, in order.
 
   1. allow-list   https and an exact host from config/tools.yaml   -> 403
+     cache        a fresh copy in Redis is returned here (no page, no network)
   2. page budget  the run still has pages left                      -> 429
   3. robots.txt   the site allows our User-Agent on this path       -> 403
   4. rate limit   wait for a token of the domain's bucket (never refused)
   5. fetch        retry 429 / 5xx / timeouts with exponential backoff -> 502 when all fail
+  6. sanitise     clean_text + flags: text aimed at models removed (src/sanitise.py)
 
 Redirects are followed only to allowed hosts: every request httpx sends,
 including each redirect hop, goes through `_guard_request`.
@@ -18,8 +20,11 @@ from email.utils import parsedate_to_datetime
 import httpx
 
 from .budget import PageBudget
+from .cache import CachedPage, FetchCache
+from .metrics import Metrics
 from .ratelimit import Clock, RateLimiter, Sleep
 from .robots import RobotsCache
+from .sanitise import sanitise
 from .schemas import ErrorCode, FetchRequest, FetchResponse
 from .tools_config import RetryRules, ToolsConfig
 
@@ -85,8 +90,12 @@ class Fetcher:
         transport: httpx.AsyncBaseTransport | None = None,
         clock: Clock = time.monotonic,
         sleep: Sleep = asyncio.sleep,
+        cache: FetchCache | None = None,
+        metrics: Metrics | None = None,
     ) -> None:
         self.config = config
+        self.cache = cache
+        self.metrics = metrics or Metrics()
         self.budget = PageBudget(config.budget.max_pages_per_run)
         self.limiter = RateLimiter(config.domains, clock)
         self.robots = RobotsCache(self._fetch_robots, config.robots.ttl_s, clock)
@@ -115,10 +124,23 @@ class Fetcher:
     async def fetch(self, req: FetchRequest) -> FetchResponse:
         url = httpx.URL(req.url).copy_merge_params(req.params)
         host = check_allowed(url, self.config)
+        try:
+            result = await self._fetch(req, url, host)
+        except FetchRefused as exc:
+            self.metrics.fetches.labels(host, exc.error).inc()
+            raise
+        self.metrics.fetches.labels(host, "cache_hit" if result.from_cache else "ok").inc()
+        return result
+
+    async def _fetch(self, req: FetchRequest, url: httpx.URL, host: str) -> FetchResponse:
+        if self.cache is not None:
+            cached = await self.cache.get(req.method, str(url))
+            if cached is not None:
+                return self._response(req, cached, attempts=0, latency_ms=0.0, from_cache=True)
         self.budget.check(req.run_id)
         if not await self.robots.allowed(host, str(url), self.config.user_agent):
             raise FetchRefused("robots_disallowed", 403, f"robots.txt of {host} disallows {url}")
-        pages_used = self.budget.take(req.run_id)
+        self.budget.take(req.run_id)
 
         start = time.perf_counter()
         response, attempts = await self._send(req.method, url, host)
@@ -127,15 +149,43 @@ class Fetcher:
                 "upstream_failed", 502, f"response larger than {self.config.max_body_bytes} bytes"
             )
 
-        return FetchResponse(
+        page = CachedPage(
             url=str(response.url),
             status_code=response.status_code,
             content_type=response.headers.get("content-type", ""),
             text=response.text,
-            source=req.source,
             fetched_at=datetime.now(UTC),
+        )
+        if self.cache is not None:
+            await self.cache.set(req.method, str(url), page)
+        latency_ms = round((time.perf_counter() - start) * 1000, 3)
+        return self._response(req, page, attempts, latency_ms, from_cache=False)
+
+    def _response(
+        self,
+        req: FetchRequest,
+        page: CachedPage,
+        attempts: int,
+        latency_ms: float,
+        from_cache: bool,
+    ) -> FetchResponse:
+        pages_used = self.budget.used(req.run_id)
+        # Sanitised on every answer, cached or not, so improved rules apply to old pages too.
+        cleaned = sanitise(page.text, page.content_type)
+        for flag in cleaned.flags:
+            self.metrics.blocked_injections.labels(flag).inc()
+        return FetchResponse(
+            url=page.url,
+            status_code=page.status_code,
+            content_type=page.content_type,
+            text=page.text,
+            clean_text=cleaned.clean_text,
+            flags=cleaned.flags,
+            source=req.source,
+            fetched_at=page.fetched_at,
+            from_cache=from_cache,
             attempts=attempts,
-            latency_ms=round((time.perf_counter() - start) * 1000, 3),
+            latency_ms=latency_ms,
             pages_used=pages_used,
             pages_left=self.budget.limit - pages_used,
         )

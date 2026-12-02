@@ -34,6 +34,8 @@ idna==3.20
     #   httpx
 opentelemetry-api==1.45.2
     # via fastapi
+prometheus-client==0.26.0
+    # via -r services/tools/requirements.in
 pydantic==2.14.4
     # via
     #   fastapi
@@ -50,6 +52,8 @@ pyyaml==6.0.4
     # via
     #   -r services/tools/requirements.in
     #   uvicorn
+redis==8.2.0
+    # via -r services/tools/requirements.in
 starlette==1.10.0
     # via fastapi
 typing-extensions==4.16.0

@@ -136,9 +136,11 @@ class FakeScouts:
     def __init__(self, kb: FakeKB) -> None:
         self.kb = kb
         self.calls = 0
+        self.requests: list[ScoutRequest] = []
 
     async def scout(self, req: ScoutRequest) -> ScoutResponse:
         self.calls += 1
+        self.requests.append(req)
         self.kb.scouted = True
         return ScoutResponse(pages_fetched=req.max_pages, cards_added=3, usage=Usage(cost_usd=0.05))
 

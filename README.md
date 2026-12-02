@@ -52,7 +52,45 @@ GitHub, GitHub Actions, Jenkins, Docker, Kubernetes, RAG, LoRA fine-tuning, Agen
 
 ## Getting started
 
-Setup instructions will be added as the services land. Copy `.env.example` to `.env` and fill in your own values. Never commit secrets.
+### Prerequisites
+
+- Docker Desktop (or Docker Engine)
+- Python 3.12
+- For the cluster: `kubectl` 1.31+ and `kind` 0.24+
+
+Copy `.env.example` to `.env` and fill in your own values. Never commit secrets.
+
+### Develop one service
+
+```bash
+docker compose up -d postgres kb-db redis          # databases only
+cd services/gateway                                 # or any other service
+python -m venv .venv && . .venv/Scripts/activate    # bin/activate on Linux/macOS
+pip install -r requirements.txt pytest
+pytest -q                                           # db tests: see the service README
+```
+
+### Run the whole system on Kubernetes (kind + Calico)
+
+```bash
+bash scripts/kind_up.sh       # cluster with Calico, namespace, config, secret, databases
+# build the service images (see the top of scripts/kind_apps.sh), then:
+bash scripts/kind_apps.sh     # services, ingress, autoscaler; prints the pods
+bash scripts/smoke_test.sh    # every /ready, then register -> profile -> validate
+```
+
+The API is then at <http://localhost:8080/api> (the UI at <http://localhost:8080/>).
+Every script uses the `kind-gonogo` context only, so other clusters are not touched.
+
+| Check | Command |
+|---|---|
+| Network policies hold (agents cannot reach the internet) | `bash scripts/netpol_test.sh` |
+| Load and resource usage | `python scripts/load_test.py --users 10 --minutes 6` |
+| Roll a service back | `bash scripts/rollback.sh gateway` |
+
+Details, troubleshooting and the Jenkins pipeline: [docs/deploy.md](docs/deploy.md) and
+[ci/jenkins/README.md](ci/jenkins/README.md). Why the requests and limits are what they
+are: [docs/measurements.md](docs/measurements.md).
 
 ## Contributing
 

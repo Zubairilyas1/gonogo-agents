@@ -21,6 +21,7 @@ from ..tools_client import ToolsClient, ToolsError
 SOURCE = "hackernews"
 FIREBASE = "https://hacker-news.firebaseio.com/v0"
 ALGOLIA_SEARCH = "https://hn.algolia.com/api/v1/search_by_date"
+ALGOLIA_RELEVANCE = "https://hn.algolia.com/api/v1/search"  # best match first (on demand)
 ITEM_PAGE = "https://news.ycombinator.com/item?id={}"
 TITLE_TAGS = {"show hn": "show_hn", "ask hn": "ask_hn", "launch hn": "launch_hn"}
 
@@ -79,6 +80,19 @@ class HackerNewsScout:
             self.report.stopped_by_budget = True
         return self.report
 
+    async def search(self, query: str, hits: int, write: Callable[[RawItem], bool]) -> ScoutReport:
+        """On demand: stories that best match `query` (one Algolia page)."""
+        self._write = write
+        try:
+            params: dict[str, str | int] = {"query": query, "tags": "story", "hitsPerPage": hits}
+            page, flags = await self._get(ALGOLIA_RELEVANCE, params)
+            for hit in (page or {}).get("hits", []):
+                tag = title_tag(hit.get("title") or "")
+                self._hit(hit, flags, ["search", *([tag] if tag else [])])
+        except BudgetUsedUp:
+            self.report.stopped_by_budget = True
+        return self.report
+
     # --- fetching ------------------------------------------------------------------
     async def _get(
         self, url: str, params: dict[str, str | int] | None = None
@@ -100,21 +114,28 @@ class HackerNewsScout:
         }
         page, flags = await self._get(ALGOLIA_SEARCH, params)
         for hit in (page or {}).get("hits", []):
-            title = hit.get("title") or ""
-            if title_tag(title) != "launch_hn":
+            if title_tag(hit.get("title") or "") != "launch_hn":
                 continue  # the search also matches stories that only mention it
-            self._emit(
-                kind="story",
-                external_id=str(hit["objectID"]),
-                title=title,
-                text=hit.get("story_text") or "",
-                link=hit.get("url"),
-                tags=["launch_hn"],
-                score=hit.get("points"),
-                comment_count=hit.get("num_comments"),
-                published_at=to_datetime(hit.get("created_at_i")),
-                flags=flags,
-            )
+            self._hit(hit, flags, ["launch_hn"])
+
+    def _hit(self, hit: dict[str, Any], flags: list[str], tags: list[str]) -> None:
+        """One Algolia story hit as a raw item."""
+        title = hit.get("title") or ""
+        if not title or not hit.get("objectID"):
+            self.report.skipped += 1
+            return
+        self._emit(
+            kind="story",
+            external_id=str(hit["objectID"]),
+            title=title,
+            text=hit.get("story_text") or "",
+            link=hit.get("url"),
+            tags=tags,
+            score=hit.get("points"),
+            comment_count=hit.get("num_comments"),
+            published_at=to_datetime(hit.get("created_at_i")),
+            flags=flags,
+        )
 
     async def _stories(self, listing: str, tag: str, limit: int) -> list[tuple[int, list[int]]]:
         """Fetch the first `limit` stories of a listing. Returns (id, reply ids) pairs."""

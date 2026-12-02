@@ -113,3 +113,28 @@ cd services/kb && python -m pytest
 
 Without `TEST_KB_DATABASE_URL` the `db` tests are skipped; the schema tests (models and
 the migration's SQL, generated offline) still run. CI runs everything against a kb-db service.
+
+## Retrieval quality gate (S14)
+
+`eval/retrieval/queries.yaml`: at least 20 queries, each with the card ids **a person**
+judged relevant (`labeller`). `src/retrieval_gate.py` measures, per pipeline:
+
+| Mode | Pipeline |
+|---|---|
+| `vector` | pgvector only |
+| `hybrid` | vector + full text, RRF |
+| `rerank` | hybrid + cross-encoder (what `/search` serves; the gated one) |
+
+- **Recall@5**: share of a query's relevant cards in the first 5 cards; **MRR@10**: 1/rank of
+  the first relevant card in the first 10. A chunk counts for its card, each card once.
+- Gate: fails if `rerank` drops more than **0.02** below `eval/retrieval/baseline.json`.
+
+```bash
+cd services/kb
+python -m src.retrieval_gate --queries ../../eval/retrieval/queries.yaml     --write-baseline ../../eval/retrieval/baseline.json        # first time: set the baseline
+python -m src.retrieval_gate --queries ../../eval/retrieval/queries.yaml     --baseline ../../eval/retrieval/baseline.json              # later: exit 1 if below
+```
+
+In pytest, `test_gate_against_the_real_knowledge_base` runs the same check when the queries
+are labelled and `KB_EVAL_DATABASE_URL` points at a kb-db holding the real snapshot;
+otherwise it skips and says what is missing. The three-way numbers go into DDR-002.

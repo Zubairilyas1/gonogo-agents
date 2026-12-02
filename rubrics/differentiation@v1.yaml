@@ -1,0 +1,50 @@
+dimension: differentiation
+version: 1
+scale: 0-5 # higher is better for the student
+description: >-
+  How clearly the idea fills a gap that existing products leave open: a missing
+  feature users ask for, an ignored user group or a much better way. Compare with the
+  closest products in the evidence.
+anchors:
+  5: Users repeatedly ask existing products for exactly what this idea does, and none of them offers it.
+  4: A clear, evidenced gap in the closest products; the idea addresses it directly.
+  3: A meaningful difference (a user group, a workflow, a price) that some evidence supports.
+  2: A small difference such as a nicer interface or one extra feature, weakly supported.
+  1: Almost the same as an existing product; the difference is cosmetic.
+  0: The same core features for the same users as an existing product (a renamed copy).
+features: [top_competitor_similarity, gap_count, missing_feature_count]
+output_schema: [score, confidence, evidence_ids, reason]
+abstain: >-
+  Abstain when there is no evidence about existing products to compare with. A gap
+  must be shown by cited evidence, not assumed.
+examples:
+  - input: "IDEA: offline-first lecture notes. EVIDENCE: [card_ha01#c0] GitHub issue 'offline mode' with 300 reactions on the top notes app. [card_ha02#c1] HN: every notes app breaks without wifi in lecture halls. [card_ha03#c0] Second app: offline is not planned."
+    expected:
+      score: 5
+      evidence_ids: [card_ha01#c0, card_ha02#c1, card_ha03#c0]
+      reason: Users repeatedly ask the leading products for offline support and none offers it.
+  - input: "IDEA: budget app that splits bills between flatmates. EVIDENCE: [card_hb01#c0] Budget apps track one person only. [card_hb02#c1] Ask HN: no app splits recurring bills fairly."
+    expected:
+      score: 4
+      evidence_ids: [card_hb01#c0, card_hb02#c1]
+      reason: A clear evidenced gap (shared recurring bills) that the idea targets directly.
+  - input: "IDEA: flashcards for medical students with exam-board tags. EVIDENCE: [card_hc01#c0] General flashcard apps exist. [card_hc02#c1] HN comment: medical students tag cards by hand for each exam board."
+    expected:
+      score: 3
+      evidence_ids: [card_hc01#c0, card_hc02#c1]
+      reason: A meaningful difference for a specific user group, supported by one comment.
+  - input: "IDEA: todo app with a dark theme and sounds. EVIDENCE: [card_hd01#c0] Popular todo apps already have themes. [card_hd02#c0] One issue asks for sounds."
+    expected:
+      score: 2
+      evidence_ids: [card_hd01#c0, card_hd02#c0]
+      reason: Small differences (sounds, styling) with weak support.
+  - input: "IDEA: kanban board with rounded cards. EVIDENCE: [card_he01#c0] Existing kanban boards offer the same columns, labels and sharing."
+    expected:
+      score: 1
+      evidence_ids: [card_he01#c0]
+      reason: Nearly identical to existing boards; the difference is cosmetic.
+  - input: "IDEA: photo-sharing app with feeds, likes and stories for everyone. EVIDENCE: [card_hf01#c0] A large existing app offers feeds, likes and stories to the same users."
+    expected:
+      score: 0
+      evidence_ids: [card_hf01#c0]
+      reason: Same core features for the same users as an existing product; a renamed copy.

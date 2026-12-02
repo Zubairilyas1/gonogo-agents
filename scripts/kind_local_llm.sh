@@ -35,9 +35,18 @@ until docker exec "$NAME" ollama list >/dev/null 2>&1; do sleep 2; done
 
 if [[ -n "$GGUF" ]]; then
   echo "registering $(basename "$GGUF") as scorer-lora"
-  docker exec "$NAME" sh -c "printf 'FROM /gguf/$(basename "$GGUF")
+  # A raw GGUF gets the template "{{ .Prompt }}", which silently drops the system prompt
+  # (all the scoring rules). Qwen models use ChatML, so say so explicitly.
+  docker exec -i "$NAME" sh -c 'cat > /tmp/Modelfile' <<MODELFILE
+FROM /gguf/$(basename "$GGUF")
+TEMPLATE """{{- range .Messages }}<|im_start|>{{ .Role }}
+{{ .Content }}<|im_end|>
+{{ end }}<|im_start|>assistant
+"""
+PARAMETER stop "<|im_end|>"
 PARAMETER temperature 0
-'     > /tmp/Modelfile && ollama create scorer-lora -f /tmp/Modelfile" >/dev/null
+MODELFILE
+  docker exec "$NAME" sh -c 'ollama create scorer-lora -f /tmp/Modelfile' >/dev/null
 else
   echo "pulling $MODEL (first time only)"
   docker exec "$NAME" ollama pull "$MODEL"
@@ -91,4 +100,4 @@ EOF
 
 # The model-calling pods read the llm ConfigMap at start, so restart them.
 k -n "$NS" rollout restart deploy/validators deploy/ideation deploy/critic >/dev/null
-echo "scorer -> ${GGUF:+$(basename "$GGUF")}${GGUF:-$MODEL} ready"
+if [[ -n "$GGUF" ]]; then echo "scorer -> $(basename "$GGUF") ready"; else echo "scorer -> $MODEL ready"; fi

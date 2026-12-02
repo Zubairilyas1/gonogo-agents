@@ -1,0 +1,207 @@
+{
+  "$defs": {
+    "Compute": {
+      "enum": [
+        "laptop",
+        "free_gpu",
+        "paid"
+      ],
+      "title": "Compute",
+      "type": "string"
+    },
+    "EvidenceItem": {
+      "additionalProperties": false,
+      "description": "A citable piece of a card. evidence_id is '<card_id>#c<chunk number>'.",
+      "properties": {
+        "card_id": {
+          "pattern": "^card_[a-z0-9]+$",
+          "title": "Card Id",
+          "type": "string"
+        },
+        "evidence_id": {
+          "examples": [
+            "card_8f21#c2"
+          ],
+          "pattern": "^card_[a-z0-9]+#c\\d+$",
+          "title": "Evidence Id",
+          "type": "string"
+        },
+        "quote": {
+          "minLength": 1,
+          "title": "Quote",
+          "type": "string"
+        },
+        "retrieved_at": {
+          "format": "date-time",
+          "title": "Retrieved At",
+          "type": "string"
+        },
+        "source": {
+          "minLength": 1,
+          "title": "Source",
+          "type": "string"
+        },
+        "url": {
+          "pattern": "^https?://\\S+$",
+          "title": "Url",
+          "type": "string"
+        }
+      },
+      "required": [
+        "evidence_id",
+        "card_id",
+        "quote",
+        "source",
+        "url",
+        "retrieved_at"
+      ],
+      "title": "EvidenceItem",
+      "type": "object"
+    },
+    "Goal": {
+      "enum": [
+        "startup",
+        "portfolio",
+        "course_project"
+      ],
+      "title": "Goal",
+      "type": "string"
+    },
+    "ScorerName": {
+      "description": "The four parallel scorers of Description M9.",
+      "enum": [
+        "demand_pain",
+        "competition_differentiation",
+        "feasibility",
+        "risk"
+      ],
+      "title": "ScorerName",
+      "type": "string"
+    },
+    "StudentProfile": {
+      "additionalProperties": false,
+      "properties": {
+        "compute": {
+          "$ref": "#/$defs/Compute"
+        },
+        "goal": {
+          "$ref": "#/$defs/Goal"
+        },
+        "hours_per_week": {
+          "exclusiveMinimum": 0,
+          "maximum": 80,
+          "title": "Hours Per Week",
+          "type": "number"
+        },
+        "interests": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Interests",
+          "type": "array"
+        },
+        "skills": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Skills",
+          "type": "array"
+        },
+        "team_size": {
+          "maximum": 10,
+          "minimum": 1,
+          "title": "Team Size",
+          "type": "integer"
+        },
+        "user_id": {
+          "minLength": 1,
+          "title": "User Id",
+          "type": "string"
+        },
+        "weeks_available": {
+          "maximum": 52,
+          "minimum": 1,
+          "title": "Weeks Available",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "user_id",
+        "hours_per_week",
+        "weeks_available",
+        "team_size",
+        "compute",
+        "goal"
+      ],
+      "title": "StudentProfile",
+      "type": "object"
+    },
+    "ValidateInput": {
+      "additionalProperties": false,
+      "properties": {
+        "text": {
+          "maxLength": 4000,
+          "minLength": 1,
+          "title": "Text",
+          "type": "string"
+        },
+        "title": {
+          "maxLength": 200,
+          "minLength": 1,
+          "title": "Title",
+          "type": "string"
+        }
+      },
+      "required": [
+        "title",
+        "text"
+      ],
+      "title": "ValidateInput",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "description": "Only the feasibility scorer gets the profile. The others must not depend on it,\nso their scores can be reused when the student edits their profile.",
+  "properties": {
+    "evidence": {
+      "items": {
+        "$ref": "#/$defs/EvidenceItem"
+      },
+      "title": "Evidence",
+      "type": "array"
+    },
+    "idea": {
+      "$ref": "#/$defs/ValidateInput"
+    },
+    "profile": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/StudentProfile"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null
+    },
+    "rubrics_version": {
+      "examples": [
+        "r1"
+      ],
+      "minLength": 1,
+      "title": "Rubrics Version",
+      "type": "string"
+    },
+    "scorer": {
+      "$ref": "#/$defs/ScorerName"
+    }
+  },
+  "required": [
+    "scorer",
+    "idea",
+    "evidence",
+    "rubrics_version"
+  ],
+  "title": "ScoreRequest",
+  "type": "object"
+}

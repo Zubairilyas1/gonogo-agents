@@ -201,7 +201,7 @@ class GatewaySystem:
                 result = status.get("result") or None
                 return SystemResult(run_id, state, result if state == "done" else None)
             if state == "waiting_answer":
-                answer = {"answer": "I don't know"}
+                answer = {"text": "I don't know"}  # RunAnswer
                 await self._http.post(f"/runs/{run_id}/answer", json=answer, headers=headers)
             elif state == "waiting_approval":
                 decline = {"approve": False}

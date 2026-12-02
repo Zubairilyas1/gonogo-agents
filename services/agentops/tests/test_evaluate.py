@@ -113,7 +113,7 @@ async def test_gateway_flow_answers_declines_and_returns_the_verdict() -> None:
         [result] = await run_all([item("x", "PIVOT")], GatewaySystem(c, poll_s=0))
     assert (result.run_id, result.state, result.label) == ("run_x", "done", "PIVOT")
     posted = dict(gateway.posted)
-    assert posted["/runs/run_x/answer"] == {"answer": "I don't know"}
+    assert posted["/runs/run_x/answer"] == {"text": "I don't know"}  # RunAnswer
     assert posted["/runs/run_x/approve"] == {"approve": False}  # budget kept
 
 

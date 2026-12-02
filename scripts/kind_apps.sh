@@ -17,7 +17,7 @@ CTX="kind-${CLUSTER}"
 NS=idea-validator
 INGRESS_NGINX_VERSION=controller-v1.11.2
 METRICS_SERVER_VERSION=v0.7.2
-SERVICES=(verdict gateway orchestrator ideation critic)
+SERVICES=(verdict gateway orchestrator ideation critic kb analyst validators tools scouts agentops ui)
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 k() { kubectl --context "$CTX" "$@"; }
 

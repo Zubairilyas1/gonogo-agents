@@ -7,7 +7,7 @@ set -euo pipefail
 TAG="${1:?usage: deploy.sh <tag>}"
 NS=idea-validator
 REGISTRY="${REGISTRY:-ghcr.io/zubairilyas1}"
-SERVICES="${SERVICES:-verdict gateway orchestrator ideation critic}"
+SERVICES="${SERVICES:-verdict gateway orchestrator ideation critic kb analyst validators tools scouts agentops ui}"
 k() { kubectl ${CONTEXT:+--context "$CONTEXT"} "$@"; }
 
 for svc in $SERVICES; do

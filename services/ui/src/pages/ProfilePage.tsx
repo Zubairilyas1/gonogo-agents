@@ -95,9 +95,9 @@ export function ProfilePage({ api }: Props) {
   }
 
   return (
-    <form onSubmit={submit} aria-label="Profile">
-      <h2>Your profile</h2>
-      <label>
+    <form onSubmit={submit} aria-label="Profile" className="glass panel grid max-w-3xl !p-7 sm:grid-cols-2">
+      <h2 className="sm:col-span-2">Your profile</h2>
+      <label className="sm:col-span-2">
         Skills (comma separated)
         <input {...field("skills")} />
       </label>
@@ -129,12 +129,18 @@ export function ProfilePage({ api }: Props) {
           <option value="course_project">Course project</option>
         </select>
       </label>
-      <label>
+      <label className="sm:col-span-2">
         Interests (comma separated)
         <input {...field("interests")} />
       </label>
-      {message && <p role="status">{message}</p>}
-      <button type="submit">Save profile</button>
+      {message && (
+        <p role="status" className="sm:col-span-2">
+          {message}
+        </p>
+      )}
+      <button type="submit" className="justify-self-start px-6 sm:col-span-2">
+        Save profile
+      </button>
     </form>
   );
 }

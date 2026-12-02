@@ -1,0 +1,67 @@
+# M12 critic: claim checks, challenge judge, input rail, injection screen.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: critic
+  namespace: idea-validator
+  labels: { app: critic, app.kubernetes.io/part-of: gonogo-agents }
+spec:
+  replicas: 1
+  revisionHistoryLimit: 5
+  selector:
+    matchLabels: { app: critic }
+  strategy:
+    type: RollingUpdate
+    rollingUpdate: { maxUnavailable: 0, maxSurge: 1 }
+  template:
+    metadata:
+      labels: { app: critic, app.kubernetes.io/part-of: gonogo-agents }
+    spec:
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        runAsGroup: 10001
+        seccompProfile: { type: RuntimeDefault }
+      containers:
+        - name: critic
+          image: ghcr.io/zubairilyas1/gonogo-critic:dev
+          imagePullPolicy: IfNotPresent
+          ports:
+            - { name: http, containerPort: 8000 }
+          envFrom:
+            - configMapRef: { name: versions } # JUDGE_PROMPT, RAIL_PROMPT
+            - configMapRef: { name: llm }
+          env:
+            - { name: KB_URL, value: "http://kb:8000" } # evidence lookup
+            - name: HOSTED_MODEL_API_KEY
+              valueFrom: { secretKeyRef: { name: gonogo-secrets, key: HOSTED_MODEL_API_KEY } }
+          readinessProbe:
+            httpGet: { path: /ready, port: http }
+            periodSeconds: 10
+          livenessProbe:
+            httpGet: { path: /health, port: http }
+            initialDelaySeconds: 15
+            periodSeconds: 20
+          resources:
+            requests: { cpu: 50m, memory: 128Mi }
+            limits: { cpu: 500m, memory: 256Mi }
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: { drop: ["ALL"] }
+          volumeMounts:
+            - { name: tmp, mountPath: /tmp }
+      volumes:
+        - { name: tmp, emptyDir: {} }
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: critic
+  namespace: idea-validator
+  labels: { app: critic, app.kubernetes.io/part-of: gonogo-agents }
+spec:
+  selector: { app: critic }
+  ports:
+    - { name: http, port: 8000, targetPort: http }

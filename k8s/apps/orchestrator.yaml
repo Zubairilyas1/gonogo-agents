@@ -1,0 +1,82 @@
+# M3 orchestrator: runs Discover / Validate for the gateway (cluster-internal only).
+# Run state lives in Redis, so a restarted pod resumes interrupted runs.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: orchestrator
+  namespace: idea-validator
+  labels: { app: orchestrator, app.kubernetes.io/part-of: gonogo-agents }
+spec:
+  replicas: 1 # runs execute in-process; one pod until runs move to a shared queue
+  revisionHistoryLimit: 5
+  selector:
+    matchLabels: { app: orchestrator }
+  strategy:
+    type: RollingUpdate
+    rollingUpdate: { maxUnavailable: 0, maxSurge: 1 }
+  template:
+    metadata:
+      labels: { app: orchestrator, app.kubernetes.io/part-of: gonogo-agents }
+    spec:
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        runAsGroup: 10001
+        fsGroup: 10001
+        seccompProfile: { type: RuntimeDefault }
+      containers:
+        - name: orchestrator
+          image: ghcr.io/zubairilyas1/gonogo-orchestrator:dev
+          imagePullPolicy: IfNotPresent
+          ports:
+            - { name: http, containerPort: 8000 }
+          envFrom:
+            - configMapRef: { name: versions }
+          env:
+            - { name: REDIS_URL, value: "redis://redis:6379/1" }
+            - { name: BUDGETS_CONFIG, value: /app/config/budgets.yaml }
+            - { name: TRACES_DIR, value: /app/traces }
+            - { name: KB_URL, value: "http://kb:8000" }
+            - { name: ANALYST_URL, value: "http://analyst:8000" }
+            - { name: VALIDATORS_URL, value: "http://validators:8000" }
+            - { name: SCOUTS_URL, value: "http://scouts:8000" }
+            - { name: IDEATION_URL, value: "http://ideation:8000" }
+            - { name: CRITIC_URL, value: "http://critic:8000" }
+            - { name: VERDICT_URL, value: "http://verdict:8000" }
+          readinessProbe:
+            httpGet: { path: /ready, port: http }
+            initialDelaySeconds: 5
+            periodSeconds: 10
+          livenessProbe:
+            httpGet: { path: /health, port: http }
+            initialDelaySeconds: 20
+            periodSeconds: 20
+          resources:
+            requests: { cpu: 100m, memory: 128Mi }
+            limits: { cpu: "1", memory: 512Mi }
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: { drop: ["ALL"] }
+          volumeMounts:
+            - { name: budgets, mountPath: /app/config, readOnly: true }
+            - { name: traces, mountPath: /app/traces }
+            - { name: tmp, mountPath: /tmp }
+      volumes:
+        - name: budgets
+          configMap: { name: budgets }
+        # Trace files until M13 (Samiullah) collects them; a PVC replaces this then.
+        - { name: traces, emptyDir: {} }
+        - { name: tmp, emptyDir: {} }
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: orchestrator
+  namespace: idea-validator
+  labels: { app: orchestrator, app.kubernetes.io/part-of: gonogo-agents }
+spec:
+  selector: { app: orchestrator }
+  ports:
+    - { name: http, port: 8000, targetPort: http }

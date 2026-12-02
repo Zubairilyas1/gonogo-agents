@@ -1,0 +1,15 @@
+# Model settings for services that call a model through libs/llm (ideation, critic).
+# Non-secret only; the hosted API key is HOSTED_MODEL_API_KEY in gonogo-secrets.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: llm
+  namespace: idea-validator
+  labels:
+    app.kubernetes.io/part-of: gonogo-agents
+data:
+  LLM_MODE: "local" # local = fine-tuned scorer (M10) first, hosted fallback
+  LOCAL_MODEL_BASE_URL: "http://scorer:8000/v1"
+  LOCAL_MODEL_NAME: "scorer-lora"
+  HOSTED_MODEL_BASE_URL: ""
+  HOSTED_MODEL_NAME: ""

@@ -1,0 +1,79 @@
+# M1 API gateway + M2: the only entrance (behind the ingress at /api).
+# The container runs `alembic upgrade head` before uvicorn; an advisory lock means
+# replicas starting together migrate once.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: gateway
+  namespace: idea-validator
+  labels: { app: gateway, app.kubernetes.io/part-of: gonogo-agents }
+spec:
+  replicas: 2 # the HPA scales between 2 and 5
+  revisionHistoryLimit: 5
+  selector:
+    matchLabels: { app: gateway }
+  strategy:
+    type: RollingUpdate
+    rollingUpdate: { maxUnavailable: 0, maxSurge: 1 }
+  template:
+    metadata:
+      labels: { app: gateway, app.kubernetes.io/part-of: gonogo-agents }
+    spec:
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        runAsGroup: 10001
+        seccompProfile: { type: RuntimeDefault }
+      containers:
+        - name: gateway
+          # CI replaces the tag with the 7-character commit sha.
+          image: ghcr.io/zubairilyas1/gonogo-gateway:dev
+          imagePullPolicy: IfNotPresent
+          ports:
+            - { name: http, containerPort: 8000 }
+          envFrom:
+            - configMapRef: { name: versions } # RUBRICS_VERSION, ENGINE_VERSION
+          env:
+            - { name: POSTGRES_HOST, value: postgres }
+            - { name: POSTGRES_DB, value: gonogo }
+            - name: POSTGRES_USER
+              valueFrom: { secretKeyRef: { name: gonogo-secrets, key: POSTGRES_USER } }
+            - name: POSTGRES_PASSWORD
+              valueFrom: { secretKeyRef: { name: gonogo-secrets, key: POSTGRES_PASSWORD } }
+            - name: JWT_SECRET
+              valueFrom: { secretKeyRef: { name: gonogo-secrets, key: JWT_SECRET } }
+            - { name: REDIS_URL, value: "redis://redis:6379/0" }
+            - { name: ORCHESTRATOR_URL, value: "http://orchestrator:8000" }
+            # Behind our ingress, X-Forwarded-For is the real client (per-IP limits).
+            - { name: TRUST_FORWARDED_FOR, value: "true" }
+          readinessProbe:
+            httpGet: { path: /ready, port: http }
+            initialDelaySeconds: 5
+            periodSeconds: 10
+          livenessProbe:
+            httpGet: { path: /health, port: http }
+            initialDelaySeconds: 20
+            periodSeconds: 20
+          resources:
+            requests: { cpu: 100m, memory: 128Mi } # the HPA's 70% is of this request
+            limits: { cpu: "1", memory: 512Mi }
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: { drop: ["ALL"] }
+          volumeMounts:
+            - { name: tmp, mountPath: /tmp }
+      volumes:
+        - { name: tmp, emptyDir: {} }
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: gateway
+  namespace: idea-validator
+  labels: { app: gateway, app.kubernetes.io/part-of: gonogo-agents }
+spec:
+  selector: { app: gateway }
+  ports:
+    - { name: http, port: 8000, targetPort: http }

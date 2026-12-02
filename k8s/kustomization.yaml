@@ -8,3 +8,12 @@ resources:
   - data/postgres.yaml
   - data/kb-db.yaml
   - data/redis.yaml
+  - base/llm.yaml
+  - verdict.yaml
+  - apps/gateway.yaml
+  - apps/orchestrator.yaml
+  - apps/ideation.yaml
+  - apps/critic.yaml
+  - apps/gateway-hpa.yaml
+  # apps/ingress.yaml is applied by scripts/kind_apps.sh once the ingress controller's
+  # admission webhook runs; creating it earlier is rejected.

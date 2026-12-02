@@ -1,0 +1,33 @@
+# Per-run budgets for the orchestrator, generated from config/budgets.yaml:
+#   python scripts/sync_configmaps.py   (and --check in CI)
+# BEGIN budgets (generated, do not edit by hand)
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: budgets
+  namespace: idea-validator
+  labels:
+    app.kubernetes.io/part-of: gonogo-agents
+data:
+  budgets.yaml: |
+    # Per-run budgets (Guide Section 7: caps on tokens, pages, steps and cost per run,
+    # enforced in the orchestrator). Mounted into the orchestrator as the ConfigMap
+    # "budgets". Over a cap the run stops; an expensive step that would go over the cost
+    # cap first asks the user (WAITING_APPROVAL).
+    budgets_version: b1
+
+    default:
+      max_tokens: 200000
+      max_pages: 60
+      max_steps: 40
+      max_cost_usd: 0.25
+
+    # Per-kind overrides (any field left out comes from default).
+    kinds:
+      discover:
+        max_pages: 120
+        max_cost_usd: 0.50
+      challenge:
+        max_steps: 12
+        max_cost_usd: 0.05
+# END budgets

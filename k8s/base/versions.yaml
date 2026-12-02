@@ -1,0 +1,18 @@
+# Versions in force (Guide Section 7: prompt and rubric registry). Every verdict records
+# them; changing one means a new version and a new evaluation. Services read these as
+# environment variables (envFrom), so a change rolls the pods that use them.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: versions
+  namespace: idea-validator
+  labels:
+    app.kubernetes.io/part-of: gonogo-agents
+data:
+  RUBRICS_VERSION: "r1"
+  ENGINE_VERSION: "m11@v1"
+  IDEATOR_PROMPT: "ideator@v1"
+  GAP_ANALYST_PROMPT: "gap_analyst@v1"
+  SKEPTIC_PROMPT: "skeptic@v1"
+  JUDGE_PROMPT: "critic_judge@v1"
+  RAIL_PROMPT: "critic_rail@v1"

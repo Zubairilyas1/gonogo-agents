@@ -1,0 +1,10 @@
+# kubectl apply -k k8s/   (the Secret is created separately; see secrets.example.yaml)
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+  - base/namespace.yaml
+  - base/versions.yaml
+  - base/budgets.yaml
+  - data/postgres.yaml
+  - data/kb-db.yaml
+  - data/redis.yaml

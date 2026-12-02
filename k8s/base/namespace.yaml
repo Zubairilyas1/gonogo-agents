@@ -1,0 +1,8 @@
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: idea-validator
+  labels:
+    app.kubernetes.io/part-of: gonogo-agents
+    # Used by NetworkPolicies (Z24) to allow traffic inside the namespace only.
+    kubernetes.io/metadata.name: idea-validator

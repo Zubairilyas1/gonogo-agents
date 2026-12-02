@@ -50,6 +50,12 @@ scripts/              build, push, smoke-test helpers
 
 GitHub, GitHub Actions, Jenkins, Docker, Kubernetes, RAG, LoRA fine-tuning, AgenticOps.
 
+## Status
+
+Knowledge base: 1,865 cards from Hacker News, GitHub and Y Combinator companies, refreshed by scout CronJobs.
+Search: hybrid (pgvector + full-text, fused with RRF, cross-encoder rerank); every evidence id resolves to its source URL.
+Analyst: niches by clustering, trends per niche, gaps from user feedback no product claims.
+
 ## Getting started
 
 Setup instructions will be added as the services land. Copy `.env.example` to `.env` and fill in your own values. Never commit secrets.

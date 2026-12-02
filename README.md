@@ -50,6 +50,12 @@ scripts/              build, push, smoke-test helpers
 
 GitHub, GitHub Actions, Jenkins, Docker, Kubernetes, RAG, LoRA fine-tuning, AgenticOps.
 
+## Status
+
+Verdict engine (M11): deterministic and unit-tested; gates, weighted score, confidence, challenge penalties, 14-run stability and what-would-make-GO.
+Orchestrator: validate and discover workflows as a saved state machine with budgets, pauses for questions and approvals, and resume after restart.
+Platform: kind with Calico, NetworkPolicies, ingress, gateway autoscaler, Jenkins delivery with smoke test and rollback.
+
 ## Getting started
 
 Setup instructions will be added as the services land. Copy `.env.example` to `.env` and fill in your own values. Never commit secrets.

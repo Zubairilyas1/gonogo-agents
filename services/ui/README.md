@@ -41,6 +41,19 @@ client-side pages fall back to `index.html`; `GET /health` for probes.
 
 | Discover (U2-U4) | `POST /discover` `{niche?, count}`; live panel from `GET /runs/{id}/events` (SSE); state from polling `GET /runs/{id}`; approval modal → `POST /runs/{id}/approve` `{approve}`; ranked ideas with verdict badge and reason |
 
+| Validate (U5, U6, U10) | `POST /validate` `{title, text<=4000}`; a clarifying question (`RunStatus.question`) is answered with `POST /runs/{id}/answer` `{text}`; on done the **verdict card** |
+
+**Verdict card** (`components/VerdictCard.tsx`) renders every `Verdict` field: label and
+stability badges, score out of 100 (or "a gate failed"), confidence, thresholds, reasons,
+the four gates (passed / FAILED / not run), the six dimensions with score 0-5 or
+"abstained", weight, confidence, reason and evidence, the weakest dimension, sensitivity
+and the engine / rubric / weight versions. `INSUFFICIENT_EVIDENCE` adds "What was missing".
+Evidence ids resolve to their source link on click through `GET /evidence/{id}` (the id's
+`#` sent as `%23`); if that cannot be looked up the plain id is shown.
+
+`useRun` (shared by Discover and Validate) follows a run: SSE for the live panel, polling
+for question, approval and result.
+
 **Live events:** `EventSource` cannot send `Authorization`, so `@microsoft/fetch-event-source`
 is used (the token never goes in a URL). Events are folded by `applyEvent` (pure, tested):
 an event with an old `seq` is ignored, so a reconnect (`Last-Event-ID`) never repeats a tool

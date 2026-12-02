@@ -70,7 +70,7 @@ def test_verdict_json_round_trip() -> None:
 
 def test_weights_must_sum_to_100() -> None:
     with pytest.raises(ValidationError, match="add up to 100"):
-        Weights(**{**VERDICT["weights"], "learning": 25})  # type: ignore[arg-type]
+        Weights(**{**VERDICT["weights"], "learning": 25})  # type: ignore[dict-item]
 
 
 @pytest.mark.parametrize(

@@ -1,0 +1,22 @@
+[build-system]
+requires = ["setuptools>=75", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "gonogo-rubrics"
+version = "0.1.0"
+description = "Versioned scoring rubrics for gonogo-agents: model and loader"
+requires-python = ">=3.12"
+dependencies = ["gonogo-contracts", "pydantic>=2.9,<3", "pyyaml>=6"]
+
+[project.optional-dependencies]
+test = ["pytest>=8"]
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+
+[tool.setuptools.package-data]
+gonogo_rubrics = ["py.typed"]

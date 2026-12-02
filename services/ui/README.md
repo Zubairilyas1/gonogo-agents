@@ -7,7 +7,7 @@ React + Vite + TypeScript single-page app for students. S30: log in, register, p
 ```bash
 cd services/ui
 npm ci
-npm run dev        # http://localhost:5173, calls the API at /api (public/config.js)
+npm run dev        # http://localhost:5173; /api is proxied to GATEWAY_URL (default http://localhost:8000)
 npm test           # vitest + Testing Library (17 component tests, run in CI)
 npm run typecheck
 npm run build      # dist/

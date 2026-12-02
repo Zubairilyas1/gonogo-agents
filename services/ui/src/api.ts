@@ -133,7 +133,7 @@ export interface RankedIdea {
   title: string;
   text: string;
   verdict: VerdictLabel;
-  score: number | null;
+  score: number | null; // 0-100 (the verdict score), null if a gate failed
   stability: string;
   reason: string;
 }

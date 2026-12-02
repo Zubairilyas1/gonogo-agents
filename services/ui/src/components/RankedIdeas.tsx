@@ -18,7 +18,7 @@ export function RankedIdeas({ ideas }: { ideas: RankedIdea[] }) {
             {BADGE[idea.verdict]}
           </span>{" "}
           <strong>{idea.title}</strong>
-          {idea.score !== null && <span> ({idea.score.toFixed(1)} / 5)</span>}
+          {idea.score !== null && <span> ({idea.score.toFixed(0)} / 100)</span>}
           <p>{idea.reason}</p>
         </li>
       ))}

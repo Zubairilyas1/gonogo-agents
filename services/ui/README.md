@@ -8,7 +8,7 @@ React + Vite + TypeScript single-page app for students. S30: log in, register, p
 cd services/ui
 npm ci
 npm run dev        # http://localhost:5173, calls the API at /api (public/config.js)
-npm test           # vitest + Testing Library
+npm test           # vitest + Testing Library (17 component tests, run in CI)
 npm run typecheck
 npm run build      # dist/
 ```
@@ -42,6 +42,10 @@ client-side pages fall back to `index.html`; `GET /health` for probes.
 | Discover (U2-U4) | `POST /discover` `{niche?, count}`; live panel from `GET /runs/{id}/events` (SSE); state from polling `GET /runs/{id}`; approval modal → `POST /runs/{id}/approve` `{approve}`; ranked ideas with verdict badge and reason |
 
 | Validate (U5, U6, U10) | `POST /validate` `{title, text<=4000}`; a clarifying question (`RunStatus.question`) is answered with `POST /runs/{id}/answer` `{text}`; on done the **verdict card** |
+
+| Challenge (U8) | a **Challenge** button on each scored dimension of the card → `POST /ideas/{id}/challenge` `{version, dimension, claim, evidence_ids}`; the challenge run's verdict replaces the card |
+| What-if (U7) | on a non-GO card, the what-would-make-GO list ("→ GO at 71.0, competition +1") with **Apply as new version**, or your own change → `POST /ideas/{id}/whatif` `{from_version, option | change}`; the new version's verdict is shown |
+| History and compare (U9) | `GET /ideas` (verdict badge, latest version), `GET /ideas/{id}/versions`; tick two versions (same or different ideas) → `GET /compare?a=&b=&a_version=&b_version=`: six dimensions side by side with the change |
 
 **Verdict card** (`components/VerdictCard.tsx`) renders every `Verdict` field: label and
 stability badges, score out of 100 (or "a gate failed"), confidence, thresholds, reasons,

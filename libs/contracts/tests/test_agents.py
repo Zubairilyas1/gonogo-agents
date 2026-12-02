@@ -2,8 +2,6 @@ from datetime import UTC, datetime
 from typing import Any
 
 import pytest
-from pydantic import ValidationError
-
 from gonogo_contracts import (
     SCORER_DIMENSIONS,
     Compute,
@@ -19,6 +17,7 @@ from gonogo_contracts import (
     Unknown,
     ValidateInput,
 )
+from pydantic import ValidationError
 
 
 def _score(dim: Dimension) -> DimensionScore:

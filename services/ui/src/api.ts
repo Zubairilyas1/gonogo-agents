@@ -182,3 +182,100 @@ export class GatewayRuns implements RunsApi {
     await this.api.request("POST", `/runs/${encodeURIComponent(runId)}/answer`, { text });
   }
 }
+
+// ---- Verdict (S32): mirrors gonogo_contracts.verdict / scoring ---------------------------
+
+export const DIMENSIONS = [
+  "demand_pain",
+  "competition",
+  "differentiation",
+  "feasibility",
+  "risk",
+  "learning",
+] as const;
+export type Dimension = (typeof DIMENSIONS)[number];
+
+export type GateStatus = "pass" | "fail" | "not_run";
+export const GATES = ["evidence", "feasibility", "risk", "duplicate"] as const;
+
+export interface DimensionScore {
+  dimension: Dimension;
+  score: number | null; // 0-5, null when abstained
+  confidence: number;
+  evidence_ids: string[];
+  reason: string;
+  rubric_version: string;
+  model: string;
+  abstained: boolean;
+}
+
+export interface WhatIfChange {
+  change: string;
+  dimension: Dimension | null;
+  delta: number | null;
+  new_score: number;
+  new_verdict: VerdictLabel;
+}
+
+export interface Verdict {
+  idea_id: string;
+  version: number;
+  run_id: string;
+  verdict: VerdictLabel;
+  stability: "STABLE" | "BORDERLINE";
+  score: number | null; // 0-100, null if a gate failed
+  confidence: number; // 0-1
+  gates: Record<(typeof GATES)[number], GateStatus>;
+  reasons: string[];
+  missing: string[];
+  weights: Record<Dimension, number>; // add up to 100
+  thresholds: { T_go: number; T_no: number; floor: number };
+  scores: DimensionScore[];
+  weakest_dimension: Dimension | null;
+  what_would_make_go: WhatIfChange[];
+  sensitivity: { runs: number; flipped: number; flips: string[] };
+  versions: { engine: string; rubrics: string; profile_weights: string };
+}
+
+/** A citable piece of a knowledge-base card (EvidenceItem). */
+export interface Evidence {
+  evidence_id: string;
+  card_id: string;
+  quote: string;
+  source: string;
+  url: string;
+}
+
+export interface ValidateStarted extends Started {
+  idea_id: string;
+}
+
+export interface IdeasApi extends RunsApi {
+  validate(title: string, text: string): Promise<ValidateStarted>;
+  evidence(evidenceId: string): Promise<Evidence | null>;
+}
+
+export class GatewayIdeas extends GatewayRuns implements IdeasApi {
+  private readonly ideas: Api;
+
+  constructor(token: string | null, fetchFn?: FetchFn) {
+    super(token, fetchFn);
+    this.ideas = new Api(token, fetchFn);
+  }
+
+  validate(title: string, text: string): Promise<ValidateStarted> {
+    return this.ideas.request<ValidateStarted>("POST", "/validate", { title, text });
+  }
+
+  /** Source of one evidence id (card_id#cN), or null if it cannot be looked up. */
+  async evidence(evidenceId: string): Promise<Evidence | null> {
+    try {
+      return await this.ideas.request<Evidence>(
+        "GET",
+        `/evidence/${encodeURIComponent(evidenceId)}`, // '#' must be encoded: %23
+      );
+    } catch {
+      return null;
+    }
+  }
+}

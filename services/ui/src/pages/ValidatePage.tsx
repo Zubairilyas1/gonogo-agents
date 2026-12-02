@@ -1,0 +1,88 @@
+import { type FormEvent, useState } from "react";
+import type { IdeasApi, Verdict } from "../api";
+import { ApprovalModal } from "../components/ApprovalModal";
+import { LiveProgress } from "../components/LiveProgress";
+import { RunEnded } from "../components/RunEnded";
+import { VerdictCard } from "../components/VerdictCard";
+import { type Stream, useRun } from "../useRun";
+
+const MAX_TEXT = 4000;
+
+interface Props {
+  ideas: IdeasApi;
+  stream?: Stream;
+  pollMs?: number;
+}
+
+/** Validate an idea (U5 clarifying questions), then show its verdict card (U6, U10). */
+export function ValidatePage({ ideas, stream, pollMs }: Props) {
+  const [title, setTitle] = useState("");
+  const [text, setText] = useState("");
+  const [reply, setReply] = useState("");
+  const [formError, setFormError] = useState<string | null>(null);
+  const run = useRun(ideas, stream, pollMs);
+
+  async function submit(event: FormEvent) {
+    event.preventDefault();
+    setFormError(null);
+    if (!title.trim() || !text.trim()) {
+      setFormError("Give the idea a title and a description.");
+      return;
+    }
+    try {
+      run.start((await ideas.validate(title.trim(), text.trim())).run_id);
+    } catch (e) {
+      setFormError(e instanceof Error ? e.message : "Could not start.");
+    }
+  }
+
+  async function sendAnswer(event: FormEvent) {
+    event.preventDefault();
+    if (!reply.trim()) return;
+    await run.answer(reply.trim());
+    setReply("");
+  }
+
+  const verdict = run.status?.state === "done" ? (run.status.result as Verdict | null) : null;
+  const error = formError ?? run.error;
+
+  return (
+    <section aria-label="Validate">
+      <form onSubmit={submit} aria-label="Validate an idea">
+        <h2>Validate your idea</h2>
+        <label>
+          Title
+          <input value={title} maxLength={200} onChange={(e) => setTitle(e.target.value)} />
+        </label>
+        <label>
+          Description ({text.length}/{MAX_TEXT})
+          <textarea
+            value={text}
+            maxLength={MAX_TEXT}
+            rows={6}
+            onChange={(e) => setText(e.target.value)}
+          />
+        </label>
+        <button type="submit" disabled={run.running}>
+          {run.running ? "Validating..." : "Validate"}
+        </button>
+      </form>
+      {error && <p role="alert">{error}</p>}
+      {run.runId && <LiveProgress progress={run.progress} />}
+      {run.status?.question && (
+        <form onSubmit={sendAnswer} aria-label="Clarifying question">
+          <h3>A question before we go on</h3>
+          <p>{run.status.question}</p>
+          <label>
+            Your answer
+            <input value={reply} maxLength={1000} onChange={(e) => setReply(e.target.value)} />
+          </label>
+          <button type="submit">Send answer</button>
+        </form>
+      )}
+      {run.status?.approval && <ApprovalModal approval={run.status.approval} onDecide={run.decide} />}
+      {run.ended && <RunEnded status={run.ended} />}
+      {verdict && <VerdictCard verdict={verdict} lookup={(id) => ideas.evidence(id)} />}
+    </section>
+  );
+}

@@ -15,5 +15,6 @@ resources:
   - apps/ideation.yaml
   - apps/critic.yaml
   - apps/gateway-hpa.yaml
+  - netpol/egress.yaml
   # apps/ingress.yaml is applied by scripts/kind_apps.sh once the ingress controller's
   # admission webhook runs; creating it earlier is rejected.

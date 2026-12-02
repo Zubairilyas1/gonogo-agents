@@ -84,6 +84,25 @@ Rerunning with the same store embeds nothing and adds nothing.
 | `KB_DATABASE_URL` | kb-db; unset = card files only |
 | `MODEL_CACHE_DIR` | where the model lives (`/models` in the image) |
 
+## Snapshot (S11)
+
+The card store in one file, so the system never depends on a website being up:
+
+```bash
+scripts/kb_snapshot.sh export data/cards kb-snapshot-2026-12-02.tar.gz
+scripts/kb_snapshot.sh import kb-snapshot-2026-12-02.tar.gz data/cards [--force]
+gh release upload <tag> kb-snapshot-2026-12-02.tar.gz     # publish; never commit it
+```
+
+The archive holds `cards.jsonl`, `card_sources.jsonl` and `manifest.json` (counts per
+source, SHA-256 per file). Import reads only those three names (no path tricks), checks
+every checksum, validates every row against the contracts, and refuses to replace an
+existing store without `--force`. Then run ingestion with `KB_DATABASE_URL` to chunk,
+embed and index the restored cards.
+
+Snapshot of 2026-12-02: **1,865 cards from 3 sources** (1,590 YC, 183 GitHub, 92 Hacker
+News), 1,917 sources, 540 KB; restoring it gives byte-identical files.
+
 ## Test
 
 ```bash

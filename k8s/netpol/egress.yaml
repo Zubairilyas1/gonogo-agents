@@ -1,0 +1,90 @@
+# Egress control for idea-validator (Guide Section 9; Calico enforces these on kind).
+#
+#   default deny -> allow DNS -> allow traffic inside the namespace (not for ui)
+#   -> ui may only reach the gateway -> only app=tools (M5) may reach the internet
+#
+# Allow rules ADD UP across policies, so "inside the namespace" excludes ui; otherwise
+# it would let the UI pod reach the databases directly.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: default-deny-egress
+  namespace: idea-validator
+  labels: { app.kubernetes.io/part-of: gonogo-agents }
+spec:
+  podSelector: {} # every pod
+  policyTypes: [Egress]
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: allow-dns
+  namespace: idea-validator
+  labels: { app.kubernetes.io/part-of: gonogo-agents }
+spec:
+  podSelector: {}
+  policyTypes: [Egress]
+  egress:
+    - to:
+        - namespaceSelector:
+            matchLabels: { kubernetes.io/metadata.name: kube-system }
+          podSelector:
+            matchLabels: { k8s-app: kube-dns }
+      ports:
+        - { protocol: UDP, port: 53 }
+        - { protocol: TCP, port: 53 }
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: allow-in-namespace
+  namespace: idea-validator
+  labels: { app.kubernetes.io/part-of: gonogo-agents }
+spec:
+  podSelector:
+    matchExpressions:
+      - { key: app, operator: NotIn, values: [ui] }
+  policyTypes: [Egress]
+  egress:
+    - to:
+        - podSelector: {} # any pod in this namespace
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: ui-to-gateway-only
+  namespace: idea-validator
+  labels: { app.kubernetes.io/part-of: gonogo-agents }
+spec:
+  podSelector:
+    matchLabels: { app: ui }
+  policyTypes: [Egress]
+  egress:
+    - to:
+        - podSelector:
+            matchLabels: { app: gateway }
+      ports:
+        - { protocol: TCP, port: 8000 }
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: tools-internet
+  namespace: idea-validator
+  labels: { app.kubernetes.io/part-of: gonogo-agents }
+spec:
+  podSelector:
+    matchLabels: { app: tools } # M5 tool layer: the only internet egress
+  policyTypes: [Egress]
+  egress:
+    - to:
+        - ipBlock:
+            cidr: 0.0.0.0/0
+            except: # the internet, not the cluster or other private networks
+              - 10.0.0.0/8
+              - 172.16.0.0/12
+              - 192.168.0.0/16
+              - 169.254.0.0/16
+      ports:
+        - { protocol: TCP, port: 443 }
+        - { protocol: TCP, port: 80 }

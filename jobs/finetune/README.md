@@ -21,9 +21,18 @@ system and is never trained on.
 ## 2. Label (to do)
 
 The hosted model drafts `label` (`score`, `confidence`, `evidence_ids`, `reason`) with the
-rubric (`labelled_by: hosted:<model>`); a person checks at least 60 in a hand-check tool and
-sets `checked: true` (those are used for evaluation, S24). Not built yet: it spends API money,
-so it should be run by us, not in an unattended session. Pick ~300 examples so that every
+rubric (`labelled_by: hosted:<model>`). Not built yet: it spends API money, so it should be
+run by us, not in an unattended session.
+
+Then a person checks at least 60 (used for evaluation, S24):
+
+```bash
+python -m src.hand_check --examples ../../data/finetune/examples.jsonl --name samiullah
+```
+
+Enter accepts the draft, 0-5 replaces the score (and optionally the reason), `s` skips, `q`
+quits. Checked examples get `checked: true` and `labelled_by: <name>`; the file is saved after
+every answer. Pick ~300 examples so that every
 dimension has every level 0-5.
 
 ## 3. Split (done here)

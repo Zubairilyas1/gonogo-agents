@@ -29,8 +29,9 @@ def upgrade() -> None:
         "FROM idea_versions iv WHERE iv.id = v.version_id"
     )
     op.alter_column("verdicts", "profile_version", nullable=False)
+    # op.f(): the name is final; without it the naming convention prefixes it again.
     op.create_check_constraint(
-        "ck_verdicts_profile_version_positive", "verdicts", "profile_version >= 1"
+        op.f("ck_verdicts_profile_version_positive"), "verdicts", "profile_version >= 1"
     )
     op.create_index(
         "ix_verdicts_current",
@@ -42,5 +43,5 @@ def upgrade() -> None:
 
 def downgrade() -> None:
     op.drop_index("ix_verdicts_current", table_name="verdicts")
-    op.drop_constraint("ck_verdicts_profile_version_positive", "verdicts", type_="check")
+    op.drop_constraint(op.f("ck_verdicts_profile_version_positive"), "verdicts", type_="check")
     op.drop_column("verdicts", "profile_version")

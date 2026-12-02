@@ -1,12 +1,15 @@
 """GET /profile and PUT /profile for the logged-in user."""
 
-from fastapi import APIRouter, HTTPException, Response, status
+from fastapi import APIRouter, Depends, HTTPException, Response, status
 
 from ..deps import CurrentUser, ProfileServiceDep
+from ..ratelimit import limit_by_user
 from ..schemas import ProfileIn, ProfileOut
 from ..services.profiles import ProfileNotFound
 
-router = APIRouter(prefix="/profile", tags=["profile"])
+router = APIRouter(
+    prefix="/profile", tags=["profile"], dependencies=[Depends(limit_by_user("api"))]
+)
 
 
 @router.get("", response_model=ProfileOut)

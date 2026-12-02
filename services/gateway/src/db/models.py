@@ -11,7 +11,7 @@ from datetime import datetime
 from decimal import Decimal
 from typing import Any
 
-from gonogo_contracts import Compute, Dimension, Goal, Stability, VerdictLabel
+from gonogo_contracts import Compute, Dimension, Goal, RunKind, Stability, VerdictLabel
 from sqlalchemy import (
     CheckConstraint,
     DateTime,
@@ -251,7 +251,7 @@ class TraceIndex(CreatedAt, Base):
     trace_path: Mapped[str] = mapped_column(String(300), nullable=False)
 
     __table_args__ = (
-        CheckConstraint(_in("workflow", ["discover", "validate"]), name="workflow_valid"),
+        CheckConstraint(_in("workflow", _values(RunKind)), name="workflow_valid"),
         CheckConstraint(_in("status", RUN_STATUSES), name="status_valid"),
         Index("ix_traces_index_user_id_created_at", "user_id", "created_at"),
     )

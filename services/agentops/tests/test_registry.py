@@ -8,7 +8,16 @@ import pytest
 from fastapi.testclient import TestClient
 
 from src.main import create_app
-from src.registry import LOCK, RegistryError, check, file_hash, latest_versions, main, update
+from src.registry import (
+    FOLDERS,
+    LOCK,
+    RegistryError,
+    check,
+    file_hash,
+    latest_versions,
+    main,
+    update,
+)
 from src.settings import Settings
 
 REPO = Path(__file__).resolve().parents[3]
@@ -75,7 +84,9 @@ def test_registry_endpoint() -> None:
 
 
 def test_copying_the_repo_lock_keeps_it_valid(tmp_path: Path) -> None:
-    shutil.copytree(REPO / "rubrics", tmp_path / "rubrics")
+    for folder in FOLDERS:  # every registered folder, not only rubrics
+        if (REPO / folder).exists():
+            shutil.copytree(REPO / folder, tmp_path / folder)
     (tmp_path / "config").mkdir()
     shutil.copy(REPO / LOCK, tmp_path / LOCK)
     assert check(tmp_path) == []

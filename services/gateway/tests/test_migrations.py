@@ -5,7 +5,7 @@ from alembic import command
 from alembic.autogenerate import compare_metadata
 from alembic.config import Config
 from alembic.migration import MigrationContext
-from sqlalchemy import Engine, inspect, text
+from sqlalchemy import CheckConstraint, Engine, inspect, text
 
 from src.db import Base
 
@@ -78,3 +78,39 @@ def test_0002_backfills_profile_version_from_idea_version(engine: Engine) -> Non
     command.upgrade(cfg, "0002")
     with engine.connect() as conn:
         assert conn.execute(text("SELECT profile_version FROM verdicts")).scalar_one() == 4
+
+
+def test_0003_allows_challenge_runs_and_downgrade_refuses_to_drop_them(engine: Engine) -> None:
+    cfg = _alembic()
+    command.upgrade(cfg, "head")
+    with engine.begin() as conn:
+        conn.execute(
+            text(
+                "INSERT INTO traces_index (run_id, workflow, status, cost_usd, latency_ms, "
+                "trace_path) VALUES ('run_c', 'challenge', 'running', 0, 0, 'traces/run_c.jsonl')"
+            )
+        )
+    with pytest.raises(Exception, match="workflow_valid"):  # existing challenge run
+        command.downgrade(cfg, "0002")
+
+
+def test_check_constraint_names_match_models(engine: Engine) -> None:
+    """compare_metadata ignores CHECK constraints, so compare their names directly."""
+    command.upgrade(_alembic(), "head")
+    expected = {
+        str(c.name)
+        for table in Base.metadata.tables.values()
+        for c in table.constraints
+        if isinstance(c, CheckConstraint)
+    }
+    with engine.connect() as conn:
+        actual = set(
+            conn.execute(
+                text(
+                    "SELECT c.conname FROM pg_constraint c "
+                    "JOIN pg_namespace n ON n.oid = c.connamespace "
+                    "WHERE c.contype = 'c' AND c.conrelid <> 0 AND n.nspname = 'public'"
+                )
+            ).scalars()
+        )
+    assert actual == expected

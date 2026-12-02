@@ -79,8 +79,13 @@ async def test_openai_compatible_backend_request_and_cost() -> None:
         )
 
     backend = OpenAICompatibleBackend(
-        "hosted", "https://api.example.com/v1/", "m1", api_key="k",
-        price_in_per_m=1.0, price_out_per_m=5.0, transport=httpx.MockTransport(handler),
+        "hosted",
+        "https://api.example.com/v1/",
+        "m1",
+        api_key="k",
+        price_in_per_m=1.0,
+        price_out_per_m=5.0,
+        transport=httpx.MockTransport(handler),
     )
     r = await LLMClient(backend).complete_json("sys", "user", Score)
     assert seen["url"] == "https://api.example.com/v1/chat/completions"

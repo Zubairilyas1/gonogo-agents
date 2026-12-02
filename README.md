@@ -52,6 +52,9 @@ GitHub, GitHub Actions, Jenkins, Docker, Kubernetes, RAG, LoRA fine-tuning, Agen
 
 ## Status
 
+Knowledge base: 1,865 cards from Hacker News, GitHub and Y Combinator companies, refreshed by scout CronJobs.
+Search: hybrid (pgvector + full-text, fused with RRF, cross-encoder rerank); every evidence id resolves to its source URL.
+Analyst: niches by clustering, trends per niche, gaps from user feedback no product claims.
 Verdict engine (M11): deterministic and unit-tested; gates, weighted score, confidence, challenge penalties, 14-run stability and what-would-make-GO.
 Orchestrator: validate and discover workflows as a saved state machine with budgets, pauses for questions and approvals, and resume after restart.
 Platform: kind with Calico, NetworkPolicies, ingress, gateway autoscaler, Jenkins delivery with smoke test and rollback.

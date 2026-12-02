@@ -10,6 +10,7 @@ Shared data contracts for every gonogo-agents service. All modules exchange JSON
 | `DimensionScore` | M9 scorers (via M10) | M11 |
 | `Verdict` | M11 `/verdict` | M1, M3, UI |
 | `TraceRecord` | every service (libs/tracing) | M13 |
+| `StartRun` · `RunStatus`, `RunEvent` | M1 gateway · M3 orchestrator | M3 · M1, UI (live progress) |
 
 ## Rules enforced
 

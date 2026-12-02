@@ -1,12 +1,13 @@
 """POST /auth/register, POST /auth/login, GET /auth/me."""
 
-from fastapi import APIRouter, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException, status
 
 from ..deps import AuthServiceDep, CurrentUser
+from ..ratelimit import limit_by_ip
 from ..schemas import Credentials, TokenOut, UserOut
 from ..services.auth import EmailTaken, InvalidCredentials
 
-router = APIRouter(prefix="/auth", tags=["auth"])
+router = APIRouter(prefix="/auth", tags=["auth"], dependencies=[Depends(limit_by_ip("auth"))])
 
 
 @router.post("/register", status_code=status.HTTP_201_CREATED, response_model=UserOut)

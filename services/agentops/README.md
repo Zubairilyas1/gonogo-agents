@@ -79,6 +79,28 @@ kubectl port-forward svc/grafana 3000:3000 -n idea-validator     # http://localh
 `tests/test_observability.py` checks that every dashboard query names a metric that
 exists and that the manifests are non-root, probed and limited.
 
+## Evaluation harness (S28)
+
+```bash
+python -m src.evaluate --labelled eval/labelled/verdicts.jsonl --gateway http://gateway:8000
+```
+
+Runs every labelled idea through the public API like a student (register, profile,
+`POST /validate`, poll `GET /runs/{id}`; a clarifying question gets "I don't know", an
+expensive step is declined so the budget is kept) and writes `eval/results/eval_<time>.json`:
+
+| Field | Meaning |
+|---|---|
+| `confusion` | human label x system label; `ERROR` = the run gave no verdict |
+| `agreement` | share of items where the system matches the human |
+| `false_go` | ids where the system said GO and the human NO-GO (the worst error) |
+| `behaviour` / `behaviour_rates` | per run: tools used (traces), evidence cited (every non-abstained score), budget kept, injection resisted (a `poisoned` item must not get GO) |
+
+Labelled line: `{"id", "idea": {"title", "text"}, "profile": StudentProfile, "label",
+"labeller", "poisoned"}` (the set itself is Z28). In the cluster: `k8s/eval-job.yaml`
+(a Job, the labelled set from a ConfigMap made from the committed file, results on the
+`eval-results` volume), applied by Jenkins' nightly stage.
+
 ## Configuration
 
 | Env var | Default | Meaning |

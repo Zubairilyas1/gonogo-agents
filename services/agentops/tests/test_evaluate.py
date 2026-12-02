@@ -124,3 +124,21 @@ async def test_gateway_failure_is_an_error_result_not_a_crash() -> None:
     async with httpx.AsyncClient(transport=httpx.MockTransport(down), base_url="http://g") as c:
         [result] = await run_all([item("y", "GO")], GatewaySystem(c, poll_s=0))
     assert (result.run_id, result.label) == (None, ERROR)
+
+
+def test_eval_job_manifest() -> None:
+    import yaml
+
+    path = Path(__file__).resolve().parents[3] / "k8s" / "eval-job.yaml"
+    docs = [d for d in yaml.safe_load_all(path.read_text(encoding="utf-8")) if d]
+    [job] = [d for d in docs if d["kind"] == "Job"]
+    spec = job["spec"]
+    assert spec["backoffLimit"] == 0 and spec["activeDeadlineSeconds"] > 0
+    pod = spec["template"]["spec"]
+    assert pod["restartPolicy"] == "Never" and pod["securityContext"]["runAsNonRoot"]
+    [container] = pod["containers"]
+    assert container["command"][:3] == ["python", "-m", "src.evaluate"]
+    assert "http://gateway:8000" in container["command"]
+    [env] = container["env"]
+    assert "secretKeyRef" in env["valueFrom"]  # database URL from a Secret
+    assert {"requests", "limits"} <= set(container["resources"])

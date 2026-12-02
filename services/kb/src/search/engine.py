@@ -12,6 +12,7 @@ and rare terms that embeddings blur. Each alone misses things the other finds.
 """
 
 from datetime import UTC, datetime
+from enum import StrEnum
 from typing import Any
 
 from gonogo_contracts import EvidenceItem
@@ -81,13 +82,21 @@ def vector_literal(vector: list[float]) -> str:
     return "[" + ",".join(f"{x:.7g}" for x in vector) + "]"
 
 
+class Mode(StrEnum):
+    """Retrieval pipelines compared by the quality gate (S14, DDR-002)."""
+
+    VECTOR = "vector"  # pgvector only
+    HYBRID = "hybrid"  # vector + full text, fused with RRF
+    RERANK = "rerank"  # hybrid, then the cross-encoder (what the API serves)
+
+
 class HybridSearch:
     def __init__(self, engine: Engine, embedder: QueryEmbedder, reranker: Reranker) -> None:
         self._engine = engine
         self._embedder = embedder
         self._reranker = reranker
 
-    def search(self, req: SearchRequest) -> list[EvidenceItem]:
+    def search(self, req: SearchRequest, mode: Mode = Mode.RERANK) -> list[EvidenceItem]:
         query_vector = vector_literal(self._embedder.embed_query(req.query))
         clauses, params = filter_sql(req.filters)
         with self._engine.connect() as conn:
@@ -97,7 +106,11 @@ class HybridSearch:
             by_text = conn.execute(
                 text_sql(clauses), {**params, "query": req.query, "limit": TEXT_K}
             ).scalars().all()
+        if mode == Mode.VECTOR:
+            return self.lookup(list(by_vector)[: req.k])
         fused = [chunk_id for chunk_id, _ in rrf([by_vector, by_text])][:RERANK_K]
+        if mode == Mode.HYBRID:
+            return self.lookup(fused[: req.k])
         candidates = self.lookup(fused)
         scores = self._reranker.score(req.query, [item.quote for item in candidates])
         by_id = {item.evidence_id: item for item in candidates}

@@ -1,3 +1,4 @@
+import tailwindcss from "@tailwindcss/vite";
 import react from "@vitejs/plugin-react";
 import { loadEnv } from "vite";
 import { defineConfig } from "vitest/config";
@@ -7,7 +8,9 @@ import { defineConfig } from "vitest/config";
 export default defineConfig(({ mode }) => {
   const gateway = loadEnv(mode, ".", "").GATEWAY_URL || "http://localhost:8000";
   return {
-    plugins: [react()],
+    plugins: [react(), tailwindcss()],
+    // three.js is a separate chunk loaded only when a 3D view is on screen (see Scene3D).
+    build: { chunkSizeWarningLimit: 1000 },
     server: {
       proxy: {
         "/api": {
@@ -17,6 +20,6 @@ export default defineConfig(({ mode }) => {
         },
       },
     },
-    test: { environment: "jsdom", globals: true },
+    test: { environment: "jsdom", globals: true, css: false },
   };
 });

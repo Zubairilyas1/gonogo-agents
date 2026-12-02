@@ -40,9 +40,13 @@ export function DiscoverPage({ runs, stream, pollMs }: Props) {
   const error = formError ?? run.error;
 
   return (
-    <section aria-label="Discover">
-      <form onSubmit={submit} aria-label="Discover ideas">
-        <h2>Discover ideas</h2>
+    <section aria-label="Discover" className="grid gap-6">
+      <form
+        onSubmit={submit}
+        aria-label="Discover ideas"
+        className="glass panel grid !p-7 sm:grid-cols-[1fr_180px] sm:items-end"
+      >
+        <h2 className="sm:col-span-2">Discover ideas</h2>
         <label>
           Niche (optional)
           <input
@@ -56,7 +60,7 @@ export function DiscoverPage({ runs, stream, pollMs }: Props) {
           Number of ideas
           <input type="number" value={count} onChange={(e) => setCount(e.target.value)} />
         </label>
-        <button type="submit" disabled={run.running}>
+        <button type="submit" disabled={run.running} className="justify-self-start px-6 sm:col-span-2">
           {run.running ? "Running..." : "Discover"}
         </button>
       </form>
@@ -66,7 +70,7 @@ export function DiscoverPage({ runs, stream, pollMs }: Props) {
       {run.ended && <RunEnded status={run.ended} />}
       {result && (
         <>
-          {result.message && <p>{result.message}</p>}
+          {result.message && <p className="text-[var(--color-muted)]">{result.message}</p>}
           <RankedIdeas ideas={result.ideas} />
         </>
       )}

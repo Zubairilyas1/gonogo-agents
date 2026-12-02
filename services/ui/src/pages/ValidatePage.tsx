@@ -48,12 +48,17 @@ export function ValidatePage({ ideas, stream, pollMs }: Props) {
   const error = formError ?? run.error;
 
   return (
-    <section aria-label="Validate">
-      <form onSubmit={submit} aria-label="Validate an idea">
+    <section aria-label="Validate" className="grid gap-6">
+      <form onSubmit={submit} aria-label="Validate an idea" className="glass panel !p-7">
         <h2>Validate your idea</h2>
         <label>
           Title
-          <input value={title} maxLength={200} onChange={(e) => setTitle(e.target.value)} />
+          <input
+            value={title}
+            maxLength={200}
+            placeholder="e.g. Study group matcher"
+            onChange={(e) => setTitle(e.target.value)}
+          />
         </label>
         <label>
           Description ({text.length}/{MAX_TEXT})
@@ -61,17 +66,18 @@ export function ValidatePage({ ideas, stream, pollMs }: Props) {
             value={text}
             maxLength={MAX_TEXT}
             rows={6}
+            placeholder="Who is it for, what problem does it solve, how does it work?"
             onChange={(e) => setText(e.target.value)}
           />
         </label>
-        <button type="submit" disabled={run.running}>
+        <button type="submit" disabled={run.running} className="justify-self-start px-6">
           {run.running ? "Validating..." : "Validate"}
         </button>
       </form>
       {error && <p role="alert">{error}</p>}
       {run.runId && <LiveProgress progress={run.progress} />}
       {run.status?.question && (
-        <form onSubmit={sendAnswer} aria-label="Clarifying question">
+        <form onSubmit={sendAnswer} aria-label="Clarifying question" className="glass panel">
           <h3>A question before we go on</h3>
           <p>{run.status.question}</p>
           <label>

@@ -30,24 +30,35 @@ export function WhatIfList({ options, onApply }: Props) {
   }
 
   return (
-    <section aria-label="What would make it GO">
+    <section
+      aria-label="What would make it GO"
+      className="grid gap-4 rounded-2xl border border-emerald-400/20 bg-emerald-400/[0.03] p-5"
+    >
       <h3>What would make it GO</h3>
       {options.length === 0 && <p>No suggested change; you can try your own.</p>}
-      <ul>
+      <ul className="grid list-none gap-2 !pl-0">
         {options.map((o, i) => (
-          <li key={o.change}>
+          <li
+            key={o.change}
+            className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[var(--color-line)] bg-white/[0.02] p-3"
+          >
             {o.change}{" "}
             <small>
               → {o.new_verdict} at {o.new_score.toFixed(1)}
               {o.dimension ? ` (${o.dimension}${o.delta !== null ? ` ${o.delta > 0 ? "+" : ""}${o.delta}` : ""})` : ""}
             </small>{" "}
-            <button type="button" disabled={busy} onClick={() => apply({ option: i })}>
+            <button
+              type="button"
+              disabled={busy}
+              className="!px-3 !py-1.5 !text-xs"
+              onClick={() => apply({ option: i })}
+            >
               Apply as new version
             </button>
           </li>
         ))}
       </ul>
-      <form onSubmit={submitOwn} aria-label="Your own change">
+      <form onSubmit={submitOwn} aria-label="Your own change" className="sm:grid-cols-[1fr_auto] sm:items-end">
         <label>
           Or describe your own change
           <input value={own} maxLength={500} onChange={(e) => setOwn(e.target.value)} />

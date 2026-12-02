@@ -59,25 +59,34 @@ export function HistoryPage({ history }: { history: HistoryApi }) {
 
   const title = ideas.find((i) => i.id === open)?.title ?? "";
   return (
-    <section aria-label="History">
+    <section aria-label="History" className="grid gap-6">
       <h2>Your ideas</h2>
       {error && <p role="alert">{error}</p>}
-      {ideas.length === 0 && !error && <p>No ideas yet: validate or discover one.</p>}
-      <ul aria-label="Ideas">
+      {ideas.length === 0 && !error && (
+        <p className="glass panel text-[var(--color-muted)]">No ideas yet: validate or discover one.</p>
+      )}
+      <ul aria-label="Ideas" className="glass grid list-none !gap-0 overflow-hidden !pl-0">
         {ideas.map((idea) => (
-          <li key={idea.id}>
-            <button type="button" onClick={() => show(idea.id)}>
+          <li
+            key={idea.id}
+            className="flex flex-wrap items-center gap-3 border-b border-[var(--color-line)] px-5 py-4 last:border-b-0"
+          >
+            <button
+              type="button"
+              className="btn-ghost !border-transparent !bg-transparent !px-0 text-left !text-[0.95rem] hover:!text-[var(--color-accent-2)]"
+              onClick={() => show(idea.id)}
+            >
               {idea.title}
             </button>{" "}
             {idea.verdict ? (
-              <span data-verdict={idea.verdict.verdict}>
+              <span className="badge" data-verdict={idea.verdict.verdict}>
                 {idea.verdict.verdict}
                 {idea.verdict.score !== null && ` ${idea.verdict.score.toFixed(0)}/100`}
               </span>
             ) : (
-              <span>no verdict yet</span>
+              <span className="badge">no verdict yet</span>
             )}{" "}
-            <small>
+            <small className="ml-auto text-[var(--color-faint)]">
               v{idea.latest_version ?? "-"} · {idea.source}
             </small>
           </li>
@@ -85,16 +94,20 @@ export function HistoryPage({ history }: { history: HistoryApi }) {
       </ul>
 
       {open && (
-        <section aria-label="Versions">
+        <section aria-label="Versions" className="glass panel grid gap-4">
           <h3>Versions of {title}</h3>
-          <ol>
+          <ol className="grid list-none gap-3 !pl-0">
             {versions.map((v) => {
               const side = { ideaId: open, version: v.version, title };
               const checked = picked.some((p) => key(p) === key(side));
               return (
-                <li key={v.version}>
-                  <label>
+                <li
+                  key={v.version}
+                  className="grid gap-2 rounded-xl border border-[var(--color-line)] bg-white/[0.02] p-4"
+                >
+                  <label className="!flex items-center gap-3 !text-sm !text-[var(--color-text)]">
                     <input
+                      className="!w-4 accent-[var(--color-accent)]"
                       type="checkbox"
                       checked={checked}
                       disabled={!v.verdict}
@@ -102,7 +115,7 @@ export function HistoryPage({ history }: { history: HistoryApi }) {
                     />
                     v{v.version}: {v.verdict ? v.verdict.verdict : "no verdict"}
                   </label>
-                  <p>{v.text}</p>
+                  <p className="text-sm text-[var(--color-muted)]">{v.text}</p>
                 </li>
               );
             })}
@@ -110,7 +123,8 @@ export function HistoryPage({ history }: { history: HistoryApi }) {
         </section>
       )}
 
-      <p>
+      <div className="flex flex-wrap items-center justify-between gap-4">
+      <p className="text-sm text-[var(--color-muted)]">
         Compare:{" "}
         {picked.length === 0
           ? "tick two versions (of one idea or of two ideas)"
@@ -119,8 +133,10 @@ export function HistoryPage({ history }: { history: HistoryApi }) {
       <button type="button" disabled={picked.length !== 2} onClick={compare}>
         Compare
       </button>
+      </div>
 
       {comparison && (
+        <div className="glass panel overflow-x-auto">
         <table aria-label="Comparison">
           <thead>
             <tr>
@@ -145,6 +161,7 @@ export function HistoryPage({ history }: { history: HistoryApi }) {
             ))}
           </tbody>
         </table>
+        </div>
       )}
     </section>
   );

@@ -97,6 +97,7 @@ class FakeGateway:
             return httpx.Response(200, json={"access_token": "t", "token_type": "bearer"})
         if path == "/profile":
             assert request.headers["authorization"] == "Bearer t"
+            assert "user_id" not in body  # the gateway's ProfileIn forbids extra fields
             return httpx.Response(201, json=body)
         if path == "/validate":
             return httpx.Response(202, json={"run_id": "run_x", "state": "queued", "idea_id": "i"})

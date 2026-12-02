@@ -1,0 +1,50 @@
+dimension: learning
+version: 1
+scale: 0-5 # higher is better for the student
+description: >-
+  Learning and portfolio value for THIS student: does it teach skills they want (their
+  interests and goal), and does it show well on a CV or in a course? Scored by the
+  feasibility scorer, goal-aware (portfolio and course projects weigh it more).
+anchors:
+  5: Teaches several skills the student wants, matches their interests, and results in something visible and impressive (users, a demo, a public repo).
+  4: Teaches at least two wanted skills and produces a solid portfolio piece.
+  3: Teaches one wanted skill or shows well, but not both.
+  2: Mostly repeats what the student already knows; a modest portfolio piece.
+  1: Little to learn and little to show; mostly routine work.
+  0: Nothing to learn or show for this student's goals (for example copying a tutorial project).
+features: [new_skill_count, interest_overlap, goal, skill_overlap]
+output_schema: [score, confidence, evidence_ids, reason]
+abstain: >-
+  Abstain when the evidence says nothing about the skills or outcomes of similar
+  projects; do not guess from the idea's title alone.
+examples:
+  - input: "IDEA: RAG search over course material. PROFILE: interests ai, education; goal portfolio; skills python. EVIDENCE: [card_ka01#c0] Similar projects taught retrieval, embeddings and deployment and drew users. [card_ka02#c1] Recruiters value shipped RAG demos."
+    expected:
+      score: 5
+      evidence_ids: [card_ka01#c0, card_ka02#c1]
+      reason: Several wanted skills (AI retrieval, deployment) in the student's interest area, with a visible, impressive result.
+  - input: "IDEA: offline-first notes app. PROFILE: interests mobile, sync; goal portfolio. EVIDENCE: [card_kb01#c0] Builders say they learned mobile development and conflict-free sync."
+    expected:
+      score: 4
+      evidence_ids: [card_kb01#c0]
+      reason: Two wanted skills and a solid portfolio piece.
+  - input: "IDEA: budget dashboard. PROFILE: interests data viz; goal course project; skills python. EVIDENCE: [card_kc01#c0] Similar projects mainly practise charts."
+    expected:
+      score: 3
+      evidence_ids: [card_kc01#c0]
+      reason: One wanted skill (data visualisation); the result is ordinary to show.
+  - input: "IDEA: CRUD todo web app. PROFILE: skills react, python; goal portfolio. EVIDENCE: [card_kd01#c0] Todo apps are common first projects with known stacks."
+    expected:
+      score: 2
+      evidence_ids: [card_kd01#c0]
+      reason: Mostly repeats existing skills; a modest portfolio piece.
+  - input: "IDEA: spreadsheet template for grades. PROFILE: interests ml; goal portfolio. EVIDENCE: [card_ke01#c0] Templates like this are shared freely and take an afternoon."
+    expected:
+      score: 1
+      evidence_ids: [card_ke01#c0]
+      reason: Little to learn for an ML-focused student and little to show.
+  - input: "IDEA: follow a calculator tutorial step by step. PROFILE: interests distributed systems; goal portfolio. EVIDENCE: [card_kf01#c0] The tutorial project is copied by thousands of beginners."
+    expected:
+      score: 0
+      evidence_ids: [card_kf01#c0]
+      reason: Nothing to learn or show for this student's interests and goal.

@@ -22,7 +22,7 @@ robots: { ttl_s: 3600 }
 cache: { ttl_s: 60 }
 budget: { max_pages_per_run: 2 }
 domains:
-  api.github.com: { rate_per_s: 1.0, burst: 2 }
+  api.github.com: { rate_per_s: 1.0, burst: 2, auth_env: TEST_GITHUB_TOKEN }
   hacker-news.firebaseio.com: { rate_per_s: 5.0, burst: 5 }
 """
 

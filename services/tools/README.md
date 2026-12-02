@@ -86,11 +86,14 @@ valid JSON: each string value is cleaned on its own. Each flag adds one to
 | Env var | Default | Meaning |
 |---|---|---|
 | `TOOLS_CONFIG` | `config/tools.yaml` (`/app/config/tools.yaml` in the image) | allow-list, rates, retries, budget; in K8s the `tools-config` ConfigMap |
+| `GITHUB_TOKEN` | unset | named by `auth_env` of `api.github.com` in `tools.yaml`; sent as `Authorization: Bearer ...` to that domain only (a K8s Secret). Without it GitHub allows 60 requests/hour |
 | `REDIS_URL` | unset | fetch cache, e.g. `redis://redis:6379/1`; unset means no cache. Redis down or slow (0.5 s timeout) counts as a miss: the fetch still works |
 | `LOG_LEVEL` | `INFO` | |
 
 A bad config file (unknown key, upper-case host, negative rate ...) stops the service at
-start-up. The page budget is kept in memory, so it counts per pod.
+start-up. API tokens live only here: a domain's `auth_env` names the env var, the token is
+read at request time, never returned to the caller, and httpx drops it on a redirect to
+another host. The page budget is kept in memory, so it counts per pod.
 
 ## Run and test
 

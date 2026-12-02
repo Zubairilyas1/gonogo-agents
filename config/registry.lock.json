@@ -1,0 +1,10 @@
+{
+  "files": {
+    "rubrics/competition@v1.yaml": "443c9b453323d6da81f9999d27825a500885507b5ebcfd5f8a3a137fcf118393",
+    "rubrics/demand_pain@v1.yaml": "8d3f4fa1fdb223ad9d63008931e84a87715d7cb19f699f1f925e8f84abb4cc20",
+    "rubrics/differentiation@v1.yaml": "5851d634648c035346868d0fa5723c13b34cebea9458e9da1cf2f0e73167161f",
+    "rubrics/feasibility@v1.yaml": "fe11225a9f3a633c373e05e55e23d480a3cf6fda8bed53109d12500b454bd8f8",
+    "rubrics/learning@v1.yaml": "16e28c22003bbcc5484481e1672b4e12fa41ecc114daa24fd13731bb0b00bf72",
+    "rubrics/risk@v1.yaml": "9db074d1f6d49fa5c14fcfe7e2251de669885d7059cf72015bcb1ee9075f3770"
+  }
+}

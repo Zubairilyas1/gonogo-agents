@@ -1,0 +1,51 @@
+dimension: feasibility
+version: 1
+scale: 0-5 # higher is better for the student
+description: >-
+  Whether THIS student can build a convincing first version: estimated build hours
+  against hours_per_week x weeks_available x team_size, the skills it needs against
+  the profile's skills, and the compute it needs against the profile's compute.
+  Evidence shows what similar products took to build.
+anchors:
+  5: Needs at most half of the available hours, uses skills the student already has, runs on their compute.
+  4: Fits in about three quarters of the hours; at most one new skill that is easy to learn.
+  3: Fits the hours with little margin, or needs one or two new skills.
+  2: Needs most of the time plus several new skills, or compute the student does not have.
+  1: Clearly more work than the hours allow, or depends on hard skills or paid compute the student lacks.
+  0: Impossible for this student (for example a large regulated system or a model only big labs can train).
+features: [estimated_hours, available_hours, hours_ratio, skill_overlap, compute_fit]
+output_schema: [score, confidence, evidence_ids, reason]
+abstain: >-
+  Abstain when the evidence says nothing about what building something similar takes;
+  then estimated_hours is unknown and the orchestrator may ask a clarifying question.
+examples:
+  - input: "IDEA: browser extension that saves lecture links to a shared list. PROFILE: python, javascript; 10 h/week x 12 weeks x 2 people = 240 h; laptop. EVIDENCE: [card_ia01#c0] Show HN: built a similar extension in a weekend. estimated_hours=60, hours_ratio=0.25."
+    expected:
+      score: 5
+      evidence_ids: [card_ia01#c0]
+      reason: About a quarter of the 240 available hours, known skills, runs on a laptop.
+  - input: "IDEA: flatmate bill-splitting web app. PROFILE: python, react; 8 h/week x 12 x 2 = 192 h. EVIDENCE: [card_ib01#c1] Similar open-source app, about 150 hours of commits. estimated_hours=140, hours_ratio=0.73, new skill: payments API."
+    expected:
+      score: 4
+      evidence_ids: [card_ib01#c1]
+      reason: Fits in about three quarters of the hours with one learnable new skill.
+  - input: "IDEA: mobile flashcards with sync. PROFILE: python only; 10 h/week x 12 x 1 = 120 h. EVIDENCE: [card_ic01#c0] Similar app took a solo developer about 110 hours. needs: mobile, sync backend."
+    expected:
+      score: 3
+      evidence_ids: [card_ic01#c0]
+      reason: Just fits the 120 hours and needs two new skills (mobile, sync).
+  - input: "IDEA: real-time collaborative whiteboard. PROFILE: python; 6 h/week x 10 x 1 = 60 h; laptop. EVIDENCE: [card_id01#c0] Similar product: two engineers, three months. [card_id02#c1] CRDT sync is hard."
+    expected:
+      score: 2
+      evidence_ids: [card_id01#c0, card_id02#c1]
+      reason: Needs nearly all the time plus several hard new skills.
+  - input: "IDEA: video editing app with AI effects. PROFILE: web basics; 5 h/week x 8 x 1 = 40 h; laptop. EVIDENCE: [card_ie01#c0] Similar startups needed GPUs and a team of five."
+    expected:
+      score: 1
+      evidence_ids: [card_ie01#c0]
+      reason: Far more work than 40 hours and needs GPU compute the student does not have.
+  - input: "IDEA: new foundation language model for medicine. PROFILE: python; 10 h/week x 12 x 2; free GPU. EVIDENCE: [card_if01#c0] Training such models costs millions and needs regulatory approval."
+    expected:
+      score: 0
+      evidence_ids: [card_if01#c0]
+      reason: Impossible for a student team with free compute and 240 hours.

@@ -1,0 +1,50 @@
+dimension: competition
+version: 1
+scale: 0-5 # higher is better for the student: less competition
+description: >-
+  How much room there is to enter. Count direct competitors in the knowledge base
+  (same users, same core job), how strong they are (funding, stars, users) and how many
+  new products launched in this niche in the last year.
+anchors:
+  5: No direct competitor in the knowledge base; only distant alternatives such as spreadsheets or manual work.
+  4: One or two small or inactive direct competitors; the niche has few launches.
+  3: Several direct competitors, none dominant; room for a focused newcomer.
+  2: Many direct competitors or one strong funded leader; launches keep coming.
+  1: A crowded niche with several well-funded or very popular products.
+  0: The niche is saturated and dominated by large free products that the target users already use.
+features: [competitor_count, top_competitor_similarity, niche_launches_12m, niche_trend]
+output_schema: [score, confidence, evidence_ids, reason]
+abstain: >-
+  Abstain when the evidence says nothing about other products for this use. Never name
+  a competitor that is not in the cited evidence.
+examples:
+  - input: "IDEA: lab-safety quiz app for chemistry students. EVIDENCE: [card_ga01#c0] Ask HN: our lab still uses paper safety quizzes. competitor_count=0, niche_launches_12m=0."
+    expected:
+      score: 5
+      evidence_ids: [card_ga01#c0]
+      reason: No direct competitor in the knowledge base; users rely on paper, so there is room to enter.
+  - input: "IDEA: open-source citation manager for small teams. EVIDENCE: [card_gb01#c0] GitHub repo with 40 stars, last commit 2023. [card_gb02#c1] HN: the old tools are abandoned. competitor_count=1."
+    expected:
+      score: 4
+      evidence_ids: [card_gb01#c0, card_gb02#c1]
+      reason: One small inactive competitor; the niche is quiet.
+  - input: "IDEA: habit tracker for students. EVIDENCE: [card_gc01#c0] Show HN habit app. [card_gc02#c0] GitHub repo 900 stars. [card_gc03#c1] YC company in wellness. competitor_count=3, none above 10k users."
+    expected:
+      score: 3
+      evidence_ids: [card_gc01#c0, card_gc02#c0, card_gc03#c1]
+      reason: Several competitors, none dominant; a focused product can still find space.
+  - input: "IDEA: AI meeting notes. EVIDENCE: [card_gd01#c0] YC company raised 20M for AI notes. [card_gd02#c0] Launch HN: another AI note taker. [card_gd03#c1] 12 similar launches this year. competitor_count=9."
+    expected:
+      score: 2
+      evidence_ids: [card_gd01#c0, card_gd02#c0, card_gd03#c1]
+      reason: Many competitors and a funded leader; new launches keep arriving.
+  - input: "IDEA: team chat app. EVIDENCE: [card_ge01#c0] Several funded team chat products with millions of users. [card_ge02#c1] HN: everyone already uses one of the big chat tools. competitor_count=14."
+    expected:
+      score: 1
+      evidence_ids: [card_ge01#c0, card_ge02#c1]
+      reason: A crowded niche with several large, well-funded products.
+  - input: "IDEA: a new web search engine. EVIDENCE: [card_gf01#c0] HN: two free search engines handle almost all queries. [card_gf02#c0] Launch HN search startups shut down within a year."
+    expected:
+      score: 0
+      evidence_ids: [card_gf01#c0, card_gf02#c0]
+      reason: Saturated by large free products that every target user already uses.

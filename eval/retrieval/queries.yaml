@@ -1,0 +1,16 @@
+# Retrieval quality gate (S14): queries with the card ids a PERSON judged relevant.
+#
+# How to label (do it by hand, never copy what search returns):
+#   1. Write a query a student or an agent would really send, e.g. "students lose lecture notes".
+#   2. Look through the knowledge base (GET /cards/{id}, or kb snapshot cards.jsonl) and list
+#      every card that answers it. At least one; ids look like card_8f21a0c3b9d2.
+#   3. Put your name in labeller.
+# The gate needs at least 20 queries. Then:
+#   cd services/kb && python -m src.retrieval_gate --queries ../../eval/retrieval/queries.yaml \
+#       --write-baseline ../../eval/retrieval/baseline.json
+#
+# Example shape (commented out: not a real label):
+#   - query: "students lose lecture notes across apps"
+#     relevant: [card_000000000000]
+#     labeller: samiullah
+queries: []

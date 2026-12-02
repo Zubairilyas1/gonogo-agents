@@ -1,0 +1,50 @@
+dimension: demand_pain
+version: 1
+scale: 0-5 # higher is better for the student
+description: >-
+  How strongly and how widely real people show this problem. Count independent
+  sources (different authors or products) and platforms, how concrete the pain is,
+  and whether mentions are growing.
+anchors:
+  5: Five or more independent sources on two or more platforms show the same recurring, concrete problem, with growth in the last six months.
+  4: Four or more independent sources, at least two platforms, clearly the same problem; growth is flat or unknown.
+  3: Two or three independent sources describe the problem concretely; no clear growth.
+  2: Two sources, or one detailed source, mention the problem, but it is vague or a nice-to-have.
+  1: A single weak, old or off-topic mention.
+  0: The evidence shows people do not have this problem (for example it is already solved for free everywhere).
+features: [n_sources, n_platforms, complaint_count, trend_growth]
+output_schema: [score, confidence, evidence_ids, reason]
+abstain: >-
+  Abstain (no score, confidence 0) when no retrieved evidence is about this problem.
+  Never score from general knowledge: every score cites evidence ids.
+examples:
+  - input: "IDEA: shared lecture notes that sync between apps. EVIDENCE: [card_aa01#c0] HN: 'I lose notes across five apps'. [card_aa02#c1] GitHub issue with 140 reactions: offline sync. [card_aa03#c0] Ask HN about note sync for students. [card_aa04#c2] YC company for class notes. [card_aa05#c0] HN comment: 'export is painfully slow'. Mentions doubled since June."
+    expected:
+      score: 5
+      evidence_ids: [card_aa01#c0, card_aa02#c1, card_aa03#c0, card_aa04#c2, card_aa05#c0]
+      reason: Five independent sources on HN, GitHub and YC show the same recurring pain, and mentions doubled in six months.
+  - input: "IDEA: budget planner for shared flats. EVIDENCE: [card_bb01#c0] Ask HN: splitting bills is a mess. [card_bb02#c1] GitHub issue: roommate mode. [card_bb03#c0] HN comment: we use a spreadsheet and fight. [card_bb04#c0] YC company for household bills. Mentions steady."
+    expected:
+      score: 4
+      evidence_ids: [card_bb01#c0, card_bb02#c1, card_bb03#c0, card_bb04#c0]
+      reason: Four independent sources on three platforms describe the same problem; no growth signal.
+  - input: "IDEA: reminder bot for lab report deadlines. EVIDENCE: [card_cc01#c0] Ask HN: students miss lab deadlines. [card_cc02#c1] HN comment: our class used a shared calendar that nobody checked."
+    expected:
+      score: 3
+      evidence_ids: [card_cc01#c0, card_cc02#c1]
+      reason: Two sources describe a concrete problem; nothing shows growth or wide reach.
+  - input: "IDEA: themes for terminal apps. EVIDENCE: [card_dd01#c0] Show HN comment: would be nice to have more colours. [card_dd02#c0] GitHub issue: dark theme please (3 reactions)."
+    expected:
+      score: 2
+      evidence_ids: [card_dd01#c0, card_dd02#c0]
+      reason: Two mentions, but the need is a nice-to-have rather than a real pain.
+  - input: "IDEA: fax-to-email gateway for students. EVIDENCE: [card_ee01#c0] A 2019 HN comment mentions faxing a form once."
+    expected:
+      score: 1
+      evidence_ids: [card_ee01#c0]
+      reason: A single, old, passing mention; no sign of a recurring problem.
+  - input: "IDEA: paid app to convert PDF to text. EVIDENCE: [card_ff01#c0] HN: every OS and browser already converts PDF to text for free. [card_ff02#c1] Comment: nobody I know would pay for this."
+    expected:
+      score: 0
+      evidence_ids: [card_ff01#c0, card_ff02#c1]
+      reason: The evidence shows the need is already met for free; people do not have this problem.

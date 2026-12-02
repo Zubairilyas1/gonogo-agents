@@ -39,4 +39,11 @@ client-side pages fall back to `index.html`; `GET /health` for probes.
 | Log in / Register | `POST /auth/register`, `POST /auth/login` (token kept in `sessionStorage`) |
 | Profile | `GET /profile` (404 = none yet), `PUT /profile` with the same limits as the gateway's `ProfileIn` (hours 0-80, weeks 1-52, team 1-10, compute, goal, skills and interests as lists) |
 
+| Discover (U2-U4) | `POST /discover` `{niche?, count}`; live panel from `GET /runs/{id}/events` (SSE); state from polling `GET /runs/{id}`; approval modal → `POST /runs/{id}/approve` `{approve}`; ranked ideas with verdict badge and reason |
+
+**Live events:** `EventSource` cannot send `Authorization`, so `@microsoft/fetch-event-source`
+is used (the token never goes in a URL). Events are folded by `applyEvent` (pure, tested):
+an event with an old `seq` is ignored, so a reconnect (`Last-Event-ID`) never repeats a tool
+call. The run's state comes from polling, so the page is right even if the stream drops.
+
 Validation errors from FastAPI (`422`) are shown as `field: message`.

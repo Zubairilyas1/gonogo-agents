@@ -21,13 +21,16 @@ fi
 
 # Calico, pinned. Nodes stay NotReady until a CNI is installed.
 k apply -f "https://raw.githubusercontent.com/projectcalico/calico/${CALICO_VERSION}/manifests/calico.yaml"
-k -n kube-system rollout status daemonset/calico-node --timeout=600s
+# First run pulls Calico images (~300 MB); allow for a slow connection.
+k -n kube-system rollout status daemonset/calico-node --timeout=1200s
 k wait --for=condition=Ready nodes --all --timeout=300s
 
 # Images already on this machine are loaded into the nodes instead of pulled again.
+# Best effort: with Docker Desktop's containerd image store, multi-platform images
+# from Docker Hub cannot be imported by kind; the node then pulls them itself.
 for image in postgres:16.6 pgvector/pgvector:0.8.0-pg16 redis:7.4.1; do
   if docker image inspect "$image" >/dev/null 2>&1; then
-    kind load docker-image "$image" --name "$CLUSTER"
+    kind load docker-image "$image" --name "$CLUSTER" >/dev/null 2>&1       || echo "note: could not preload $image; the node will pull it"
   fi
 done
 
@@ -45,6 +48,6 @@ fi
 
 k apply -k "$ROOT/k8s"
 for app in postgres kb-db redis; do
-  k -n "$NS" rollout status "statefulset/$app" --timeout=600s
+  k -n "$NS" rollout status "statefulset/$app" --timeout=1200s
 done
 k -n "$NS" get pods -o wide

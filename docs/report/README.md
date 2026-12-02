@@ -31,7 +31,7 @@ listed here. Update the status column as items land.
 | 5 | All pods running | | take from the cluster (`kubectl get pods`) |
 | 6 | A rollout and a rollback | | `scripts/rollback.sh gateway` + `kubectl rollout history` |
 | 7 | The NetworkPolicy test | | `bash scripts/netpol_test.sh` (all 6 rules pass) |
-| 8 | Interface: profile | | from the new UI (#122) |
+| 8 | Interface: profile | `docs/screenshots/ui-08-profile.jpg` | done (shows profile version 2) |
 | 9 | Interface: Discover results | | needs a discover run with results (KB is filled; needs #123) |
 | 10 | Interface: verdict card | | needs a real verdict (needs #123) |
 | 11 | Interface: challenge | | after 10 |
@@ -40,6 +40,8 @@ listed here. Update the status column as items land.
 | 14 | A trace, the dashboard and a drift report | | agentops is deployed; Grafana not yet |
 | 15 | The retrieval result | | `eval/retrieval` gate output (S14) |
 | 16 | The fine-tuning comparison | | after S24 |
+
+Extra: the live 3D agent network during a run (`docs/screenshots/ui-live-agent-network.jpg`) and a finished discover run (`docs/screenshots/ui-discover-run-finished.jpg`).
 
 All screenshots are taken in the signed-in browser and saved under `docs/screenshots/`.
 

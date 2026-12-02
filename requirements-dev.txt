@@ -1,0 +1,26 @@
+# Development and CI tools, pinned so local runs and CI behave the same.
+# Install from the repo root:  pip install -r requirements-dev.txt
+# Then run the checks:         bash scripts/check.sh
+
+# Lint, types, tests
+ruff==0.17.6
+mypy==2.4.1
+types-PyYAML==6.0.12.20261122
+pytest==9.2.0
+pytest-asyncio==1.5.0
+pytest-cov==7.1.0
+pre-commit==4.7.0
+fakeredis==2.41.0  # gateway tests use an in-memory Redis
+
+# Runtime packages the tests import (fastapi, pydantic etc. match services/*/requirements.txt)
+fastapi==0.165.0
+httpx==0.29.0
+pydantic==2.14.4
+pydantic-settings==2.16.3
+PyYAML==6.0.4
+uvicorn==0.55.0
+
+# Shared libraries, installed editable so changes are picked up without reinstalling
+-e ./libs/contracts[test]
+-e ./libs/llm[test]
+-e ./libs/tracing[test]

@@ -1,0 +1,85 @@
+# Checks on every pull request. The job names (lint, types, tests) are the
+# required status checks on main and dev: do not rename them without updating
+# branch protection.
+name: pr-checks
+
+on:
+  pull_request:
+  workflow_dispatch: # run by hand from the Actions tab
+
+permissions:
+  contents: read
+
+# A new push to the same PR cancels the older, now outdated run.
+concurrency:
+  group: pr-checks-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  lint:
+    name: lint
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ./.github/actions/setup
+      - name: ruff
+        run: bash scripts/check.sh lint
+      - name: JSON schemas match libs/contracts
+        run: python scripts/export_schemas.py --check
+      - name: ConfigMaps match config/
+        run: python scripts/sync_configmaps.py --check
+
+  types:
+    name: types
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ./.github/actions/setup
+      - name: mypy (per package)
+        run: bash scripts/check.sh types
+
+  tests:
+    name: tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    services:
+      # Real Postgres for the gateway database tests (skipped without it).
+      postgres:
+        image: postgres:16.6
+        env:
+          POSTGRES_USER: gonogo
+          POSTGRES_PASSWORD: gonogo # throwaway CI database, not a secret
+          POSTGRES_DB: gonogo_test
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U gonogo -d gonogo_test"
+          --health-interval 5s --health-timeout 5s --health-retries 10
+      # Knowledge base: Postgres with pgvector, for the kb migration and search tests.
+      kb-db:
+        image: pgvector/pgvector:0.8.0-pg16
+        env:
+          POSTGRES_USER: kb
+          POSTGRES_PASSWORD: kb # throwaway CI database, not a secret
+          POSTGRES_DB: kb_test
+        ports: ["5433:5432"]
+        options: >-
+          --health-cmd "pg_isready -U kb -d kb_test"
+          --health-interval 5s --health-timeout 5s --health-retries 10
+      # Real Redis for the cache round-trip test (same image as docker-compose).
+      redis:
+        image: redis:7.4.1
+        ports: ["6379:6379"]
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 5s --health-timeout 5s --health-retries 10
+    env:
+      TEST_DATABASE_URL: postgresql+psycopg://gonogo:gonogo@localhost:5432/gonogo_test
+      TEST_REDIS_URL: redis://localhost:6379/15
+      TEST_KB_DATABASE_URL: postgresql+psycopg://kb:kb@localhost:5433/kb_test
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ./.github/actions/setup
+      - name: pytest (per package)
+        run: bash scripts/check.sh tests

@@ -15,8 +15,8 @@ from gonogo_contracts import (
     Stability,
     Thresholds,
     VerdictLabel,
-    WhatIfChange,
     Weights,
+    WhatIfChange,
 )
 
 from .config import SensitivityRules, WhatIfRules

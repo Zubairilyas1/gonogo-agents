@@ -179,7 +179,8 @@ class GatewaySystem:
         login = await self._http.post("/auth/login", json=credentials)
         login.raise_for_status()
         headers = {"Authorization": f"Bearer {login.json()['access_token']}"}
-        profile = item.profile.model_dump(mode="json")
+        # ProfileIn: the user comes from the token, so user_id is not sent (extra fields: 422)
+        profile = item.profile.model_dump(mode="json", exclude={"user_id"})
         (await self._http.put("/profile", json=profile, headers=headers)).raise_for_status()
         return headers
 

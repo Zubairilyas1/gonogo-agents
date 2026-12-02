@@ -1,0 +1,32 @@
+# M5 tool layer: the only way out to the internet. Mounted in Kubernetes as the
+# ConfigMap "tools-config". Change a rule here, never in code.
+tools_version: t1
+
+# Every request says who we are (Guide Section 5: a clear User-Agent).
+user_agent: "gonogo-agents/0.1 (student project)"
+timeout_s: 15            # per HTTP request
+max_body_bytes: 5000000  # larger responses are refused (no huge downloads)
+
+retry:
+  max_attempts: 4        # first try + 3 retries, only on 429, 5xx, timeouts, network errors
+  backoff_base_s: 1.0    # waits 1, 2, 4 s ... (doubling)
+  backoff_max_s: 30.0    # never wait longer than this, even if Retry-After asks for more
+
+robots:
+  ttl_s: 86400           # re-read a site's robots.txt once a day
+
+cache:
+  ttl_s: 3600            # the same GET within an hour is served from Redis (2xx answers only)
+
+budget:
+  max_pages_per_run: 120 # safety net; the orchestrator's budgets.yaml has the real per-run caps
+
+# Allowed hosts (exact match, https only). rate_per_s = steady speed, burst = short-term max.
+# Rates stay well under each site's own published limits.
+domains:
+  hacker-news.firebaseio.com: { rate_per_s: 5.0, burst: 10 }  # HN API: no published limit, be modest
+  hn.algolia.com: { rate_per_s: 1.0, burst: 5 }               # HN search API: 10,000 req/hour
+  api.github.com: { rate_per_s: 1.0, burst: 5 }               # 5,000 req/hour with a token
+  www.ycombinator.com: { rate_per_s: 0.5, burst: 2 }          # public pages: crawl slowly
+  api.producthunt.com: { rate_per_s: 0.5, burst: 2 }          # GraphQL API with complexity limits
+  oauth.reddit.com: { rate_per_s: 1.0, burst: 5 }             # 100 req/minute per OAuth client

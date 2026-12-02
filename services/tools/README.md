@@ -40,7 +40,13 @@ structure (links, ids); fetched text is data, never instructions.
 
 Refusals and failures: `{ "error": "<code>", "detail": "...", "extra": { ... } }`.
 
-### robots.txt when it cannot be read
+### robots.txt
+
+Parsed with `protego` (RFC 9309: `*` and `$` wildcards, most specific rule wins).
+Python's `urllib.robotparser` ignores wildcards and refused the whole Hacker News API
+(`Allow: /*.json$` / `Disallow: /`); a regression test keeps that file.
+
+When it cannot be read:
 
 | robots.txt answer | We |
 |---|---|

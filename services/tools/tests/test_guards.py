@@ -108,7 +108,27 @@ async def test_robots_txt_is_read_once_per_domain(
     [(404, True), (410, True), (401, False), (403, False), (500, False), (None, False)],
 )
 def test_unreadable_robots_txt_rules(status: int | None, allowed: bool) -> None:
-    assert parse_robots(status, "").can_fetch(UA, "https://x.com/page") is allowed
+    assert parse_robots(status, "").can_fetch("https://x.com/page", UA) is allowed
+
+
+# The real robots.txt of the Hacker News API (December 2026). urllib.robotparser
+# ignored the wildcards and refused every URL; RFC 9309 allows the .json ones.
+HN_ROBOTS = "User-agent: *\nAllow: /*.json$\nAllow: /*.json?*$\nDisallow: /\n"
+
+
+@pytest.mark.parametrize(
+    ("path", "allowed"),
+    [
+        ("/v0/item/8863.json", True),
+        ("/v0/showstories.json", True),
+        ("/v0/item/8863.json?print=pretty", True),
+        ("/v0/", False),
+        ("/", False),
+    ],
+)
+def test_robots_wildcards_follow_rfc_9309(path: str, allowed: bool) -> None:
+    parser = parse_robots(200, HN_ROBOTS)
+    assert parser.can_fetch(f"https://hacker-news.firebaseio.com{path}", UA) is allowed
 
 
 async def test_robots_error_is_rechecked_after_five_minutes(clock: FakeClock) -> None:

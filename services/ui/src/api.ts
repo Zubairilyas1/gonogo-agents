@@ -279,3 +279,119 @@ export class GatewayIdeas extends GatewayRuns implements IdeasApi {
     }
   }
 }
+
+// ---- History, compare, challenge, what-if (S33) ------------------------------------------
+
+export interface VerdictSummary {
+  verdict: VerdictLabel;
+  stability: string;
+  score: number | null;
+  confidence: number;
+  profile_version: number;
+  rubrics_version: string;
+  created_at: string;
+}
+
+export interface IdeaSummary {
+  id: string;
+  title: string;
+  source: string;
+  created_at: string;
+  latest_version: number | null;
+  verdict: VerdictSummary | null;
+}
+
+export interface IdeasPage {
+  items: IdeaSummary[];
+  total: number;
+  limit: number;
+  offset: number;
+}
+
+export interface VersionOut {
+  version: number;
+  text: string;
+  profile_version: number;
+  created_at: string;
+  verdict: VerdictSummary | null;
+}
+
+export interface CompareSide {
+  idea_id: string;
+  title: string;
+  version: number;
+  verdict: string;
+  stability: string;
+  score: number | null;
+}
+
+export interface DimensionDiff {
+  dimension: Dimension;
+  a: number | null;
+  b: number | null;
+  delta: number | null; // b - a; null if either side abstained
+}
+
+export interface CompareOut {
+  a: CompareSide;
+  b: CompareSide;
+  dimensions: DimensionDiff[];
+}
+
+export interface Side {
+  ideaId: string;
+  version: number;
+}
+
+export interface ChallengeIn {
+  version?: number;
+  dimension: Dimension;
+  claim: string;
+  evidence_ids: string[];
+}
+
+/** Exactly one of option (index into what_would_make_go) or change. */
+export type WhatIfIn = { from_version?: number } & ({ option: number } | { change: string });
+
+export interface HistoryApi extends IdeasApi {
+  listIdeas(limit?: number, offset?: number): Promise<IdeasPage>;
+  versions(ideaId: string): Promise<VersionOut[]>;
+  compare(a: Side, b: Side): Promise<CompareOut>;
+  challenge(ideaId: string, body: ChallengeIn): Promise<Started>;
+  whatIf(ideaId: string, body: WhatIfIn): Promise<Started>;
+}
+
+export class GatewayHistory extends GatewayIdeas implements HistoryApi {
+  private readonly http: Api;
+
+  constructor(token: string | null, fetchFn?: FetchFn) {
+    super(token, fetchFn);
+    this.http = new Api(token, fetchFn);
+  }
+
+  listIdeas(limit = 50, offset = 0): Promise<IdeasPage> {
+    return this.http.request<IdeasPage>("GET", `/ideas?limit=${limit}&offset=${offset}`);
+  }
+
+  versions(ideaId: string): Promise<VersionOut[]> {
+    return this.http.request<VersionOut[]>("GET", `/ideas/${encodeURIComponent(ideaId)}/versions`);
+  }
+
+  compare(a: Side, b: Side): Promise<CompareOut> {
+    const q = new URLSearchParams({
+      a: a.ideaId,
+      b: b.ideaId,
+      a_version: String(a.version),
+      b_version: String(b.version),
+    });
+    return this.http.request<CompareOut>("GET", `/compare?${q}`);
+  }
+
+  challenge(ideaId: string, body: ChallengeIn): Promise<Started> {
+    return this.http.request<Started>("POST", `/ideas/${encodeURIComponent(ideaId)}/challenge`, body);
+  }
+
+  whatIf(ideaId: string, body: WhatIfIn): Promise<Started> {
+    return this.http.request<Started>("POST", `/ideas/${encodeURIComponent(ideaId)}/whatif`, body);
+  }
+}

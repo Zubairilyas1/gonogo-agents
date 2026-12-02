@@ -1,5 +1,7 @@
 import { useState } from "react";
-import { DIMENSIONS, type Evidence, GATES, type Verdict } from "../api";
+import { DIMENSIONS, type Dimension, type Evidence, GATES, type Verdict, type WhatIfIn } from "../api";
+import { ChallengeButton } from "./ChallengeButton";
+import { WhatIfList } from "./WhatIfList";
 
 const LABEL: Record<string, string> = {
   demand_pain: "Demand / pain",
@@ -33,7 +35,16 @@ function EvidenceLink({ id, lookup }: { id: string; lookup?: Lookup }) {
 const pct = (x: number) => `${Math.round(x * 100)}%`;
 
 /** U6 verdict card; U10 when the evidence was not enough. */
-export function VerdictCard({ verdict, lookup }: { verdict: Verdict; lookup?: Lookup }) {
+interface Props {
+  verdict: Verdict;
+  lookup?: Lookup;
+  /** U8: given, each scored dimension gets a Challenge button. */
+  onChallenge?: (dimension: Dimension, claim: string, evidenceIds: string[]) => Promise<void>;
+  /** U7: given, the what-would-make-GO list can be applied as a new version. */
+  onWhatIf?: (change: WhatIfIn) => Promise<void>;
+}
+
+export function VerdictCard({ verdict, lookup, onChallenge, onWhatIf }: Props) {
   const byDimension = new Map(verdict.scores.map((s) => [s.dimension, s]));
   const insufficient = verdict.verdict === "INSUFFICIENT_EVIDENCE";
   return (
@@ -95,6 +106,7 @@ export function VerdictCard({ verdict, lookup }: { verdict: Verdict; lookup?: Lo
             <th>Confidence</th>
             <th>Why</th>
             <th>Evidence</th>
+            {onChallenge && <th>Disagree?</th>}
           </tr>
         </thead>
         <tbody>
@@ -116,11 +128,25 @@ export function VerdictCard({ verdict, lookup }: { verdict: Verdict; lookup?: Lo
                     <EvidenceLink key={id} id={id} lookup={lookup} />
                   ))}
                 </td>
+                {onChallenge && (
+                  <td>
+                    {s && !s.abstained && (
+                      <ChallengeButton
+                        score={s}
+                        onChallenge={(claim) => onChallenge(d, claim, s.evidence_ids)}
+                      />
+                    )}
+                  </td>
+                )}
               </tr>
             );
           })}
         </tbody>
       </table>
+
+      {onWhatIf && verdict.verdict !== "GO" && (
+        <WhatIfList options={verdict.what_would_make_go} onApply={onWhatIf} />
+      )}
 
       {verdict.sensitivity.runs > 0 && (
         <p>

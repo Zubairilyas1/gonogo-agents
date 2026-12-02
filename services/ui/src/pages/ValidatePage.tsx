@@ -1,5 +1,5 @@
 import { type FormEvent, useState } from "react";
-import type { IdeasApi, Verdict } from "../api";
+import type { HistoryApi, IdeasApi, Verdict } from "../api";
 import { ApprovalModal } from "../components/ApprovalModal";
 import { LiveProgress } from "../components/LiveProgress";
 import { RunEnded } from "../components/RunEnded";
@@ -9,7 +9,8 @@ import { type Stream, useRun } from "../useRun";
 const MAX_TEXT = 4000;
 
 interface Props {
-  ideas: IdeasApi;
+  /** With challenge and whatIf the card offers U7 and U8 (each starts a new run). */
+  ideas: IdeasApi & Partial<Pick<HistoryApi, "challenge" | "whatIf">>;
   stream?: Stream;
   pollMs?: number;
 }
@@ -82,7 +83,34 @@ export function ValidatePage({ ideas, stream, pollMs }: Props) {
       )}
       {run.status?.approval && <ApprovalModal approval={run.status.approval} onDecide={run.decide} />}
       {run.ended && <RunEnded status={run.ended} />}
-      {verdict && <VerdictCard verdict={verdict} lookup={(id) => ideas.evidence(id)} />}
+      {verdict && (
+        <VerdictCard
+          verdict={verdict}
+          lookup={(id) => ideas.evidence(id)}
+          onChallenge={
+            ideas.challenge &&
+            (async (dimension, claim, evidenceIds) => {
+              const started = await ideas.challenge!(verdict.idea_id, {
+                version: verdict.version,
+                dimension,
+                claim,
+                evidence_ids: evidenceIds,
+              });
+              run.start(started.run_id);
+            })
+          }
+          onWhatIf={
+            ideas.whatIf &&
+            (async (change) => {
+              const started = await ideas.whatIf!(verdict.idea_id, {
+                from_version: verdict.version,
+                ...change,
+              });
+              run.start(started.run_id); // its verdict is the new version's
+            })
+          }
+        />
+      )}
     </section>
   );
 }

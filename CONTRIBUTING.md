@@ -42,6 +42,18 @@ Types: `feat`, `fix`, `test`, `docs`, `refactor`, `perf`, `build`, `ci`, `chore`
 7. README updated (how to run, env vars, endpoints).
 8. AI-usage log line added; you can explain every line.
 
+## Continuous integration
+
+`.github/workflows/pr-checks.yml` runs on every pull request, as three parallel jobs:
+
+| Job | Runs |
+|---|---|
+| `lint` | `scripts/check.sh lint` (ruff), `export_schemas.py --check`, `sync_configmaps.py --check` |
+| `types` | `scripts/check.sh types` (mypy per package; `--strict` for `libs/*` and verdict) |
+| `tests` | `scripts/check.sh tests` (pytest per package) with Postgres 16.6, pgvector (kb-db) and Redis 7.4.1 services, so database, knowledge-base and cache tests run |
+
+`lint`, `types` and `tests` are required status checks on `main` and `dev`. Renaming a job means updating branch protection.
+
 ## Reviewing
 
 - Review within 24 hours. Run the tests locally for non-trivial PRs.
@@ -52,7 +64,9 @@ Types: `feat`, `fix`, `test`, `docs`, `refactor`, `perf`, `build`, `ci`, `chore`
 
 ```bash
 uv venv .venv --python 3.12          # or python -m venv .venv
-uv pip install -e "libs/contracts[test]" -e "libs/llm[test]"
+uv pip install -r requirements-dev.txt   # tools + shared libs, pinned
+pre-commit install                       # ruff + gitleaks on every commit
+bash scripts/check.sh                    # ruff, mypy, pytest (per package)
 cp .env.example .env
 docker compose up -d postgres kb-db redis
 ```

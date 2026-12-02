@@ -3,7 +3,8 @@
 One versioned file per dimension: `<dimension>@v<N>.yaml`. The tag (`demand_pain@v1`) is
 the `rubric_version` every `DimensionScore` carries and part of the verdict cache key, so
 **changing a rubric means a new file with the next version**, never editing an old one
-(the registry check in S26 enforces this).
+(`config/registry.lock.json` and the registry test in `services/agentops` enforce this:
+make `<dimension>@v2.yaml`, then `python -m src.registry update` in `services/agentops`).
 
 | File | Score 5 means |
 |---|---|

@@ -22,8 +22,8 @@ version, so a verdict can always be traced to exactly what produced it.
 agentops exposes `gonogo_agent_*` (calls, errors, tokens, cost, latency histograms, cache
 hits per agent), `gonogo_runs_total`, and the drift gauges. Prometheus scrapes the services
 by pod annotation; the Grafana dashboard (`k8s/observability/dashboard.json`) has panels for
-runs, cost per agent, latency p95, errors, cache hit rate, tool calls, blocked injections and
-drift. A test checks every panel queries a metric that exists.
+cost per run, latency per agent (p95), cache hit rate, fallbacks to the hosted model,
+approvals asked, blocked injections, errors per agent, model tokens and drift. A test checks every panel queries a metric that exists.
 
 ## Evaluation (S28)
 

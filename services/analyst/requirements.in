@@ -1,0 +1,7 @@
+fastapi
+uvicorn[standard]
+pydantic-settings
+sqlalchemy>=2.0
+psycopg[binary]
+numpy
+scikit-learn

@@ -83,3 +83,22 @@ jobs:
       - uses: ./.github/actions/setup
       - name: pytest (per package)
         run: bash scripts/check.sh tests
+
+  ui:
+    name: ui (typecheck, tests, build)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: services/ui
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24.19.0
+          cache: npm
+          cache-dependency-path: services/ui/package-lock.json
+      - run: npm ci --no-fund --no-audit
+      - run: npm run typecheck
+      - run: npm test
+      - run: npm run build

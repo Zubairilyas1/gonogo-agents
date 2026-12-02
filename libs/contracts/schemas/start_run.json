@@ -1,0 +1,291 @@
+{
+  "$defs": {
+    "ChallengeInput": {
+      "additionalProperties": false,
+      "description": "A claim on a verdict card the student disputes (Description 5.3, Challenge).",
+      "properties": {
+        "claim": {
+          "maxLength": 500,
+          "minLength": 1,
+          "title": "Claim",
+          "type": "string"
+        },
+        "dimension": {
+          "$ref": "#/$defs/Dimension"
+        },
+        "evidence_ids": {
+          "description": "Evidence the claim rests on, if known",
+          "items": {
+            "type": "string"
+          },
+          "title": "Evidence Ids",
+          "type": "array"
+        }
+      },
+      "required": [
+        "dimension",
+        "claim"
+      ],
+      "title": "ChallengeInput",
+      "type": "object"
+    },
+    "Compute": {
+      "enum": [
+        "laptop",
+        "free_gpu",
+        "paid"
+      ],
+      "title": "Compute",
+      "type": "string"
+    },
+    "Dimension": {
+      "enum": [
+        "demand_pain",
+        "competition",
+        "differentiation",
+        "feasibility",
+        "risk",
+        "learning"
+      ],
+      "title": "Dimension",
+      "type": "string"
+    },
+    "DiscoverInput": {
+      "additionalProperties": false,
+      "properties": {
+        "count": {
+          "default": 5,
+          "description": "How many ideas to return",
+          "maximum": 20,
+          "minimum": 1,
+          "title": "Count",
+          "type": "integer"
+        },
+        "niche": {
+          "anyOf": [
+            {
+              "maxLength": 200,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "examples": [
+            "edtech for students"
+          ],
+          "title": "Niche"
+        }
+      },
+      "title": "DiscoverInput",
+      "type": "object"
+    },
+    "Goal": {
+      "enum": [
+        "startup",
+        "portfolio",
+        "course_project"
+      ],
+      "title": "Goal",
+      "type": "string"
+    },
+    "RunKind": {
+      "enum": [
+        "discover",
+        "validate",
+        "challenge"
+      ],
+      "title": "RunKind",
+      "type": "string"
+    },
+    "StudentProfile": {
+      "additionalProperties": false,
+      "properties": {
+        "compute": {
+          "$ref": "#/$defs/Compute"
+        },
+        "goal": {
+          "$ref": "#/$defs/Goal"
+        },
+        "hours_per_week": {
+          "exclusiveMinimum": 0,
+          "maximum": 80,
+          "title": "Hours Per Week",
+          "type": "number"
+        },
+        "interests": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Interests",
+          "type": "array"
+        },
+        "skills": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Skills",
+          "type": "array"
+        },
+        "team_size": {
+          "maximum": 10,
+          "minimum": 1,
+          "title": "Team Size",
+          "type": "integer"
+        },
+        "user_id": {
+          "minLength": 1,
+          "title": "User Id",
+          "type": "string"
+        },
+        "weeks_available": {
+          "maximum": 52,
+          "minimum": 1,
+          "title": "Weeks Available",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "user_id",
+        "hours_per_week",
+        "weeks_available",
+        "team_size",
+        "compute",
+        "goal"
+      ],
+      "title": "StudentProfile",
+      "type": "object"
+    },
+    "ValidateInput": {
+      "additionalProperties": false,
+      "properties": {
+        "text": {
+          "maxLength": 4000,
+          "minLength": 1,
+          "title": "Text",
+          "type": "string"
+        },
+        "title": {
+          "maxLength": 200,
+          "minLength": 1,
+          "title": "Title",
+          "type": "string"
+        }
+      },
+      "required": [
+        "title",
+        "text"
+      ],
+      "title": "ValidateInput",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "description": "Gateway -> orchestrator: POST /runs.",
+  "properties": {
+    "challenge": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/ChallengeInput"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null
+    },
+    "discover": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/DiscoverInput"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null
+    },
+    "idea_version": {
+      "anyOf": [
+        {
+          "minimum": 1,
+          "type": "integer"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "description": "Version number (1, 2, ...)",
+      "title": "Idea Version"
+    },
+    "idea_version_id": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "description": "Set for validate and challenge runs",
+      "title": "Idea Version Id"
+    },
+    "kind": {
+      "$ref": "#/$defs/RunKind"
+    },
+    "parent_idea_version_id": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "description": "What-if: the version this was derived from (reuse unchanged work)",
+      "title": "Parent Idea Version Id"
+    },
+    "profile": {
+      "$ref": "#/$defs/StudentProfile"
+    },
+    "profile_version": {
+      "minimum": 1,
+      "title": "Profile Version",
+      "type": "integer"
+    },
+    "run_id": {
+      "minLength": 1,
+      "title": "Run Id",
+      "type": "string"
+    },
+    "user_id": {
+      "minLength": 1,
+      "title": "User Id",
+      "type": "string"
+    },
+    "validate_input": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/ValidateInput"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null
+    }
+  },
+  "required": [
+    "run_id",
+    "kind",
+    "user_id",
+    "profile",
+    "profile_version"
+  ],
+  "title": "StartRun",
+  "type": "object"
+}

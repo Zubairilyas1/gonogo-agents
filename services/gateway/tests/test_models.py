@@ -99,6 +99,7 @@ def _chain(session: Session) -> VerdictRow:
     verdict = VerdictRow(
         version_id=version.id,
         run_id="run_1",
+        profile_version=1,
         verdict="GO",
         stability="BORDERLINE",
         score=Decimal("70.50"),

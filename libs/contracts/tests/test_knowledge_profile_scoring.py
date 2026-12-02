@@ -56,7 +56,7 @@ def test_valid_samples_parse() -> None:
 
 def test_unknown_field_is_rejected() -> None:
     with pytest.raises(ValidationError):
-        IdeaCard(**CARD, extra_field=1)
+        IdeaCard(**CARD, extra_field=1)  # type: ignore[call-arg]
 
 
 @pytest.mark.parametrize("bad", [{"id": "8f21"}, {"url": "ftp://x"}, {"funding_usd": -1}])

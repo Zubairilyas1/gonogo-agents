@@ -11,7 +11,7 @@ from datetime import datetime
 from decimal import Decimal
 from typing import Any
 
-from gonogo_contracts import Compute, Dimension, Goal, Stability, VerdictLabel
+from gonogo_contracts import Compute, Dimension, Goal, RunKind, Stability, VerdictLabel
 from sqlalchemy import (
     CheckConstraint,
     DateTime,
@@ -151,6 +151,9 @@ class VerdictRow(CreatedAt, Base):
         ForeignKey("idea_versions.id", ondelete="CASCADE"), nullable=False, index=True
     )
     run_id: Mapped[str] = mapped_column(String(64), nullable=False, index=True)
+    # Profile version the verdict was computed with. With rubrics_version and
+    # engine_version it decides whether a stored verdict is still current.
+    profile_version: Mapped[int] = mapped_column(Integer, nullable=False)
     verdict: Mapped[str] = mapped_column(String(30), nullable=False)
     stability: Mapped[str] = mapped_column(String(20), nullable=False)
     score: Mapped[Decimal | None] = mapped_column(Numeric(5, 2))
@@ -171,6 +174,16 @@ class VerdictRow(CreatedAt, Base):
         CheckConstraint(_in("stability", _values(Stability)), name="stability_valid"),
         CheckConstraint("score IS NULL OR score BETWEEN 0 AND 100", name="score_range"),
         CheckConstraint("confidence BETWEEN 0 AND 1", name="confidence_range"),
+        CheckConstraint("profile_version >= 1", name="profile_version_positive"),
+        # Looking up the current verdict for an idea version under given versions.
+        Index(
+            "ix_verdicts_current",
+            "version_id",
+            "profile_version",
+            "rubrics_version",
+            "engine_version",
+            "created_at",
+        ),
     )
 
 
@@ -238,7 +251,7 @@ class TraceIndex(CreatedAt, Base):
     trace_path: Mapped[str] = mapped_column(String(300), nullable=False)
 
     __table_args__ = (
-        CheckConstraint(_in("workflow", ["discover", "validate"]), name="workflow_valid"),
+        CheckConstraint(_in("workflow", _values(RunKind)), name="workflow_valid"),
         CheckConstraint(_in("status", RUN_STATUSES), name="status_valid"),
         Index("ix_traces_index_user_id_created_at", "user_id", "created_at"),
     )

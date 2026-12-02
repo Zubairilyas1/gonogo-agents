@@ -4,3 +4,9 @@ pydantic-settings
 sqlalchemy>=2.0
 alembic
 psycopg[binary]
+argon2-cffi
+pyjwt
+email-validator
+redis
+httpx
+prometheus-client

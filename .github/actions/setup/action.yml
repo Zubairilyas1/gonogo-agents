@@ -1,5 +1,5 @@
 name: Python setup
-description: Python 3.12 with pinned dev tools, shared libs and every service's requirements
+description: Python 3.12 with pinned dev tools, shared libs and every service's and job's requirements
 runs:
   using: composite
   steps:
@@ -10,6 +10,7 @@ runs:
         cache-dependency-path: |
           requirements-dev.txt
           services/*/requirements.txt
+          jobs/*/requirements.txt
           libs/*/pyproject.toml
 
     # One resolve over all files, so a version clash between services fails here
@@ -19,5 +20,7 @@ runs:
       run: |
         python -m pip install --upgrade pip
         args=(-r requirements-dev.txt)
-        for f in services/*/requirements.txt; do args+=(-r "$f"); done
+        for f in services/*/requirements.txt jobs/*/requirements.txt; do
+          [[ -f "$f" ]] && args+=(-r "$f")
+        done
         pip install "${args[@]}"

@@ -50,3 +50,19 @@ jobs:
             --severity CRITICAL --ignore-unfixed --exit-code 1 --no-progress \
             "gonogo-${{ matrix.name }}:${{ github.sha }}"
 
+  manifests:
+    name: manifests
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - name: kubeconform (kustomize output)
+        run: |
+          kubectl kustomize k8s | docker run -i --rm "$KUBECONFORM_IMAGE" \
+            -strict -summary -kubernetes-version "$K8S_VERSION" -
+      - name: kubeconform (manifests applied separately)
+        # The Ingress (applied after the controller is up), the CronJobs, the eval Job and the
+        # observability stack are not in kustomization.yaml. kind/cluster.yaml is a kind config.
+        run: |
+          files=$(ls k8s/apps/ingress.yaml k8s/cronjobs.yaml k8s/eval-job.yaml k8s/observability/*.yaml 2>/dev/null)
+          docker run --rm -v "$PWD:/w" -w /w "$KUBECONFORM_IMAGE" \
+            -strict -summary -kubernetes-version "$K8S_VERSION" $files

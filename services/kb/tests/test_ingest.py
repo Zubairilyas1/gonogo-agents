@@ -55,7 +55,8 @@ def test_scouted_items_are_searchable_right_away(engine: Engine) -> None:
     assert r.json()["cards_added"] == 1 and r.json()["chunks_written"] >= 1
 
     found = api.post("/search", json={"query": "quillnote flashcards", "k": 3}).json()["items"]
-    assert found and found[0]["url"] == "https://news.ycombinator.com/item?id=9001"
+    assert found and "Quillnote" in found[0]["quote"]
+    assert found[0]["url"] == "https://9001.example.com"  # a card links to the product itself
 
 
 @pytest.mark.db

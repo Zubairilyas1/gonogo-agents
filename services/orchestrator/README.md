@@ -82,6 +82,27 @@ execution. On start-up, runs that were queued or mid-execution are resumed.
 Validate and Discover are registered in `main.default_workflows`; Challenge follows with
 the Skeptic and critic agents (Z20/Z21). A kind without a workflow ends with a clear error.
 
+## Replay a stored run (S26)
+
+```bash
+python -m src.replay run_90                        # from Redis (runs are kept 7 days)
+python -m src.replay run_90 --export run_90.json   # keep it longer
+python -m src.replay --record run_90.json          # replay a kept run
+```
+
+Replays a finished **validate** run and checks the verdict comes out the same. Steps that
+reached a service, the web or a model return their recorded output from the run record
+(intake, evidence, screen, deep search, the four scorers). The deterministic part runs
+again for real: features, clarify (with the student's recorded answers), the verdict
+engine, and challenge (Skeptic and critic answer from the recording; M11 re-scores).
+Nothing else is called: kb, scouts, scorers, analyst and ideation are replaced by stubs
+that fail if used. Prints the comparison (changed verdict fields, original and replayed
+label and score, versions); exit code 0 = same verdict, 1 = different, 2 = cannot replay.
+
+Use it to explain a past decision, or to check that an engine, rubric or workflow change
+does not move old verdicts. (The work plan writes `python -m agentops.replay`; the replay
+needs the orchestrator's workflow and runner, so it lives here.)
+
 ## Settings
 
 `REDIS_URL`, `BUDGETS_CONFIG` (default `config/budgets.yaml`), `TRACES_DIR`, `EVENTS_POLL_S`,

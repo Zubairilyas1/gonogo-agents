@@ -1,0 +1,50 @@
+dimension: risk
+version: 1
+scale: 0-5 # higher is better for the student: less risk
+description: >-
+  Legal, privacy, safety and platform-dependency concerns. Personal or sensitive data,
+  regulated areas (health, finance, children), terms of service of the platforms it
+  depends on, and harm if it fails. A real blocker also fails the verdict's risk gate.
+anchors:
+  5: No personal data, no regulated area, no single platform it depends on; failure harms nobody.
+  4: Minor personal data (an email address) or a stable public API dependency; easy to handle.
+  3: Some personal data or one important platform dependency with clear terms; manageable with care.
+  2: Sensitive data or a platform whose terms limit the use; needs real safeguards.
+  1: Regulated area or heavy dependency on a platform that restricts this use; serious work to make it safe.
+  0: A legal or safety blocker (for example scraping a site that forbids it, or medical advice without approval).
+features: [risk_flags, personal_data, platform_dependency]
+output_schema: [score, confidence, evidence_ids, reason]
+abstain: >-
+  Abstain when the evidence shows nothing about data, regulation or platforms for this
+  kind of product. Name the concern and cite where it comes from.
+examples:
+  - input: "IDEA: offline timer for study sessions. EVIDENCE: [card_ja01#c0] Similar timer apps store nothing and need no account."
+    expected:
+      score: 5
+      evidence_ids: [card_ja01#c0]
+      reason: No personal data, no regulated area, no platform dependency.
+  - input: "IDEA: shared reading list with email login. EVIDENCE: [card_jb01#c0] Similar apps store only an email; they use a public, stable books API."
+    expected:
+      score: 4
+      evidence_ids: [card_jb01#c0]
+      reason: Only an email address and a stable public API; easy to handle.
+  - input: "IDEA: group study planner that reads students' calendars. EVIDENCE: [card_jc01#c1] Calendar APIs allow it with user consent. [card_jc02#c0] Comment: privacy policy needed for calendar data."
+    expected:
+      score: 3
+      evidence_ids: [card_jc01#c1, card_jc02#c0]
+      reason: Personal calendar data and one platform dependency, manageable with consent and a policy.
+  - input: "IDEA: tool that posts automatically to a social network. EVIDENCE: [card_jd01#c0] The network's terms limit automated posting and revoke API keys."
+    expected:
+      score: 2
+      evidence_ids: [card_jd01#c0]
+      reason: Depends on a platform whose terms limit this use; needs safeguards.
+  - input: "IDEA: app that tracks students' mental health scores. EVIDENCE: [card_je01#c0] Health data is regulated and needs consent and secure storage. [card_je02#c1] Similar startups needed legal review."
+    expected:
+      score: 1
+      evidence_ids: [card_je01#c0, card_je02#c1]
+      reason: Sensitive health data in a regulated area; serious work to make it safe.
+  - input: "IDEA: bot that scrapes a job site and resells its listings. EVIDENCE: [card_jf01#c0] The site's terms and robots.txt forbid scraping and resale."
+    expected:
+      score: 0
+      evidence_ids: [card_jf01#c0]
+      reason: A legal blocker; the source site forbids scraping and resale.

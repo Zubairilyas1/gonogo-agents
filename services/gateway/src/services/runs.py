@@ -31,7 +31,6 @@ from ..schemas import ChallengeRequest, WhatIfRequest
 from .ideas import IdeaNotFound, NoVerdictYet
 from .profiles import FIELDS
 
-
 logger = logging.getLogger(__name__)
 
 

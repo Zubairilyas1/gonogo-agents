@@ -1,0 +1,184 @@
+# Scheduled scouts (M4) and ingestion (M6i). Namespace idea-validator.
+#
+#   scout-hn       every 6 hours       Hacker News
+#   scout-github   daily 02:30         GitHub repositories + feature requests
+#   scout-yc       weekly, Monday      YC companies (yc-oss API)
+#   ingestion      every 6 hours :45   raw items -> cards -> chunks + embeddings in kb-db
+#
+# Scouts reach the internet only through the tool layer (TOOLS_URL); the NetworkPolicy
+# gives these pods no other way out. Raw items and the card store live on the shared
+# volume "scout-data" (ReadWriteOnce: fine on a one-node kind cluster).
+# Image tags are set per release by Jenkins (kubectl set image ...:<commit sha>).
+# The kb-db URL comes from the Secret "kb-db" (key database-url), never from this file.
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: scout-data
+  namespace: idea-validator
+  labels: { app.kubernetes.io/part-of: gonogo }
+spec:
+  accessModes: [ReadWriteOnce]
+  resources: { requests: { storage: 1Gi } }
+---
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: scout-hn
+  namespace: idea-validator
+  labels: { app: scouts }
+spec:
+  schedule: "0 */6 * * *"
+  concurrencyPolicy: Forbid # a slow run never overlaps the next one
+  successfulJobsHistoryLimit: 3
+  failedJobsHistoryLimit: 3
+  jobTemplate:
+    spec:
+      backoffLimit: 2
+      activeDeadlineSeconds: 1800 # a stuck run is stopped after 30 minutes
+      template:
+        metadata: { labels: { app: scouts } }
+        spec:
+          restartPolicy: OnFailure
+          securityContext: { runAsNonRoot: true, runAsUser: 10001, fsGroup: 10001 }
+          containers:
+            - name: scout
+              image: ghcr.io/zubairilyas1/gonogo-scouts:0000000
+              command: ["python", "-m", "src.cli", "--source", "hn"]
+              env:
+                - { name: TOOLS_URL, value: "http://tools:8000" }
+                - { name: AGENTOPS_URL, value: "http://agentops:8000" }
+                - { name: RAW_DIR, value: /data/raw }
+              resources:
+                requests: { cpu: 50m, memory: 96Mi }
+                limits: { cpu: 250m, memory: 256Mi }
+              securityContext: { allowPrivilegeEscalation: false, readOnlyRootFilesystem: true }
+              volumeMounts:
+                - { name: data, mountPath: /data }
+                - { name: tmp, mountPath: /tmp }
+          volumes:
+            - { name: data, persistentVolumeClaim: { claimName: scout-data } }
+            - { name: tmp, emptyDir: {} }
+---
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: scout-github
+  namespace: idea-validator
+  labels: { app: scouts }
+spec:
+  schedule: "30 2 * * *"
+  concurrencyPolicy: Forbid
+  successfulJobsHistoryLimit: 3
+  failedJobsHistoryLimit: 3
+  jobTemplate:
+    spec:
+      backoffLimit: 2
+      activeDeadlineSeconds: 1800
+      template:
+        metadata: { labels: { app: scouts } }
+        spec:
+          restartPolicy: OnFailure
+          securityContext: { runAsNonRoot: true, runAsUser: 10001, fsGroup: 10001 }
+          containers:
+            - name: scout
+              image: ghcr.io/zubairilyas1/gonogo-scouts:0000000
+              command: ["python", "-m", "src.cli", "--source", "github"]
+              env:
+                - { name: TOOLS_URL, value: "http://tools:8000" }
+                - { name: AGENTOPS_URL, value: "http://agentops:8000" }
+                - { name: RAW_DIR, value: /data/raw }
+              resources:
+                requests: { cpu: 50m, memory: 96Mi }
+                limits: { cpu: 250m, memory: 256Mi }
+              securityContext: { allowPrivilegeEscalation: false, readOnlyRootFilesystem: true }
+              volumeMounts:
+                - { name: data, mountPath: /data }
+                - { name: tmp, mountPath: /tmp }
+          volumes:
+            - { name: data, persistentVolumeClaim: { claimName: scout-data } }
+            - { name: tmp, emptyDir: {} }
+---
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: scout-yc
+  namespace: idea-validator
+  labels: { app: scouts }
+spec:
+  schedule: "0 3 * * 1"
+  concurrencyPolicy: Forbid
+  successfulJobsHistoryLimit: 3
+  failedJobsHistoryLimit: 3
+  jobTemplate:
+    spec:
+      backoffLimit: 2
+      activeDeadlineSeconds: 1800
+      template:
+        metadata: { labels: { app: scouts } }
+        spec:
+          restartPolicy: OnFailure
+          securityContext: { runAsNonRoot: true, runAsUser: 10001, fsGroup: 10001 }
+          containers:
+            - name: scout
+              image: ghcr.io/zubairilyas1/gonogo-scouts:0000000
+              command: ["python", "-m", "src.cli", "--source", "yc"]
+              env:
+                - { name: TOOLS_URL, value: "http://tools:8000" }
+                - { name: AGENTOPS_URL, value: "http://agentops:8000" }
+                - { name: RAW_DIR, value: /data/raw }
+              resources:
+                requests: { cpu: 50m, memory: 128Mi }
+                limits: { cpu: 250m, memory: 384Mi }
+              securityContext: { allowPrivilegeEscalation: false, readOnlyRootFilesystem: true }
+              volumeMounts:
+                - { name: data, mountPath: /data }
+                - { name: tmp, mountPath: /tmp }
+          volumes:
+            - { name: data, persistentVolumeClaim: { claimName: scout-data } }
+            - { name: tmp, emptyDir: {} }
+---
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: ingestion
+  namespace: idea-validator
+  labels: { app: ingestion }
+spec:
+  schedule: "45 */6 * * *" # 45 minutes after scout-hn
+  concurrencyPolicy: Forbid
+  successfulJobsHistoryLimit: 3
+  failedJobsHistoryLimit: 3
+  jobTemplate:
+    spec:
+      backoffLimit: 2
+      activeDeadlineSeconds: 3600
+      template:
+        metadata: { labels: { app: ingestion } }
+        spec:
+          restartPolicy: OnFailure
+          securityContext: { runAsNonRoot: true, runAsUser: 10001, fsGroup: 10001 }
+          containers:
+            - name: ingestion
+              image: ghcr.io/zubairilyas1/gonogo-ingestion:0000000
+              command: ["python", "-m", "src.cli"]
+              env:
+                - { name: RAW_DIR, value: /data/raw }
+                - { name: CARDS_DIR, value: /data/cards }
+                - { name: MODEL_CACHE_DIR, value: /models } # the model ships in the image
+                - { name: HF_HUB_OFFLINE, value: "1" } # never try to download the model
+                - name: KB_DATABASE_URL
+                  valueFrom: { secretKeyRef: { name: kb-db, key: database-url } }
+              # Measured on kind (#123): 1 CPU / 1Gi hit the backoff limit while embedding
+              # 1,610 items; 2 CPU / 3Gi finished in 14 min (1,547 cards, 1,678 chunks).
+              resources:
+                requests: { cpu: "1", memory: 2Gi }
+                limits: { cpu: "2", memory: 3Gi }
+              # Not read-only: the model library may write lock files next to the cached
+              # model in /models.
+              securityContext: { allowPrivilegeEscalation: false, readOnlyRootFilesystem: false }
+              volumeMounts:
+                - { name: data, mountPath: /data }
+                - { name: tmp, mountPath: /tmp }
+          volumes:
+            - { name: data, persistentVolumeClaim: { claimName: scout-data } }
+            - { name: tmp, emptyDir: {} }

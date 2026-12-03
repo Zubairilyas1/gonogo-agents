@@ -1,0 +1,26 @@
+name: Python setup
+description: Python 3.12 with pinned dev tools, shared libs and every service's and job's requirements
+runs:
+  using: composite
+  steps:
+    - uses: actions/setup-python@v7
+      with:
+        python-version: "3.12"
+        cache: pip
+        cache-dependency-path: |
+          requirements-dev.txt
+          services/*/requirements.txt
+          jobs/*/requirements.txt
+          libs/*/pyproject.toml
+
+    # One resolve over all files, so a version clash between services fails here
+    # with a clear message instead of one install silently replacing another.
+    - name: Install dependencies
+      shell: bash
+      run: |
+        python -m pip install --upgrade pip
+        args=(-r requirements-dev.txt)
+        for f in services/*/requirements.txt jobs/*/requirements.txt; do
+          [[ -f "$f" ]] && args+=(-r "$f")
+        done
+        pip install "${args[@]}"

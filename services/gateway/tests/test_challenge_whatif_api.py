@@ -2,7 +2,7 @@ from typing import Any
 
 import pytest
 from fastapi.testclient import TestClient
-from gonogo_contracts import Dimension, RunKind, WhatIfChange, VerdictLabel
+from gonogo_contracts import Dimension, RunKind, VerdictLabel, WhatIfChange
 from sqlalchemy import Engine, text
 from sqlalchemy.orm import Session
 

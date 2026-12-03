@@ -32,6 +32,7 @@ spec:
           env:
             - { name: TOOLS_URL, value: "http://tools:8000" }
             - { name: AGENTOPS_URL, value: "http://agentops:8000" }
+            - { name: KB_URL, value: "http://kb:8000" } # #121: scouted items go to kb POST /ingest
             - { name: RAW_DIR, value: "/data/raw" }
           readinessProbe:
             httpGet: { path: /ready, port: http }

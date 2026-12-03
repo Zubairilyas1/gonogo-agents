@@ -9,6 +9,8 @@ A refused or failed item is counted and skipped. When the run's page budget is u
 up, the scout stops and keeps what it has.
 """
 
+import functools
+import logging
 from collections import Counter
 from collections.abc import Callable
 from dataclasses import dataclass, field
@@ -41,6 +43,28 @@ class ScoutReport:
     skipped: int = 0  # deleted, dead or empty
     failed: int = 0  # refused or failed fetches (other than the budget)
     stopped_by_budget: bool = False
+
+
+logger = logging.getLogger(__name__)
+
+# Upstream data in an unexpected shape (missing key, list instead of dict, ...) (#108).
+BAD_SHAPE = (KeyError, TypeError, AttributeError, ValueError, IndexError)
+
+
+def tolerant(parse: Callable[..., Any]) -> Callable[..., Any]:
+    """For item parsers: an item in an odd shape is counted as failed and skipped, so one
+    bad record never ends a scout run."""
+
+    @functools.wraps(parse)
+    def wrapper(self: Any, *args: Any, **kwargs: Any) -> Any:
+        try:
+            return parse(self, *args, **kwargs)
+        except BAD_SHAPE as exc:
+            self.report.failed += 1
+            logger.warning("item in an unexpected shape skipped: %s", exc)
+            return False
+
+    return wrapper
 
 
 class BudgetUsedUp(Exception):
@@ -78,6 +102,9 @@ class HackerNewsScout:
                     await self._comment(kid, story_id)
         except BudgetUsedUp:
             self.report.stopped_by_budget = True
+        except BAD_SHAPE as exc:  # a whole listing in an odd shape: keep what we have
+            self.report.failed += 1
+            logger.warning("scout stopped early, unexpected data: %s", exc)
         return self.report
 
     async def search(self, query: str, hits: int, write: Callable[[RawItem], bool]) -> ScoutReport:
@@ -91,6 +118,9 @@ class HackerNewsScout:
                 self._hit(hit, flags, ["search", *([tag] if tag else [])])
         except BudgetUsedUp:
             self.report.stopped_by_budget = True
+        except BAD_SHAPE as exc:  # a whole listing in an odd shape: keep what we have
+            self.report.failed += 1
+            logger.warning("scout stopped early, unexpected data: %s", exc)
         return self.report
 
     # --- fetching ------------------------------------------------------------------
@@ -118,6 +148,7 @@ class HackerNewsScout:
                 continue  # the search also matches stories that only mention it
             self._hit(hit, flags, ["launch_hn"])
 
+    @tolerant
     def _hit(self, hit: dict[str, Any], flags: list[str], tags: list[str]) -> None:
         """One Algolia story hit as a raw item."""
         title = hit.get("title") or ""

@@ -143,3 +143,55 @@ def test_eval_job_manifest() -> None:
     [env] = container["env"]
     assert "secretKeyRef" in env["valueFrom"]  # database URL from a Secret
     assert {"requests", "limits"} <= set(container["resources"])
+
+
+# --- #107: a flaky gateway must not end the nightly evaluation ----------------------------
+
+
+async def test_polling_survives_timeouts_and_html_errors() -> None:
+    calls = {"n": 0}
+
+    def flaky(request: httpx.Request) -> httpx.Response:
+        path = request.url.path
+        if path == "/auth/login":
+            return httpx.Response(200, json={"access_token": "t"})
+        if path == "/validate":
+            return httpx.Response(202, json={"run_id": "run_f", "state": "queued"})
+        if path == "/runs/run_f":
+            calls["n"] += 1
+            if calls["n"] == 1:
+                raise httpx.ReadTimeout("slow", request=request)
+            if calls["n"] == 2:
+                return httpx.Response(502, text="<html>bad gateway</html>")
+            return httpx.Response(200, json={"state": "done", "result": verdict("GO")})
+        return httpx.Response(201, json={})
+
+    async with httpx.AsyncClient(transport=httpx.MockTransport(flaky), base_url="http://g") as c:
+        [result] = await run_all([item("f", "GO")], GatewaySystem(c, poll_s=0))
+    assert (result.state, result.label) == ("done", "GO")
+
+
+async def test_a_gateway_that_stays_broken_gives_error_for_that_item_only() -> None:
+    def broken(request: httpx.Request) -> httpx.Response:
+        if request.url.path == "/auth/login":
+            return httpx.Response(200, json={"access_token": "t"})
+        if request.url.path == "/validate":
+            return httpx.Response(202, json={"run_id": "run_b", "state": "queued"})
+        if request.url.path.startswith("/runs/"):
+            return httpx.Response(503, text="down")
+        return httpx.Response(201, json={})
+
+    async with httpx.AsyncClient(transport=httpx.MockTransport(broken), base_url="http://g") as c:
+        results = await run_all([item("b1", "GO"), item("b2", "NO-GO")], GatewaySystem(c, poll_s=0))
+    assert [r.label for r in results] == [ERROR, ERROR]  # both reported, nothing raised
+
+
+async def test_an_unexpected_crash_is_one_items_error() -> None:
+    class Crashing:
+        async def validate(self, item: LabelledItem) -> SystemResult:
+            if item.id == "x1":
+                raise RuntimeError("bug")
+            return SystemResult("run_ok", "done", verdict("GO"))
+
+    results = await run_all([item("x1", "GO"), item("x2", "GO")], Crashing())
+    assert [r.label for r in results] == [ERROR, "GO"]

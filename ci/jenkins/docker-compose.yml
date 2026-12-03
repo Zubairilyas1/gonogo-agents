@@ -2,7 +2,11 @@
 # Then open http://localhost:8081 and follow ci/jenkins/README.md.
 services:
   jenkins:
-    build: .
+    build:
+      context: .
+      args:
+        # Override when deb.debian.org is unreachable: DEBIAN_MIRROR=ftp.debian.org
+        DEBIAN_MIRROR: ${DEBIAN_MIRROR:-deb.debian.org}
     image: gonogo-jenkins:local
     ports:
       - "8081:8080" # 8080 is the kind ingress

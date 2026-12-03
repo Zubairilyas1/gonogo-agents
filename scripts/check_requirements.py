@@ -18,10 +18,11 @@ ROOT = Path(__file__).resolve().parents[1]
 SERVICES = ROOT / "services"
 
 # Installed into every image from libs/ (see the Dockerfiles), not from requirements.
-LOCAL_PACKAGES = {"gonogo_contracts", "gonogo_llm", "src"}
+LOCAL_PACKAGES = {"gonogo_contracts", "gonogo_llm", "gonogo_rubrics", "gonogo_tracing", "src"}
 # Import name -> distribution name, where they differ.
 DISTRIBUTION = {
     "yaml": "pyyaml",
+    "sklearn": "scikit-learn",
     "jwt": "pyjwt",
     "argon2": "argon2-cffi",
     "psycopg": "psycopg",

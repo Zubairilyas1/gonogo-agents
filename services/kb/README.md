@@ -138,3 +138,14 @@ python -m src.retrieval_gate --queries ../../eval/retrieval/queries.yaml     --b
 In pytest, `test_gate_against_the_real_knowledge_base` runs the same check when the queries
 are labelled and `KB_EVAL_DATABASE_URL` points at a kb-db holding the real snapshot;
 otherwise it skips and says what is missing. The three-way numbers go into DDR-002.
+
+## On-demand ingest (#121)
+
+`POST /ingest {"items": [RawItem, ...]}` (1-500) -> `{cards_added, cards_known, chunks_written, items_dropped}`.
+
+The on-demand scout calls it after a deep search, so freshly scouted pages are searchable
+before the validate workflow searches again. Same code as the scheduled job
+(`libs/ingest`: normalise -> chunk -> passage embeddings with the kb model -> upsert), so
+card and chunk ids match. Only **new** cards are written; cards already in kb-db are left
+to the scheduled job (it has the whole store, these items may not). Nothing is deleted.
+Embedding runs in a worker thread, so searches keep being answered.

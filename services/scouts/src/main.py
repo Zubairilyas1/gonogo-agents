@@ -31,7 +31,9 @@ def create_app(
 
     tracer = tracer or TraceClient.from_env()
     ondemand = (
-        OnDemandScouts(settings.tools_url, settings.raw_dir, tracer, transport)
+        OnDemandScouts(
+            settings.tools_url, settings.raw_dir, tracer, transport, kb_url=settings.kb_url
+        )
         if settings.tools_url
         else None
     )

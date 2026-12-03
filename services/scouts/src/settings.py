@@ -19,6 +19,9 @@ class Settings(BaseSettings):
     tools_url: str | None = None
     # Raw items are written to <raw_dir>/<source>/<run_id>.jsonl (a volume in Kubernetes).
     raw_dir: Path = Path("data/raw")
+    # Knowledge base (M6), e.g. http://kb:8000: on-demand items are sent to its POST /ingest
+    # so they are searchable at once (#121). Unset: only the raw file (next scheduled run).
+    kb_url: str | None = None
 
 
 @lru_cache

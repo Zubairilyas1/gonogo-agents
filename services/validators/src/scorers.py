@@ -13,12 +13,13 @@ without a valid id or without a score abstains (score None, confidence 0).
 """
 
 import json
+from collections.abc import Sequence
 from typing import Any
 
 from gonogo_contracts import Dimension, DimensionScore, EvidenceItem
 from gonogo_llm import LLMClient, LLMResult
 from gonogo_rubrics import Rubric
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 from .api_models import SCORER_DIMENSIONS, ScoreRequest, ScoreResponse, ScorerName, Unknown, Usage
 from .features import FeatureValue, IdeaFacts, evidence_features, risk_features, student_features
@@ -47,6 +48,16 @@ class ModelScore(BaseModel):
     confidence: float = Field(default=0.0, ge=0, le=1)
     evidence_ids: list[str] = Field(default_factory=list)
     reason: str = ""
+
+    @field_validator("confidence", mode="before")
+    @classmethod
+    def _percent_to_share(cls, value: Any) -> Any:
+        """Small models often answer confidence as a percentage (85 or 100). Read 1-100 as
+        a percentage instead of failing validation and retrying until the step times out
+        (#123); anything else out of range still fails."""
+        if isinstance(value, int | float) and 1 < value <= 100:
+            return value / 100
+        return value
 
 
 class ModelOutput(BaseModel):
@@ -80,6 +91,35 @@ def rubric_block(rubric: Rubric) -> str:
     )
 
 
+ANSWER_RULES = (
+    "Reply with JSON only, one entry in scores per dimension:\n"
+    "- score: a number from 0 to 5 (higher is better for the student), or null to abstain "
+    "when no evidence supports a score.\n"
+    "- confidence: a number from 0 to 1 (0.8 means fairly sure), never a percentage.\n"
+    "- evidence_ids: the ids you rely on, copied exactly as written inside the square "
+    "brackets of the EVIDENCE list (for example card_8f21a0c3b9d2#c0). A score without "
+    "evidence ids is discarded.\n"
+    "- reason: one or two sentences."
+)
+
+
+def example_answer(req: ScoreRequest, dims: Sequence[Dimension]) -> str:
+    """One filled answer in the exact shape, citing the first real evidence id."""
+    first_id = req.evidence[0].evidence_id if req.evidence else "card_8f21a0c3b9d2#c0"
+    answer: dict[str, Any] = {
+        "scores": [
+            {"dimension": dims[0].value, "score": 3, "confidence": 0.7,
+             "evidence_ids": [first_id], "reason": "What the cited evidence shows."}
+        ],
+        "blockers": [],
+        "duplicate_of": None,
+        "unknowns": [],
+    }  # fmt: skip
+    if req.scorer == ScorerName.FEASIBILITY:
+        answer["estimated_hours"] = 120
+    return json.dumps(answer)
+
+
 def build_prompt(
     req: ScoreRequest, rubrics: dict[Dimension, Rubric], features: dict[str, FeatureValue]
 ) -> tuple[str, str]:
@@ -90,12 +130,9 @@ def build_prompt(
         f"You are the {req.scorer.value} scorer of an idea validator. Score the idea on "
         f"{', '.join(d.value for d in dims)} using the rubrics below.\n"
         f"{DATA_NOT_INSTRUCTIONS}\n"
-        "Every score must cite evidence ids from the list. If no evidence supports a score, set "
-        "score to null (abstain). Reply with JSON only: "
-        '{"scores": [{"dimension", "score", "confidence", "evidence_ids", "reason"}], '
-        '"blockers": [], "duplicate_of": null, "unknowns": []'
-        + (', "estimated_hours": number' if req.scorer == ScorerName.FEASIBILITY else "")
-        + f"}}.\n{extra}\n\n{rubric_text}"
+        f"{ANSWER_RULES}\n"
+        f"Example answer (shape only, not a real score):\n{example_answer(req, dims)}\n"
+        f"{extra}\n\n{rubric_text}"
     )
     lines = [f"IDEA: {req.idea.title}\n{req.idea.text}"]
     if req.profile is not None:

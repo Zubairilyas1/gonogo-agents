@@ -102,15 +102,57 @@ UPSERT_CHUNK = text(
 )
 
 
+# A run may remove at most this share of the cards already in kb-db (#106). More than that
+# almost always means a wrong or empty --cards-dir, not real deletions.
+MAX_PRUNE_SHARE = 0.2
+
+
+class UnsafePrune(RuntimeError):
+    """Indexing would delete too much of the knowledge base; nothing was written."""
+
+
+SYNC_CHUNK_META = text(
+    "UPDATE chunks ch SET published_at = c.published_at, source = c.source FROM cards c"
+    " WHERE ch.card_id = c.id AND (ch.published_at IS DISTINCT FROM c.published_at"
+    " OR ch.source IS DISTINCT FROM c.source)"
+)
+
+
+def check_prune(existing: int, removing: int, allow_prune: bool) -> None:
+    if allow_prune:
+        return
+    if existing and removing / existing > MAX_PRUNE_SHARE:
+        raise UnsafePrune(
+            f"this run would delete {removing} of {existing} cards (more than"
+            f" {MAX_PRUNE_SHARE:.0%}); check --cards-dir, or pass --allow-prune if intended"
+        )
+
+
 class KbIndexer:
     def __init__(self, engine: Engine, embedder: Embedder) -> None:
         self._engine = engine
         self._embedder = embedder
 
-    def index(self, records: dict[str, CardRecord], run_id: str, dropped: int = 0) -> IndexReport:
+    def index(
+        self,
+        records: dict[str, CardRecord],
+        run_id: str,
+        dropped: int = 0,
+        allow_prune: bool = False,
+    ) -> IndexReport:
+        if not records:
+            raise UnsafePrune(
+                "the card store is empty (missing or wrong --cards-dir?); refusing to index,"
+                " which would delete every card"
+            )
         started = datetime.now(UTC)
         report = IndexReport()
         with self._engine.begin() as conn:  # one transaction
+            existing, removing = conn.execute(
+                text("SELECT count(*), count(*) FILTER (WHERE NOT (id = ANY(:ids))) FROM cards"),
+                {"ids": list(records)},
+            ).one()
+            check_prune(existing, removing, allow_prune)
             self._cards(conn, records.values(), report)
             self._sources(conn, records.values(), report)
             removed = conn.execute(
@@ -118,6 +160,10 @@ class KbIndexer:
             )
             report.cards_removed = removed.rowcount  # their chunks and sources cascade
             self._chunks(conn, records.values(), report)
+            # Chunks copy published_at and source from their card (the `since` and source
+            # filters read them); a chunk whose text did not change is not rewritten, so
+            # bring those columns up to date here.
+            conn.execute(SYNC_CHUNK_META)
             conn.execute(
                 text(
                     "INSERT INTO ingestion_runs (run_id, source, started_at, finished_at,"

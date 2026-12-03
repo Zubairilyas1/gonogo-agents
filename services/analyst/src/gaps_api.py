@@ -64,13 +64,20 @@ class GapsResponse(Contract):
     usage: Usage = Field(default_factory=Usage)  # no model is called: always zero
 
 
+# :niche is NULL (all niches) or a name / slug in lower case: matched in SQL, so one niche
+# does not load every card and feedback chunk of the knowledge base (#106).
+NICHE_MATCH = (
+    "(CAST(:niche AS text) IS NULL OR lower(n.name) = :niche"
+    " OR regexp_replace(lower(n.name), '[^a-z0-9]+', '_', 'g') = :niche)"
+)
 NICHES_SQL = text(
     "SELECT n.id, n.name, n.trend_label, c.name AS card_name, c.summary"
-    " FROM niches n JOIN cards c ON c.niche_id = n.id"
+    f" FROM niches n JOIN cards c ON c.niche_id = n.id WHERE {NICHE_MATCH}"
 )
 FEEDBACK_SQL = text(
     "SELECT c.niche_id, ch.chunk_id, ch.text FROM chunks ch JOIN cards c ON c.id = ch.card_id"
-    " WHERE c.niche_id IS NOT NULL AND ch.text LIKE '%Feedback:%' ORDER BY ch.chunk_id"
+    f" JOIN niches n ON n.id = c.niche_id WHERE ch.text LIKE '%Feedback:%' AND {NICHE_MATCH}"
+    " ORDER BY ch.chunk_id"
 )
 
 
@@ -78,13 +85,13 @@ def load_niches(engine: Engine, niche: str | None) -> list[NicheData]:
     names: dict[int, tuple[str, str]] = {}
     products: dict[int, list[str]] = defaultdict(list)
     feedback: dict[int, list[Feedback]] = defaultdict(list)
+    wanted = None if niche is None else niche.strip().lower()
     with engine.connect() as conn:
-        for row in conn.execute(NICHES_SQL):
+        for row in conn.execute(NICHES_SQL, {"niche": wanted}):
             names[row.id] = (row.name, row.trend_label or "flat")
             products[row.id].append(f"{row.card_name} {row.summary}")
-        for row in conn.execute(FEEDBACK_SQL):
+        for row in conn.execute(FEEDBACK_SQL, {"niche": wanted}):
             feedback[row.niche_id].extend(split_feedback(row.chunk_id, row.text))
-    wanted = None if niche is None else niche.strip().lower()
     return [
         NicheData(name, trend, products[niche_id], feedback[niche_id])
         for niche_id, (name, trend) in sorted(names.items())

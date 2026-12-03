@@ -1,0 +1,68 @@
+# Full PR pipeline (Z31): every image builds and has no fixable CRITICAL vulnerability, and
+# every Kubernetes manifest is valid. Runs next to pr-checks (lint, types, tests, ui).
+# Tools run from their official, version-pinned images (no third-party actions).
+name: full-checks
+
+on:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: full-checks-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+env:
+  TRIVY_IMAGE: aquasec/trivy:0.57.1
+  KUBECONFORM_IMAGE: ghcr.io/yannh/kubeconform:v0.6.7
+  K8S_VERSION: 1.31.0
+
+jobs:
+  images:
+    name: image (${{ matrix.name }})
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { name: gateway, dockerfile: services/gateway/Dockerfile }
+          - { name: orchestrator, dockerfile: services/orchestrator/Dockerfile }
+          - { name: verdict, dockerfile: services/verdict/Dockerfile }
+          - { name: ideation, dockerfile: services/ideation/Dockerfile }
+          - { name: critic, dockerfile: services/critic/Dockerfile }
+          - { name: kb, dockerfile: services/kb/Dockerfile }
+          - { name: analyst, dockerfile: services/analyst/Dockerfile }
+          - { name: validators, dockerfile: services/validators/Dockerfile }
+          - { name: tools, dockerfile: services/tools/Dockerfile }
+          - { name: scouts, dockerfile: services/scouts/Dockerfile }
+          - { name: agentops, dockerfile: services/agentops/Dockerfile }
+          - { name: ui, dockerfile: services/ui/Dockerfile }
+          - { name: ingestion, dockerfile: jobs/ingestion/Dockerfile }
+    steps:
+      - uses: actions/checkout@v7
+      - name: build
+        run: docker build -f "${{ matrix.dockerfile }}" -t "gonogo-${{ matrix.name }}:${{ github.sha }}" .
+      - name: trivy (fail on fixable CRITICAL)
+        run: |
+          docker run --rm -v /var/run/docker.sock:/var/run/docker.sock "$TRIVY_IMAGE" image \
+            --severity CRITICAL --ignore-unfixed --exit-code 1 --no-progress \
+            "gonogo-${{ matrix.name }}:${{ github.sha }}"
+
+  manifests:
+    name: manifests
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - name: kubeconform (kustomize output)
+        run: |
+          kubectl kustomize k8s | docker run -i --rm "$KUBECONFORM_IMAGE" \
+            -strict -summary -kubernetes-version "$K8S_VERSION" -
+      - name: kubeconform (manifests applied separately)
+        # The Ingress (applied after the controller is up), the CronJobs, the eval Job and the
+        # observability stack are not in kustomization.yaml. kind/cluster.yaml is a kind config.
+        run: |
+          files=$(ls k8s/apps/ingress.yaml k8s/cronjobs.yaml k8s/eval-job.yaml k8s/observability/*.yaml 2>/dev/null)
+          docker run --rm -v "$PWD:/w" -w /w "$KUBECONFORM_IMAGE" \
+            -strict -summary -kubernetes-version "$K8S_VERSION" $files

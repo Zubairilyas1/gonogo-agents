@@ -19,7 +19,7 @@ from typing import Any
 
 from ..raw import RawItem
 from ..tools_client import ToolsClient, ToolsError
-from .hackernews import BudgetUsedUp, ScoutReport, to_datetime
+from .hackernews import BAD_SHAPE, BudgetUsedUp, ScoutReport, logger, to_datetime, tolerant
 
 SOURCE = "yc"
 API = "https://yc-oss.github.io/api"
@@ -51,6 +51,9 @@ class YcScout:
                     self._company(company, flags)
         except BudgetUsedUp:
             self.report.stopped_by_budget = True
+        except BAD_SHAPE as exc:  # a whole listing in an odd shape: keep what we have
+            self.report.failed += 1
+            logger.warning("scout stopped early, unexpected data: %s", exc)
         return self.report
 
     async def _get(self, url: str) -> tuple[Any, list[str]]:
@@ -72,6 +75,7 @@ class YcScout:
         ]
         return urls[: self.limits.batches]
 
+    @tolerant
     def _company(self, company: dict[str, Any], flags: list[str]) -> None:
         name = (company.get("name") or "").strip()
         company_slug = company.get("slug")

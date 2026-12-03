@@ -14,12 +14,21 @@ const LABEL: Record<string, string> = {
 };
 const GATE_TEXT = { pass: "passed", fail: "FAILED", not_run: "not run" } as const;
 
+/** Only http(s) links: a javascript: or data: URL must never become a clickable link. */
+export function isWebUrl(url: string): boolean {
+  try {
+    return ["http:", "https:"].includes(new URL(url).protocol);
+  } catch {
+    return false;
+  }
+}
+
 type Lookup = (evidenceId: string) => Promise<Evidence | null>;
 
 /** One evidence id; its source is looked up when clicked, then shown as a link. */
 function EvidenceLink({ id, lookup }: { id: string; lookup?: Lookup }) {
   const [evidence, setEvidence] = useState<Evidence | null | undefined>(undefined);
-  if (evidence)
+  if (evidence && isWebUrl(evidence.url))
     return (
       <a href={evidence.url} target="_blank" rel="noopener noreferrer" title={evidence.quote}>
         {evidence.source}: {id}

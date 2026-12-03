@@ -19,6 +19,7 @@ use a fake. Used by the Kubernetes Job (k8s/eval-job.yaml) and Jenkins' nightly 
 import argparse
 import asyncio
 import json
+import logging
 import secrets
 import sys
 from collections.abc import Callable
@@ -33,7 +34,9 @@ from pydantic import BaseModel, ConfigDict, Field
 
 LABELS = [label.value for label in VerdictLabel]
 ERROR = "ERROR"
+logger = logging.getLogger(__name__)
 FINISHED = {"done", "error", "stopped_budget", "blocked"}
+MAX_POLL_FAILURES = 5  # failed status polls in a row before an item counts as ERROR
 
 
 class IdeaIn(BaseModel):
@@ -194,26 +197,53 @@ class GatewaySystem:
             run_id = str(started.json()["run_id"])
         except (httpx.HTTPError, KeyError, ValueError):
             return SystemResult(None, "error", None)
-        waited = 0.0
+        waited, failures = 0.0, 0
         while waited <= self._timeout_s:
-            status = (await self._http.get(f"/runs/{run_id}", headers=headers)).json()
+            try:
+                response = await self._http.get(f"/runs/{run_id}", headers=headers)
+                response.raise_for_status()
+                status = response.json()
+                failures = 0
+            except (httpx.HTTPError, ValueError):
+                # One timeout or a 5xx with an HTML body must not end the nightly run (#107):
+                # try again, and give up on this item only after several failures in a row.
+                failures += 1
+                if failures >= MAX_POLL_FAILURES:
+                    return SystemResult(run_id, "error", None)
+                await asyncio.sleep(self._poll_s)
+                waited += self._poll_s
+                continue
             state = status.get("state", "error")
             if state in FINISHED:
                 result = status.get("result") or None
                 return SystemResult(run_id, state, result if state == "done" else None)
-            if state == "waiting_answer":
-                answer = {"text": "I don't know"}  # RunAnswer
-                await self._http.post(f"/runs/{run_id}/answer", json=answer, headers=headers)
-            elif state == "waiting_approval":
-                decline = {"approve": False}
-                await self._http.post(f"/runs/{run_id}/approve", json=decline, headers=headers)
+            try:
+                if state == "waiting_answer":
+                    answer = {"text": "I don't know"}  # RunAnswer
+                    await self._http.post(f"/runs/{run_id}/answer", json=answer, headers=headers)
+                elif state == "waiting_approval":
+                    decline = {"approve": False}
+                    await self._http.post(
+                        f"/runs/{run_id}/approve", json=decline, headers=headers
+                    )
+            except httpx.HTTPError:
+                pass  # the next poll shows whether it is still waiting
             await asyncio.sleep(self._poll_s)
             waited += self._poll_s
         return SystemResult(run_id, "timeout", None)
 
 
 async def run_all(items: list[LabelledItem], system: System) -> list[SystemResult]:
-    return [await system.validate(item) for item in items]  # one at a time: gentle on the system
+    """One at a time (gentle on the system). An unexpected failure on one item is that item's
+    ERROR result, so the results collected so far are never lost (#107)."""
+    results = []
+    for item in items:
+        try:
+            results.append(await system.validate(item))
+        except Exception:  # noqa: BLE001 - any failure is one item's error, not the run's
+            logger.exception("evaluation item failed", extra={"item": item.id})
+            results.append(SystemResult(None, "error", None))
+    return results
 
 
 def main(argv: list[str] | None = None) -> int:

@@ -8,7 +8,8 @@ metadata:
   namespace: idea-validator
   labels: { app: gateway, app.kubernetes.io/part-of: gonogo-agents }
 spec:
-  replicas: 2 # the HPA scales between 2 and 5
+  # No replicas field: the HPA (gateway-hpa.yaml, 2-5) owns the count, so a later
+  # `kubectl apply -k k8s` does not reset a scaled-out gateway back to a fixed number.
   revisionHistoryLimit: 5
   selector:
     matchLabels: { app: gateway }
@@ -57,7 +58,7 @@ spec:
             periodSeconds: 20
           resources:
             requests: { cpu: 100m, memory: 128Mi } # the HPA's 70% is of this request
-            limits: { cpu: "1", memory: 512Mi }
+            limits: { cpu: "1", memory: 384Mi } # base ~85Mi + 2 capped argon2 hashes x 64Mi, 1.8x headroom
           securityContext:
             allowPrivilegeEscalation: false
             readOnlyRootFilesystem: true

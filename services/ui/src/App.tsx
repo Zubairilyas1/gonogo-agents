@@ -1,6 +1,6 @@
 import { AnimatePresence, motion } from "motion/react";
-import { type ReactNode, useMemo, useState } from "react";
-import { Api, GatewayHistory } from "./api";
+import { type ReactNode, useEffect, useMemo, useState } from "react";
+import { Api, GatewayHistory, setUnauthorizedHandler } from "./api";
 import { appConfig } from "./config";
 import { AuthPage } from "./pages/AuthPage";
 import { DiscoverPage } from "./pages/DiscoverPage";
@@ -76,6 +76,11 @@ export function App() {
     sessionStorage.removeItem(TOKEN_KEY);
     setToken(null);
   }
+
+  useEffect(() => {
+    setUnauthorizedHandler(logOut); // token expired (60 min) or revoked: back to login
+    return () => setUnauthorizedHandler(null);
+  }, []);
 
   if (!token) return <AuthPage api={api} onLoggedIn={loggedIn} />;
 

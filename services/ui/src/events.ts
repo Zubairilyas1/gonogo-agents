@@ -5,7 +5,11 @@
  * Last-Event-ID when it reconnects, so the stream resumes without gaps or repeats.
  */
 import { fetchEventSource } from "@microsoft/fetch-event-source";
+import { reportUnauthorized } from "./api";
 import { appConfig } from "./config";
+
+/** The server refused the stream (401/403): retrying cannot help. */
+export class StreamRefused extends Error {}
 
 export type RunEventType =
   | "agent_started"
@@ -95,12 +99,23 @@ export function streamRunEvents(
     headers,
     signal,
     openWhenHidden: true, // keep the live panel current in a background tab
+    async onopen(response) {
+      if (response.status === 401 || response.status === 403) {
+        if (response.status === 401) reportUnauthorized();
+        throw new StreamRefused(`stream refused (${response.status})`);
+      }
+      const type = response.headers.get("content-type") ?? "";
+      if (!response.ok || !type.startsWith("text/event-stream")) {
+        throw new Error(`stream not available (${response.status})`); // retried
+      }
+    },
     onmessage(message) {
       if (!message.data) return; // keep-alive comments
       onEvent(JSON.parse(message.data) as RunEvent);
     },
     onerror(error) {
-      if (signal.aborted) throw error; // stop retrying once the page is done with it
+      // stop retrying once the page is done with it, or the server refused us
+      if (signal.aborted || error instanceof StreamRefused) throw error;
       // otherwise return: the library retries and resumes from Last-Event-ID
     },
   });

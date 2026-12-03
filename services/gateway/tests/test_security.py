@@ -79,3 +79,39 @@ def test_missing_jwt_secret_refused(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.delenv("JWT_SECRET", raising=False)
     with pytest.raises(ValidationError, match="jwt_secret"):
         Settings(_env_file=None)  # type: ignore[call-arg]
+
+
+def test_concurrent_hashes_are_capped(monkeypatch: pytest.MonkeyPatch) -> None:
+    """A burst of logins never runs more than MAX_CONCURRENT_HASHES argon2 hashes at once."""
+    import threading
+    import time
+    from concurrent.futures import ThreadPoolExecutor
+
+    from src import security
+
+    lock = threading.Lock()
+    running = peak = 0
+    real = security._hasher
+
+    class SlowHasher:  # PasswordHasher uses __slots__, so wrap it instead of patching
+        def verify(self, password_hash: str, password: str) -> bool:
+            return real.verify(password_hash, password)
+
+        def hash(self, password: str) -> str:
+            return slow_hash(password)
+
+    def slow_hash(password: str) -> str:
+        nonlocal running, peak
+        with lock:
+            running += 1
+            peak = max(peak, running)
+        time.sleep(0.05)
+        with lock:
+            running -= 1
+        return real.hash(password)
+
+    monkeypatch.setattr(security, "_hasher", SlowHasher())
+    with ThreadPoolExecutor(max_workers=10) as pool:
+        hashes = list(pool.map(security.hash_password, ["pw"] * 10))
+    assert peak == security.MAX_CONCURRENT_HASHES
+    assert all(security.verify_password("pw", h) for h in hashes)

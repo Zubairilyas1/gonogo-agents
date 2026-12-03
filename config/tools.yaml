@@ -26,7 +26,8 @@ budget:
 domains:
   hacker-news.firebaseio.com: { rate_per_s: 5.0, burst: 10 }  # HN API: no published limit, be modest
   hn.algolia.com: { rate_per_s: 1.0, burst: 5 }               # HN search API: 10,000 req/hour
-  api.github.com: { rate_per_s: 1.0, burst: 5, auth_env: GITHUB_TOKEN }  # 5,000 req/h with a token, 60 without
+  # Search API: 30 req/min with a token (10 without); 0.45/s + burst 2 = at most 29 a minute.
+  api.github.com: { rate_per_s: 0.45, burst: 2, auth_env: GITHUB_TOKEN }
   www.ycombinator.com: { rate_per_s: 0.5, burst: 2 }          # public pages: crawl slowly
   api.producthunt.com: { rate_per_s: 0.5, burst: 2 }          # GraphQL API with complexity limits
   oauth.reddit.com: { rate_per_s: 1.0, burst: 5 }             # 100 req/minute per OAuth client

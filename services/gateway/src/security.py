@@ -1,5 +1,6 @@
 """Password hashing (argon2id) and access tokens (JWT, HS256, with expiry)."""
 
+import threading
 import uuid
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
@@ -11,18 +12,28 @@ from argon2.exceptions import InvalidHashError, VerificationError
 ALGORITHM = "HS256"
 _hasher = PasswordHasher()  # argon2id with the library's recommended parameters
 
+# Each argon2 hash uses memory_cost KiB (64 MiB by default). Endpoints run in a thread
+# pool, so a burst of logins hashed all at once took a pod past its memory limit
+# (OOMKilled in the Z26 load test). At most this many hashes run at once per process;
+# the rest wait their turn, so hashing memory stays bounded whatever the load.
+MAX_CONCURRENT_HASHES = 2
+_hash_slots = threading.BoundedSemaphore(MAX_CONCURRENT_HASHES)
+
 # Used when the email is unknown, so a login takes the same time either way and
 # response timing does not reveal which emails are registered.
 _DUMMY_HASH = _hasher.hash("not-a-real-password")
 
 
 def hash_password(password: str) -> str:
-    return _hasher.hash(password)
+    with _hash_slots:
+        return _hasher.hash(password)
 
 
 def verify_password(password: str, password_hash: str | None) -> bool:
     try:
-        return _hasher.verify(password_hash or _DUMMY_HASH, password) and password_hash is not None
+        with _hash_slots:
+            ok = _hasher.verify(password_hash or _DUMMY_HASH, password)
+        return ok and password_hash is not None
     except (VerificationError, InvalidHashError):
         return False
 

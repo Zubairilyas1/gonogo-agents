@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { FINISHED, type RunStatus, type RunsApi } from "./api";
+import { FINISHED, isAuthError, type RunStatus, type RunsApi } from "./api";
 import { applyEvent, type Progress, type RunEvent, START, streamRunEvents } from "./events";
 
 export type Stream = (
@@ -36,6 +36,10 @@ export function useRun(runs: RunsApi, stream: Stream = streamRunEvents, pollMs =
         }
       } catch (e) {
         setError(e instanceof Error ? e.message : "Lost the run.");
+        if (isAuthError(e)) {
+          abort.abort(); // logged out or not allowed: polling again cannot help
+          return;
+        }
       }
       if (!stopped.current) timer = setTimeout(poll, pollMs);
     };

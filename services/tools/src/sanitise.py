@@ -16,6 +16,7 @@ JSON (the APIs) stays valid JSON: every string value is cleaned on its own.
 
 import json
 import re
+import unicodedata
 from dataclasses import dataclass, field
 from html.parser import HTMLParser
 from typing import Any
@@ -41,8 +42,12 @@ LOOKS_LIKE_HTML = re.compile(
     r"<(?:p|div|br|a|i|b|em|span|script|style|html|body|pre|code|ul|li)\b", re.IGNORECASE
 )
 
-# Zero-width and joiners, bidi controls, word joiners, BOM, Unicode tag characters.
-INVISIBLE = re.compile("[​-‏‪-‮⁠-⁤﻿\U000e0000-\U000e007f]")
+# Zero-width and joiners, bidi controls and isolates, word joiners, soft hyphen, combining
+# grapheme joiner, Mongolian vowel separator, BOM, Unicode tag characters (#108).
+INVISIBLE = re.compile(
+    "[\u00ad\u034f\u180e\u200b-\u200f\u202a-\u202e\u2060-\u2064\u2066-\u2069"
+    "\ufeff\U000e0000-\U000e007f]"
+)
 
 # Whole fake chat turns, start marker to end marker (or to the end of the text).
 CHAT_BLOCK = re.compile(
@@ -169,15 +174,32 @@ def _remove_injections(text: str, flags: set[str]) -> str:
         flags.add("fake_system_prompt")
         text = CHAT_BLOCK.sub(f" {REMOVED} ", text)
     for name, pattern in SENTENCE_PATTERNS.items():
-        while match := pattern.search(text):
-            flags.add(name)
+        # One scan per pattern (#108): collect every matching sentence, merge overlapping
+        # ones, rebuild the text once. Rescanning after each removal was quadratic.
+        spans: list[tuple[int, int]] = []
+        for match in pattern.finditer(text):
             left, right = _sentence_bounds(text, match.start(), match.end())
-            text = f"{text[:left]} {REMOVED} {text[right:]}"
+            if spans and left <= spans[-1][1]:
+                spans[-1] = (spans[-1][0], max(spans[-1][1], right))
+            else:
+                spans.append((left, right))
+        if not spans:
+            continue
+        flags.add(name)
+        parts, last = [], 0
+        for left, right in spans:
+            parts.append(f"{text[last:left]} {REMOVED} ")
+            last = right
+        parts.append(text[last:])
+        text = "".join(parts)
     return text
 
 
 def clean_fragment(text: str, flags: set[str], is_html: bool | None = None) -> str:
     """Clean one piece of text, adding what was found to `flags`."""
+    # Full-width and other compatibility forms ("ｉｇｎｏｒｅ") become plain letters first,
+    # so the patterns below see what a model would read (#108).
+    text = unicodedata.normalize("NFKC", text)
     if INVISIBLE.search(text):
         flags.add("invisible_characters")
         text = INVISIBLE.sub("", text)

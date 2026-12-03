@@ -12,6 +12,10 @@ RUN pip install --no-cache-dir --prefix=/install -r requirements.txt \
  && pip install --no-cache-dir --prefix=/install ./libs/contracts ./libs/llm
 
 FROM python:3.12.13-slim
+# Base-image OS packages can lag security fixes (Trivy found CRITICAL perl-base CVEs);
+# take the current Debian updates at build time.
+RUN apt-get update && apt-get upgrade -y --no-install-recommends \
+ && rm -rf /var/lib/apt/lists/*
 ARG SERVICE_DIR
 ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1
 RUN useradd --create-home --uid 10001 app

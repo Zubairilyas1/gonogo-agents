@@ -9,6 +9,10 @@ RUN npm run build && rm dist/config.js
 
 # Non-root nginx (uid 101) on port 8080.
 FROM nginxinc/nginx-unprivileged:1.27.3-alpine
+# Base-image packages can lag security fixes (Trivy found CRITICAL openssl and libxml2 CVEs).
+USER root
+RUN apk upgrade --no-cache
+USER 101
 COPY services/ui/docker/nginx.conf /etc/nginx/conf.d/default.conf
 COPY --from=build /app/dist /usr/share/nginx/html
 COPY --chmod=755 services/ui/docker/40-config.sh /docker-entrypoint.d/40-config.sh

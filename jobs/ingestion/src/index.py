@@ -11,15 +11,22 @@ One transaction per run, so a failure leaves the database as it was:
 Re-running with the same store embeds nothing and adds nothing (idempotent).
 """
 
-from collections.abc import Iterable, Sequence
+from collections.abc import Iterable
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
 
+from gonogo_ingest.chunk import ChunkRow, chunk_card
+from gonogo_ingest.store import CardRecord
+from gonogo_ingest.upsert import (
+    SYNC_CHUNK_META,
+    UPSERT_CARD,
+    UPSERT_CHUNK,
+    UPSERT_SOURCE,
+    chunk_params,
+)
 from sqlalchemy import Connection, Engine, text
 
-from .chunk import ChunkRow, chunk_card
 from .embed import Embedder
-from .store import CardRecord
 
 EMBED_BATCH = 64
 
@@ -58,50 +65,6 @@ def plan_chunks(wanted: Iterable[ChunkRow], existing: dict[str, str | None]) -> 
     return plan
 
 
-UPSERT_CARD = text(
-    """
-    INSERT INTO cards (id, name, summary, problem, customer, niche_tags, stage, funding_usd,
-                       source, url, published_at, fetched_at, text)
-    VALUES (:id, :name, :summary, :problem, :customer, :niche_tags, :stage, :funding_usd,
-            :source, :url, :published_at, :fetched_at, :text)
-    ON CONFLICT (id) DO UPDATE SET
-        name = excluded.name, summary = excluded.summary, problem = excluded.problem,
-        customer = excluded.customer, niche_tags = excluded.niche_tags, stage = excluded.stage,
-        funding_usd = excluded.funding_usd, source = excluded.source, url = excluded.url,
-        published_at = excluded.published_at, fetched_at = excluded.fetched_at,
-        text = excluded.text, updated_at = now()
-    WHERE (cards.name, cards.summary, cards.problem, cards.customer, cards.niche_tags,
-           cards.stage, cards.funding_usd, cards.source, cards.url, cards.published_at,
-           cards.fetched_at, cards.text)
-          IS DISTINCT FROM
-          (excluded.name, excluded.summary, excluded.problem, excluded.customer,
-           excluded.niche_tags, excluded.stage, excluded.funding_usd, excluded.source,
-           excluded.url, excluded.published_at, excluded.fetched_at, excluded.text)
-    RETURNING (xmax = 0) AS inserted
-    """
-)
-# xmax = 0 is true only for a freshly inserted row: it tells inserts from updates.
-UPSERT_SOURCE = text(
-    """
-    INSERT INTO card_sources (card_id, platform, kind, external_id, url, fetched_at)
-    VALUES (:card_id, :platform, :kind, :external_id, :url, :fetched_at)
-    ON CONFLICT (platform, kind, external_id) DO UPDATE SET card_id = excluded.card_id
-    WHERE card_sources.card_id IS DISTINCT FROM excluded.card_id
-    RETURNING (xmax = 0) AS inserted
-    """
-)
-UPSERT_CHUNK = text(
-    """
-    INSERT INTO chunks (chunk_id, card_id, position, text, embedding, published_at, source)
-    VALUES (:chunk_id, :card_id, :position, :text, CAST(:embedding AS vector),
-            :published_at, :source)
-    ON CONFLICT (chunk_id) DO UPDATE SET
-        text = excluded.text, embedding = excluded.embedding,
-        published_at = excluded.published_at, source = excluded.source
-    """
-)
-
-
 # A run may remove at most this share of the cards already in kb-db (#106). More than that
 # almost always means a wrong or empty --cards-dir, not real deletions.
 MAX_PRUNE_SHARE = 0.2
@@ -109,13 +72,6 @@ MAX_PRUNE_SHARE = 0.2
 
 class UnsafePrune(RuntimeError):
     """Indexing would delete too much of the knowledge base; nothing was written."""
-
-
-SYNC_CHUNK_META = text(
-    "UPDATE chunks ch SET published_at = c.published_at, source = c.source FROM cards c"
-    " WHERE ch.card_id = c.id AND (ch.published_at IS DISTINCT FROM c.published_at"
-    " OR ch.source IS DISTINCT FROM c.source)"
-)
 
 
 def check_prune(existing: int, removing: int, allow_prune: bool) -> None:
@@ -217,20 +173,8 @@ class KbIndexer:
         for start in range(0, len(plan.write), EMBED_BATCH):
             batch = plan.write[start : start + EMBED_BATCH]
             vectors = self._embedder.embed([row.text for row in batch])
-            params = [_chunk_params(r, v) for r, v in zip(batch, vectors, strict=True)]
+            params = [chunk_params(r, v) for r, v in zip(batch, vectors, strict=True)]
             conn.execute(UPSERT_CHUNK, params)
         report.chunks_written = len(plan.write)
         report.chunks_removed = len(plan.delete)
         report.chunks_total = len(wanted)
-
-
-def _chunk_params(row: ChunkRow, vector: Sequence[float]) -> dict[str, object]:
-    return {
-        "chunk_id": row.chunk_id,
-        "card_id": row.card_id,
-        "position": row.position,
-        "text": row.text,
-        "embedding": "[" + ",".join(f"{x:.7g}" for x in vector) + "]",
-        "published_at": row.published_at,
-        "source": row.source,
-    }

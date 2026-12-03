@@ -12,9 +12,8 @@ every run gives the same result. The other cards' sources move to it.
 
 from datetime import date
 
+from gonogo_ingest.store import CardRecord
 from rapidfuzz import fuzz, process
-
-from .store import CardRecord
 
 SIMILARITY = 90  # merge above this score (0-100), work plan S09
 MIN_KEY_LENGTH = 15

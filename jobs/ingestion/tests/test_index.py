@@ -3,13 +3,13 @@ from datetime import date
 from pathlib import Path
 
 import pytest
+from gonogo_ingest.chunk import ChunkRow
+from gonogo_ingest.store import load_store, save_store
 from sqlalchemy import Engine, text
 
-from src.chunk import ChunkRow
 from src.embed import EMBEDDING_DIM, FakeEmbedder
 from src.index import MAX_PRUNE_SHARE, KbIndexer, UnsafePrune, check_prune, plan_chunks
 from src.pipeline import run_ingestion
-from src.store import load_store, save_store
 
 from .helpers import comment, story, write_raw
 

@@ -58,6 +58,15 @@ pipeline {
           sh 'bash scripts/deploy.sh "$TAG"'
         }
       }
+      post {
+        // A rollout that never becomes ready (e.g. the image cannot be pulled) skips Smoke,
+        // so roll back here too; deploy.sh sets every image before waiting on any.
+        failure {
+          withCredentials([file(credentialsId: 'kubeconfig', variable: 'KUBECONFIG')]) {
+            sh 'bash scripts/rollback.sh'
+          }
+        }
+      }
     }
 
     stage('Smoke') {

@@ -168,11 +168,13 @@ spec:
                 - { name: HF_HUB_OFFLINE, value: "1" } # never try to download the model
                 - name: KB_DATABASE_URL
                   valueFrom: { secretKeyRef: { name: kb-db, key: database-url } }
+              # Measured on kind (#123): 1 CPU / 1Gi hit the backoff limit while embedding
+              # 1,610 items; 2 CPU / 3Gi finished in 14 min (1,547 cards, 1,678 chunks).
               resources:
-                requests: { cpu: 250m, memory: 512Mi }
-                limits: { cpu: "1", memory: 1Gi }
+                requests: { cpu: "1", memory: 2Gi }
+                limits: { cpu: "2", memory: 3Gi }
               # Not read-only: the model library may write lock files next to the cached
-              # model in /models. Untested on a cluster yet; tighten once measured.
+              # model in /models.
               securityContext: { allowPrivilegeEscalation: false, readOnlyRootFilesystem: false }
               volumeMounts:
                 - { name: data, mountPath: /data }

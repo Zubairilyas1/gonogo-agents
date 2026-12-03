@@ -28,14 +28,14 @@ export function ChallengeButton({ score, onChallenge }: Props) {
   if (!open)
     return (
       <>
-        <button type="button" onClick={() => setOpen(true)}>
+        <button type="button" className="btn-ghost !px-3 !py-1.5 !text-xs" onClick={() => setOpen(true)}>
           Challenge
         </button>
         {message && <small role="status">{message}</small>}
       </>
     );
   return (
-    <form onSubmit={submit} aria-label={`Challenge ${score.dimension}`}>
+    <form onSubmit={submit} aria-label={`Challenge ${score.dimension}`} className="min-w-[240px]">
       <label>
         What is wrong with this score?
         <textarea
@@ -47,7 +47,7 @@ export function ChallengeButton({ score, onChallenge }: Props) {
         />
       </label>
       <button type="submit">Send challenge</button>
-      <button type="button" onClick={() => setOpen(false)}>
+      <button type="button" className="btn-ghost" onClick={() => setOpen(false)}>
         Cancel
       </button>
     </form>

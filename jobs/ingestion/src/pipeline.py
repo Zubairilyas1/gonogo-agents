@@ -34,6 +34,7 @@ def run_ingestion(
     cards_dir: Path,
     indexer: KbIndexer | None = None,
     run_id: str | None = None,
+    allow_prune: bool = False,
 ) -> IngestionReport:
     """Update the card store; with an indexer, also chunk, embed and write to kb-db."""
     run_id = run_id or f"ingest-{datetime.now(UTC):%Y%m%dT%H%M%SZ}"
@@ -46,5 +47,6 @@ def run_ingestion(
     save_store(cards_dir, records)
     index = None
     if indexer is not None:
-        index = indexer.index(records, run_id, dropped=bad + sum(report.dropped.values()))
+        dropped = bad + sum(report.dropped.values())
+        index = indexer.index(records, run_id, dropped=dropped, allow_prune=allow_prune)
     return IngestionReport(len(items), bad, before, len(records), merged, report, run_id, index)

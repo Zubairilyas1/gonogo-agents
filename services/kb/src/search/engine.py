@@ -24,6 +24,10 @@ from .rerank import RERANK_K, Reranker, order_by_scores
 from .schemas import SearchFilters, SearchRequest
 
 VECTOR_K = 50
+# pgvector's default hnsw.ef_search (40) is below VECTOR_K, and filters run after the index
+# scan, so a selective filter could leave almost no vector hits. Search wider, and let
+# pgvector 0.8 keep scanning until enough rows pass the filters (#106).
+HNSW_SETTINGS = ("SET LOCAL hnsw.ef_search = 200", "SET LOCAL hnsw.iterative_scan = strict_order")
 TEXT_K = 50
 
 # Filters (SearchFilters). Only these fixed SQL pieces are ever added and every value
@@ -100,12 +104,20 @@ class HybridSearch:
         query_vector = vector_literal(self._embedder.embed_query(req.query))
         clauses, params = filter_sql(req.filters)
         with self._engine.connect() as conn:
-            by_vector = conn.execute(
-                vector_sql(clauses), {**params, "query_vector": query_vector, "limit": VECTOR_K}
-            ).scalars().all()
-            by_text = conn.execute(
-                text_sql(clauses), {**params, "query": req.query, "limit": TEXT_K}
-            ).scalars().all()
+            for setting in HNSW_SETTINGS:  # SET LOCAL: only for this transaction
+                conn.execute(text(setting))
+            by_vector = (
+                conn.execute(
+                    vector_sql(clauses), {**params, "query_vector": query_vector, "limit": VECTOR_K}
+                )
+                .scalars()
+                .all()
+            )
+            by_text = (
+                conn.execute(text_sql(clauses), {**params, "query": req.query, "limit": TEXT_K})
+                .scalars()
+                .all()
+            )
         if mode == Mode.VECTOR:
             return self.lookup(list(by_vector)[: req.k])
         fused = [chunk_id for chunk_id, _ in rrf([by_vector, by_text])][:RERANK_K]

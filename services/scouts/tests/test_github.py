@@ -172,3 +172,52 @@ async def test_every_search_is_traced_as_a_tool_call() -> None:
     records = [TraceRecord.model_validate_json(line) for line in out.getvalue().splitlines()]
     assert len(records) == len(fake.queries) == 3
     assert {(r.agent, r.tool) for r in records} == {("scout_github", "fetch")}
+
+
+# --- #108: odd upstream data never ends a run ---------------------------------------------
+
+
+class OddGithub(FakeGithub):
+    """Answers the repository search with a twist, issues normally."""
+
+    def __init__(self, twist: str) -> None:
+        super().__init__()
+        self.twist = twist
+
+    def __call__(self, request: httpx.Request) -> httpx.Response:
+        body = json.loads(request.content)
+        if body["url"] != SEARCH_REPOS:
+            return super().__call__(request)
+        self.queries.append(body)
+        topic = body["params"]["q"].split()[0].removeprefix("topic:")
+        if self.twist == "html" and topic == "education":
+            page = self._page(SEARCH_REPOS, None).json()
+            page["clean_text"] = "<html>Service unavailable</html>"  # status 200, not JSON
+            return httpx.Response(200, json=page)
+        items: list[Any] = list(REPOS.get(topic, []))
+        if self.twist == "bad_item":
+            items.insert(0, {"full_name": 42})  # wrong type, missing keys
+            items.insert(1, "not a dict")
+        if self.twist == "bad_listing" and topic == "education":
+            return self._page(SEARCH_REPOS, ["a list", "not a dict"])
+        return self._page(SEARCH_REPOS, {"items": items})
+
+
+async def test_non_json_answer_is_one_failed_request() -> None:
+    items = Collected()
+    report = await make_scout(OddGithub("html")).collect(items.write)
+    assert report.failed >= 1
+    assert {i.external_id for i in items if i.kind == "repo"} == {"beta/planner", "acme/notewise"}
+
+
+async def test_an_odd_item_is_skipped_and_the_rest_kept() -> None:
+    items = Collected()
+    report = await make_scout(OddGithub("bad_item")).collect(items.write)
+    assert report.failed == 4  # two odd items in each of the two topic searches
+    assert "acme/quizzy" in {i.external_id for i in items}
+
+
+async def test_an_odd_listing_stops_early_but_returns_the_report() -> None:
+    items = Collected()
+    report = await make_scout(OddGithub("bad_listing")).collect(items.write)  # no exception
+    assert report.failed >= 1

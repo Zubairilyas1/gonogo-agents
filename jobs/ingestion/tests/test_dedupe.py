@@ -1,10 +1,11 @@
 from pathlib import Path
 
+from gonogo_ingest.normalise import NormaliseReport, add_items
+from gonogo_ingest.raw import RawItem
+from gonogo_ingest.store import CARDS_FILE, SOURCES_FILE, CardRecord, load_store
+
 from src.dedupe import merge_similar, similarity_key
-from src.normalise import NormaliseReport, add_items
 from src.pipeline import run_ingestion
-from src.raw import RawItem
-from src.store import CARDS_FILE, SOURCES_FILE, CardRecord, load_store
 
 from .helpers import comment, story, write_raw
 

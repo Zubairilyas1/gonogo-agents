@@ -98,7 +98,10 @@ class ToolsClient:
         fetched = await self.fetch(url, params)
         if fetched.status_code != 200:
             raise ToolsError("http_status", f"{url} answered {fetched.status_code}")
-        return json.loads(fetched.clean_text), fetched.flags
+        try:
+            return json.loads(fetched.clean_text), fetched.flags
+        except ValueError as exc:  # e.g. an HTML error page with status 200 (#108)
+            raise ToolsError("bad_json", f"{url} did not answer JSON") from exc
 
     async def aclose(self) -> None:
         await self._http.aclose()

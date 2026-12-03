@@ -17,10 +17,11 @@ npm run build      # dist/
 
 The API address is **not** compiled into the bundle. `index.html` loads `/config.js`, which
 sets `window.__GONOGO_CONFIG__ = { apiBaseUrl: ... }`. In the container,
-`docker/40-config.sh` (an nginx start hook) writes that file from `API_BASE_URL`
+`docker/40-config.sh` (an nginx start hook) writes it to `/tmp/config.js` from `API_BASE_URL`
 (default `/api`, so an Ingress can route `/api` to the gateway). One image works in every
 environment; the value is checked to contain only URL characters, and nginx serves
-`config.js` with `Cache-Control: no-store`.
+`config.js` (aliased from `/tmp`) with `Cache-Control: no-store`. The web root is never
+written, so the container works with `readOnlyRootFilesystem: true` plus an `emptyDir` at `/tmp`.
 
 ## Container
 

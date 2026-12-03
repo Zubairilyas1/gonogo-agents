@@ -25,3 +25,4 @@ uvicorn==0.55.0
 -e ./libs/llm[test]
 -e ./libs/tracing[test]
 -e ./libs/rubrics[test]
+-e ./libs/ingest[test]

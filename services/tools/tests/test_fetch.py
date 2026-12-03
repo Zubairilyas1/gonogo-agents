@@ -1,4 +1,6 @@
-from collections.abc import Callable
+import asyncio
+import time
+from collections.abc import AsyncIterator, Callable
 from pathlib import Path
 
 import httpx
@@ -167,3 +169,61 @@ def test_no_token_set_means_no_header(
     monkeypatch.delenv("TEST_GITHUB_TOKEN", raising=False)
     [github] = _headers_seen(make_client, "https://api.github.com/repos/x")
     assert "authorization" not in github
+
+
+# --- #108: streamed size cap and a total deadline -------------------------------------
+
+
+def test_large_body_without_content_length_is_cut_off_while_streaming(
+    make_client: MakeClient,
+) -> None:
+    sent = {"chunks": 0}
+
+    async def endless() -> AsyncIterator[bytes]:
+        for _ in range(10_000):  # 1 MB if read to the end
+            sent["chunks"] += 1
+            yield b"x" * 100
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        if request.url.path == "/robots.txt":
+            return httpx.Response(200, text="")
+        return httpx.Response(200, content=endless())  # streamed: no content-length
+
+    r = make_client(handler).post("/fetch", json=fetch_body("https://api.github.com/x"))
+    assert r.status_code == 502 and "larger than 1000 bytes" in r.json()["detail"]
+    assert sent["chunks"] < 20  # stopped just past the limit, not after 1 MB
+
+
+def test_declared_too_large_body_is_refused_before_reading(make_client: MakeClient) -> None:
+    def handler(request: httpx.Request) -> httpx.Response:
+        return httpx.Response(200, content=b"x" * 10, headers={"content-length": "5000000"})
+
+    r = make_client(handler).post("/fetch", json=fetch_body("https://api.github.com/x"))
+    assert r.status_code == 502
+
+
+def test_a_trickling_server_hits_the_total_deadline(config_path: Path) -> None:
+    from src.main import create_app
+    from src.settings import Settings
+
+    text = config_path.read_text(encoding="utf-8")
+    text = text.replace("timeout_s: 5", "timeout_s: 0.2").replace(
+        "max_attempts: 3", "max_attempts: 1"
+    )
+    config_path.write_text(text, encoding="utf-8")
+
+    async def trickle() -> AsyncIterator[bytes]:
+        for _ in range(100):
+            await asyncio.sleep(0.05)  # a byte now and then: never a per-read timeout
+            yield b"x"
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        if request.url.path == "/robots.txt":
+            return httpx.Response(200, text="")
+        return httpx.Response(200, content=trickle())
+
+    app = create_app(Settings(tools_config=config_path), transport=httpx.MockTransport(handler))
+    started = time.perf_counter()
+    r = TestClient(app).post("/fetch", json=fetch_body("https://api.github.com/x"))
+    assert r.status_code == 502 and "within 0.2 s" in r.json()["detail"]
+    assert time.perf_counter() - started < 3  # not 100 x 0.05 s

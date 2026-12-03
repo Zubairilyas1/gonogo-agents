@@ -23,7 +23,7 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
-from .store import CARDS_FILE, SOURCES_FILE, load_store
+from gonogo_ingest.store import CARDS_FILE, SOURCES_FILE, load_store
 
 MANIFEST = "manifest.json"
 FORMAT = 1

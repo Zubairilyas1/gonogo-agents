@@ -4,8 +4,7 @@ from datetime import date
 import pytest
 from gonogo_contracts import IdeaCard
 from gonogo_contracts.common import EVIDENCE_ID_PATTERN
-
-from src.chunk import CHUNK_WORDS, OVERLAP_WORDS, chunk_card, split_words
+from gonogo_ingest.chunk import CHUNK_WORDS, OVERLAP_WORDS, chunk_card, split_words
 
 
 def card(text: str, card_id: str = "card_abc123") -> IdeaCard:

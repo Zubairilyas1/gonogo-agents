@@ -159,3 +159,52 @@ def test_scout_endpoint_rejects_bad_requests(tmp_path: Path) -> None:
     api = client(tmp_path, TOOLS)
     assert api.post("/scout", json={"query": ""}).status_code == 422
     assert api.post("/scout", json={"query": "x", "max_pages": 500}).status_code == 422
+
+
+# --- #121: new items are sent to kb and searchable when the call returns ----------------
+
+KB = "http://kb:8000"
+
+
+class FakeToolsAndKb(FakeTools):
+    """M5 as above, plus kb POST /ingest (`kb_down`: kb answers 503)."""
+
+    def __init__(self, kb_down: bool = False) -> None:
+        super().__init__()
+        self.kb_down = kb_down
+        self.ingested: list[dict[str, Any]] = []
+
+    def __call__(self, request: httpx.Request) -> httpx.Response:
+        if str(request.url) != f"{KB}/ingest":
+            return super().__call__(request)
+        if self.kb_down:
+            return httpx.Response(503, json={"detail": "down"})
+        items = json.loads(request.content)["items"]
+        self.ingested.extend(items)
+        return httpx.Response(200, json={"cards_added": len(items) - 1, "cards_known": 1,
+                                         "chunks_written": 4, "items_dropped": 0})  # fmt: skip
+
+
+def scouts_with_kb(tmp_path: Path, fake: FakeToolsAndKb) -> OnDemandScouts:
+    tracer = TraceClient(stream=io.StringIO())
+    return OnDemandScouts(TOOLS, tmp_path, tracer, httpx.MockTransport(fake), kb_url=KB + "/")
+
+
+async def test_new_items_go_to_kb_and_cards_added_is_what_kb_made_searchable(
+    tmp_path: Path,
+) -> None:
+    fake = FakeToolsAndKb()
+    result = await scouts_with_kb(tmp_path, fake).scout(ScoutRequest(query="offline notes"))
+    assert len(fake.ingested) == 3  # the same items as the raw files
+    assert {i["external_id"] for i in fake.ingested} == {i.external_id for i in written(tmp_path)}
+    assert result.cards_added == 2  # kb's count: one card was already known
+
+
+async def test_kb_down_keeps_the_raw_file_and_reports_nothing_searchable(
+    tmp_path: Path,
+) -> None:
+    result = await scouts_with_kb(tmp_path, FakeToolsAndKb(kb_down=True)).scout(
+        ScoutRequest(query="offline notes")
+    )
+    assert result.cards_added == 0 and result.pages_fetched == 2
+    assert len(written(tmp_path)) == 3  # the scheduled ingestion still gets them

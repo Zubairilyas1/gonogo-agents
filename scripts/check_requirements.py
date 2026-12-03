@@ -17,21 +17,25 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 SERVICES = ROOT / "services"
 
-# Installed into the images from libs/ (see the Dockerfiles), not from requirements:
-# every package under libs/*/src, plus each service's own `src`.
-LOCAL_PACKAGES = {"src"} | {
-    pkg.name for pkg in (ROOT / "libs").glob("*/src/*") if (pkg / "__init__.py").exists()
+# Installed into every image from libs/ (see the Dockerfiles), not from requirements.
+LOCAL_PACKAGES = {
+    "gonogo_contracts",
+    "gonogo_ingest",
+    "gonogo_llm",
+    "gonogo_rubrics",
+    "gonogo_tracing",
+    "src",
 }
 # Import name -> distribution name, where they differ.
 DISTRIBUTION = {
     "yaml": "pyyaml",
+    "sklearn": "scikit-learn",
     "jwt": "pyjwt",
     "argon2": "argon2-cffi",
     "psycopg": "psycopg",
     "email_validator": "email-validator",
     "prometheus_client": "prometheus-client",
     "pydantic_settings": "pydantic-settings",
-    "sklearn": "scikit-learn",
 }
 # Pulled in by another pinned package the service depends on directly.
 PROVIDED_BY = {"pydantic": "fastapi", "starlette": "fastapi"}

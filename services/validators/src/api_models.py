@@ -71,8 +71,12 @@ class ScoreRequest(Contract):
     scorer: ScorerName
     idea: ValidateInput
     profile: StudentProfile | None = None
-    evidence: list[EvidenceItem]
-    rubrics_version: str = Field(min_length=1)
+    evidence: list[EvidenceItem] = Field(max_length=50)  # bounds the prompt size (#107)
+    rubrics_version: str = Field(
+        min_length=1,
+        description="Recorded by the caller; the scorer always uses the newest rubric files "
+        "it loaded at start, and each score names that version (rubric_version).",
+    )
 
     @model_validator(mode="after")
     def _profile_only_for_feasibility(self) -> "ScoreRequest":

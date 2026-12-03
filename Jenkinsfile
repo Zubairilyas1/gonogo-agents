@@ -23,7 +23,7 @@ pipeline {
   environment {
     TAG = "${env.GIT_COMMIT.take(7)}"
     REGISTRY = 'ghcr.io/zubairilyas1'
-    SERVICES = 'verdict gateway orchestrator ideation critic'
+    SERVICES = 'verdict gateway orchestrator ideation critic kb analyst validators tools scouts agentops ui'
   }
 
   stages {

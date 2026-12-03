@@ -74,6 +74,16 @@ class StartedRun:
     version: int | None = None
 
 
+def public_result(result: dict[str, Any]) -> dict[str, Any]:
+    """What students see in RunStatus.result: the Verdict itself for runs that produce one
+    (validate, what-if, challenge), as the contract says. The orchestrator wraps it with
+    the bookkeeping the gateway needs to store it (idea version, profile version); that
+    stays internal. Discover results pass through unchanged.
+    """
+    verdict = result.get("verdict")
+    return verdict if isinstance(verdict, dict) else result
+
+
 @dataclass(frozen=True)
 class RunService:
     runs: RunRepository
@@ -216,6 +226,7 @@ class RunService:
         self.runs.update_progress(row, index_status(status.state), status.spend_usd)
         if status.state == RunState.DONE and status.result:
             self._store_verdict(row, status.result)
+            return status.model_copy(update={"result": public_result(status.result)})
         return status
 
     def _store_verdict(self, row: TraceIndex, result: dict[str, Any]) -> None:

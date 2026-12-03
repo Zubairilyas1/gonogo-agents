@@ -6,7 +6,8 @@
 set -uo pipefail
 
 NS=idea-validator
-SERVICES="${SERVICES:-verdict gateway orchestrator ideation critic}"
+# Services with /ready on port 8000 (the UI is checked through the ingress below).
+SERVICES="${SERVICES:-verdict gateway orchestrator ideation critic kb analyst validators tools scouts agentops}"
 BASE_URL="${BASE_URL:-http://localhost:8080/api}"
 k() { kubectl ${CONTEXT:+--context "$CONTEXT"} "$@"; }
 # python3 in Jenkins/Linux, python on Windows Git Bash.
@@ -27,7 +28,15 @@ for svc in $SERVICES; do
   fi
 done
 
-# 2. One validate through the public ingress: register, log in, profile, validate.
+# 2. The UI is served through the ingress at / (it has no /ready of its own).
+ui_base="${BASE_URL%/api}"
+if [[ "$(curl -s -o /dev/null -w '%{http_code}' "$ui_base/")" == "200" ]]; then
+  pass "ui / through the ingress"
+else
+  fail "ui / through the ingress"
+fi
+
+# 3. One validate through the public ingress: register, log in, profile, validate.
 email="smoke-$(date +%s)-$RANDOM@example.com"
 password="smoke-test-password-123"
 json='content-type: application/json'

@@ -2,8 +2,8 @@
 
 import time
 from collections.abc import Callable
-from dataclasses import dataclass
-from typing import Protocol
+from dataclasses import dataclass, field
+from typing import Any, Protocol
 
 import httpx
 
@@ -13,6 +13,10 @@ class LLMRequest:
     system: str
     user: str
     temperature: float = 0.0
+    # JSON Schema of the expected reply. Sent as response_format json_schema, so servers that
+    # support it (OpenAI, Ollama, llama.cpp, vLLM) constrain decoding to valid output.
+    # Not part of the replay key (see recording.request_key).
+    json_schema: dict[str, Any] | None = field(default=None, compare=False)
 
 
 @dataclass(frozen=True)
@@ -61,7 +65,7 @@ class OpenAICompatibleBackend:
         body = {
             "model": self.model,
             "temperature": request.temperature,
-            "response_format": {"type": "json_object"},
+            "response_format": _response_format(request),
             "messages": [
                 {"role": "system", "content": request.system},
                 {"role": "user", "content": request.user},
@@ -84,6 +88,13 @@ class OpenAICompatibleBackend:
             cost_usd=cost,
             latency_ms=latency_ms,
         )
+
+
+def _response_format(request: LLMRequest) -> dict[str, Any]:
+    if request.json_schema is None:
+        return {"type": "json_object"}
+    name = str(request.json_schema.get("title", "reply"))
+    return {"type": "json_schema", "json_schema": {"name": name, "schema": request.json_schema}}
 
 
 class FakeBackend:

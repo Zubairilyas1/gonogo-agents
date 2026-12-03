@@ -6,9 +6,11 @@ from gonogo_llm import (
     FakeBackend,
     LLMClient,
     LLMOutputError,
+    LLMRequest,
     OpenAICompatibleBackend,
     client_from_env,
     parse_json,
+    request_key,
 )
 from pydantic import BaseModel
 
@@ -90,8 +92,32 @@ async def test_openai_compatible_backend_request_and_cost() -> None:
     r = await LLMClient(backend).complete_json("sys", "user", Score)
     assert seen["url"] == "https://api.example.com/v1/chat/completions"
     assert seen["auth"] == "Bearer k"
-    assert seen["body"]["response_format"] == {"type": "json_object"}  # type: ignore[index]
+    # The expected schema is sent, so servers that support it constrain the output.
+    assert seen["body"]["response_format"] == {  # type: ignore[index]
+        "type": "json_schema",
+        "json_schema": {"name": "Score", "schema": Score.model_json_schema()},
+    }
     assert r.tokens_in == 1000 and r.cost_usd == pytest.approx(0.0015)
+
+
+async def test_request_without_schema_asks_for_any_json() -> None:
+    seen: dict[str, object] = {}
+
+    def handler(req: httpx.Request) -> httpx.Response:
+        seen["body"] = json.loads(req.content)
+        return httpx.Response(200, json={"choices": [{"message": {"content": GOOD}}]})
+
+    backend = OpenAICompatibleBackend(
+        "local", "http://scorer:8000/v1", "m", transport=httpx.MockTransport(handler)
+    )
+    await backend.complete(LLMRequest("sys", "user"))
+    assert seen["body"]["response_format"] == {"type": "json_object"}  # type: ignore[index]
+
+
+def test_schema_is_not_part_of_the_replay_key() -> None:
+    plain = LLMRequest("sys", "user")
+    with_schema = LLMRequest("sys", "user", json_schema=Score.model_json_schema())
+    assert request_key(plain) == request_key(with_schema)
 
 
 def test_client_from_env_modes() -> None:

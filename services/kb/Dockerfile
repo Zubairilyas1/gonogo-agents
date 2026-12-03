@@ -7,8 +7,9 @@ ARG SERVICE_DIR
 WORKDIR /build
 COPY ${SERVICE_DIR}/requirements.txt ./requirements.txt
 COPY libs/contracts ./libs/contracts
+COPY libs/ingest ./libs/ingest
 RUN pip install --no-cache-dir --prefix=/install -r requirements.txt \
- && pip install --no-cache-dir --prefix=/install ./libs/contracts
+ && pip install --no-cache-dir --prefix=/install ./libs/contracts ./libs/ingest
 # Download both models now: in Kubernetes only the tool layer may reach the internet,
 # so the pod must not fetch them at start (DDR-004).
 RUN PYTHONPATH=/install/lib/python3.12/site-packages python -c \

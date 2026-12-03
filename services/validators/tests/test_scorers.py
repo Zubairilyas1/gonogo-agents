@@ -17,6 +17,8 @@ from src.settings import Settings
 
 RUBRICS = latest_rubrics()
 T = datetime(2026, 12, 2, tzinfo=UTC)
+
+
 def evidence(evidence_id: str, quote: str, source: str, url: str) -> EvidenceItem:
     card_id = evidence_id.split("#")[0]
     return EvidenceItem(evidence_id=evidence_id, card_id=card_id, quote=quote, source=source,
@@ -77,7 +79,9 @@ async def test_invented_evidence_ids_are_dropped_and_then_it_abstains() -> None:
 
 
 async def test_partly_invented_ids_keep_only_the_real_ones() -> None:
-    llm, _ = client(reply(s("risk", 4.0, ["card_zz99#c0", "card_a1#c0", "card_a1#c0"])), )
+    llm, _ = client(
+        reply(s("risk", 4.0, ["card_zz99#c0", "card_a1#c0", "card_a1#c0"])),
+    )
     [d] = (await score(request(ScorerName.RISK), RUBRICS, llm)).scores
     assert d.evidence_ids == ["card_a1#c0"] and d.score == 4.0
 
@@ -92,8 +96,11 @@ async def test_null_score_and_missing_dimension_abstain() -> None:
 
 async def test_feasibility_estimates_hours_and_scores_learning() -> None:
     llm, backend = client(
-        reply(s("feasibility", 4.0, ["card_a1#c0"]), s("learning", 4.5, ["card_b2#c1"]),
-              estimated_hours=120)  # fmt: skip
+        reply(
+            s("feasibility", 4.0, ["card_a1#c0"]),
+            s("learning", 4.5, ["card_b2#c1"]),
+            estimated_hours=120,
+        )  # fmt: skip
     )
     result = await score(request(ScorerName.FEASIBILITY), RUBRICS, llm)
     assert result.estimated_hours == 120
@@ -114,8 +121,11 @@ async def test_risk_blockers_and_competition_duplicate_pass_through() -> None:
     llm, _ = client(reply(s("risk", 1.0, ["card_a1#c0"]), blockers=["stores health data"]))
     assert (await score(request(ScorerName.RISK), RUBRICS, llm)).blockers == ["stores health data"]
     llm, _ = client(
-        reply(s("competition", 2.0, ["card_a1#c0"]), s("differentiation", 1.0, ["card_a1#c0"]),
-              duplicate_of="Notewise")  # fmt: skip
+        reply(
+            s("competition", 2.0, ["card_a1#c0"]),
+            s("differentiation", 1.0, ["card_a1#c0"]),
+            duplicate_of="Notewise",
+        )  # fmt: skip
     )
     result = await score(request(ScorerName.COMPETITION_DIFFERENTIATION), RUBRICS, llm)
     assert result.duplicate_of == "Notewise"
@@ -146,3 +156,35 @@ def test_profile_rule_is_enforced_on_the_request() -> None:
     with pytest.raises(ValueError, match="must not receive the profile"):
         ScoreRequest(scorer=ScorerName.RISK, idea=IDEA, profile=PROFILE, evidence=[],
                      rubrics_version="r1")  # fmt: skip
+
+
+# --- #123: ranges in the prompt, percentages tolerated ------------------------------------
+
+
+def test_prompt_states_the_ranges_and_shows_a_real_evidence_id() -> None:
+
+    from src.scorers import build_prompt
+
+    req = request(ScorerName.FEASIBILITY)
+    system, user = build_prompt(req, RUBRICS, {})
+    assert "0 to 5" in system and "from 0 to 1" in system and "never a percentage" in system
+    assert "square brackets" in system
+    example = json.loads(system.split("not a real score):\n", 1)[1].split("\n", 1)[0])
+    [entry] = example["scores"]
+    assert entry["evidence_ids"] == ["card_a1#c0"]  # the first id of this request
+    assert 0 <= entry["confidence"] <= 1 and 0 <= entry["score"] <= 5
+    assert "estimated_hours" in example  # feasibility asks for it
+    assert "[card_a1#c0]" in user
+
+
+@pytest.mark.parametrize(("given", "kept"), [(100, 1.0), (85, 0.85), (0.6, 0.6), (1, 1.0)])
+async def test_confidence_as_percentage_is_read_as_a_share(given: float, kept: float) -> None:
+    llm, _ = client(reply(s("demand_pain", 4, ["card_a1#c0"], conf=given)))
+    [d] = (await score(request(ScorerName.DEMAND_PAIN), RUBRICS, llm)).scores
+    assert d.confidence == pytest.approx(kept) and not d.abstained
+
+
+async def test_confidence_far_out_of_range_still_fails() -> None:
+    llm, _ = client(*[reply(s("demand_pain", 4, ["card_a1#c0"], conf=250))] * 3)
+    with pytest.raises(LLMOutputError):
+        await score(request(ScorerName.DEMAND_PAIN), RUBRICS, llm)

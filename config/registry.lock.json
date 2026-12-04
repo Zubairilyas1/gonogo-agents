@@ -2,6 +2,7 @@
   "files": {
     "prompts/critic_judge@v1.md": "288e121950aecceaf98532a802b016bce6961a45f8619f76a37ae29d9849f1e5",
     "prompts/critic_rail@v1.md": "c66bd2f508c77cadc14b1c129d16519f85f603674967e3f0510545e3ad5638f5",
+    "prompts/critic_rail@v2.md": "f0ba43054a8ac035a0fb561ad153af61a0969a2ad0e29407f632be6fa1817896",
     "prompts/gap_analyst@v1.md": "8495a6ab53273873043f63b4bb800397479ebbbed6bd8f3b1ee5ad227d3573f7",
     "prompts/ideator@v1.md": "a59bb842c7edc9e4d2c8bb214273f57bf8c259ebf9e2cde9c9cf2a6478dede42",
     "prompts/skeptic@v1.md": "3f808345282a48a6dd02611826315797eb18577133ee106bafdf7c01a7418f03",

@@ -32,7 +32,7 @@ class Settings(BaseSettings):
 
     prompts_dir: Path = Field(default_factory=default_prompts_dir)
     judge_prompt: str = "critic_judge@v1"
-    rail_prompt: str = "critic_rail@v1"
+    rail_prompt: str = "critic_rail@v2"
 
     # Share of the claim's content words that must appear in its quotes. A cheap check
     # that stops a judge from "supporting" a claim its quotes do not mention.

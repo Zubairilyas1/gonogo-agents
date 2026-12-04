@@ -175,7 +175,8 @@ class GatewaySystem:
         self._timeout_s = timeout_s
 
     async def _login(self, item: LabelledItem) -> dict[str, str]:
-        email = f"eval-{item.id}-{secrets.token_hex(4)}@eval.invalid"
+        # Not .invalid: the gateway's email check refuses reserved names (422 on register).
+        email = f"eval-{item.id}-{secrets.token_hex(4)}@eval.example.com"
         password = secrets.token_urlsafe(16)
         credentials = {"email": email, "password": password}
         (await self._http.post("/auth/register", json=credentials)).raise_for_status()

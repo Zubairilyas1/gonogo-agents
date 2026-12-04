@@ -4,6 +4,7 @@
 #   scout-github   daily 02:30         GitHub repositories + feature requests
 #   scout-yc       weekly, Monday      YC companies (yc-oss API)
 #   ingestion      every 6 hours :45   raw items -> cards -> chunks + embeddings in kb-db
+#   analyst-niches every 6 hours :15   cards -> niches + trends (30 min after ingestion)
 #
 # Scouts reach the internet only through the tool layer (TOOLS_URL); the NetworkPolicy
 # gives these pods no other way out. Raw items and the card store live on the shared
@@ -181,4 +182,57 @@ spec:
                 - { name: tmp, mountPath: /tmp }
           volumes:
             - { name: data, persistentVolumeClaim: { claimName: scout-data } }
+            - { name: tmp, emptyDir: {} }
+---
+# Niche clustering and trends (M7): groups the new cards into niches so POST /gaps and
+# discover have something to work with. Without it the niches table stays empty and
+# every discover run ends with "no gaps found".
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: analyst-niches
+  namespace: idea-validator
+  labels: { app: analyst-niches }
+spec:
+  schedule: "15 1-23/6 * * *" # 30 minutes after ingestion
+  concurrencyPolicy: Forbid
+  successfulJobsHistoryLimit: 3
+  failedJobsHistoryLimit: 3
+  jobTemplate:
+    spec:
+      backoffLimit: 2
+      activeDeadlineSeconds: 1800
+      template:
+        # Not app=analyst: the analyst Service would then send requests to this pod.
+        metadata: { labels: { app: analyst-niches } }
+        spec:
+          restartPolicy: OnFailure
+          automountServiceAccountToken: false
+          securityContext:
+            runAsNonRoot: true
+            runAsUser: 10001
+            runAsGroup: 10001
+            seccompProfile: { type: RuntimeDefault }
+          containers:
+            - name: niches
+              image: ghcr.io/zubairilyas1/gonogo-analyst:0000000
+              command: ["python", "-m", "src.cli"]
+              env:
+                - { name: KB_POSTGRES_HOST, value: "kb-db" }
+                - { name: KB_POSTGRES_DB, value: "kb" }
+                - name: KB_POSTGRES_USER
+                  valueFrom: { secretKeyRef: { name: gonogo-secrets, key: KB_POSTGRES_USER } }
+                - name: KB_POSTGRES_PASSWORD
+                  valueFrom: { secretKeyRef: { name: gonogo-secrets, key: KB_POSTGRES_PASSWORD } }
+                - { name: AGENTOPS_URL, value: "http://agentops:8000" }
+              resources:
+                requests: { cpu: 200m, memory: 512Mi }
+                limits: { cpu: "1", memory: 1Gi }
+              securityContext:
+                allowPrivilegeEscalation: false
+                readOnlyRootFilesystem: true
+                capabilities: { drop: ["ALL"] }
+              volumeMounts:
+                - { name: tmp, mountPath: /tmp }
+          volumes:
             - { name: tmp, emptyDir: {} }

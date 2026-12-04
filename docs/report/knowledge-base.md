@@ -48,12 +48,13 @@ its quote and source URL, which is what lets scorers cite evidence.
 
 | Pipeline | Recall@5 | MRR@10 |
 |---|---|---|
-| Vector only | _to fill from S14_ | _to fill_ |
-| Hybrid (RRF) | _to fill_ | _to fill_ |
-| Hybrid + rerank | _to fill_ | _to fill_ |
+| Vector only | 0.354 | 0.379 |
+| Hybrid (RRF) | 0.379 | 0.450 |
+| **Hybrid + rerank** | **0.480** | **0.595** |
 
-_To do before submission: label at least 20 queries by hand (eval/retrieval/queries.yaml),
-run `python -m src.retrieval_gate`, paste the three rows here and into DDR-002._
+20 hand-labelled questions (63 relevant cards) on the 2026-12-02 knowledge base. Reranking
+gives the largest gains on detailed and market questions; problems described in other
+words stay weak (MRR 0.28). Full analysis and limits: `docs/decisions/DDR-002-hybrid-search.md`.
 
 ## Niches, trends, gaps (M7)
 

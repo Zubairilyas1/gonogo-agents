@@ -31,7 +31,7 @@ for svc in "${SERVICES[@]}"; do
   k -n "$NS" rollout status "deployment/${svc}" --timeout=600s
 done
 
-# 1b. Scheduled jobs (scouts and ingestion). cronjobs.yaml is not in the kustomization and
+# 1b. Scheduled jobs (scouts, ingestion, niche clustering). cronjobs.yaml is not in the kustomization and
 #     carries a placeholder tag (0000000); locally the jobs run the :dev images loaded here.
 #     Applying it keeps their measured resources current (ingestion needs 3Gi to index).
 kind load docker-image "ghcr.io/zubairilyas1/gonogo-ingestion:dev" --name "$CLUSTER"

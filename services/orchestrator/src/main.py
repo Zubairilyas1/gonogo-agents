@@ -103,7 +103,12 @@ def default_workflows(settings: Settings) -> dict[RunKind, Workflow]:
             agents, ValidateSettings(rubrics_version=settings.rubrics_version)
         ),
         RunKind.DISCOVER: build_discover(
-            agents, DiscoverSettings(rubrics_version=settings.rubrics_version)
+            agents,
+            DiscoverSettings(
+                rubrics_version=settings.rubrics_version,
+                validate_concurrency=settings.discover_validate_concurrency,
+                validate_timeout_s=settings.discover_validate_timeout_s,
+            ),
         ),
     }
 

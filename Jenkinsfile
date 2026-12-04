@@ -70,6 +70,13 @@ pipeline {
     }
 
     stage('Smoke') {
+      environment {
+        // Inside the Jenkins container localhost:8080 is Jenkins itself; the kind ingress
+        // is the control-plane node on the shared `kind` Docker network.
+        BASE_URL = 'http://gonogo-control-plane/api'
+        // The UI has no /ready; smoke_test.sh checks it through the ingress instead.
+        SERVICES = 'verdict gateway orchestrator ideation critic kb analyst validators tools scouts agentops'
+      }
       steps {
         withCredentials([file(credentialsId: 'kubeconfig', variable: 'KUBECONFIG')]) {
           sh 'bash scripts/smoke_test.sh'

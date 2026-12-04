@@ -139,6 +139,12 @@ In pytest, `test_gate_against_the_real_knowledge_base` runs the same check when 
 are labelled and `KB_EVAL_DATABASE_URL` points at a kb-db holding the real snapshot;
 otherwise it skips and says what is missing. The three-way numbers go into DDR-002.
 
+CI runs the CLI explicitly in the required `tests` job against a separate restored
+`kb_eval` database, so the CI gate cannot skip. The embedded snapshot export,
+release asset names and local commands are documented in
+[`eval/retrieval/README.md`](../../eval/retrieval/README.md). The two database assets
+must be published before the CI step can pass.
+
 ## On-demand ingest (#121)
 
 `POST /ingest {"items": [RawItem, ...]}` (1-500) -> `{cards_added, cards_known, chunks_written, items_dropped}`.

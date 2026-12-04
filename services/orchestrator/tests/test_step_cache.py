@@ -54,11 +54,13 @@ async def test_new_version_in_force_misses_the_cache() -> None:
     assert calls == [1, 1]
 
 
-async def test_none_outputs_are_not_cached() -> None:
+@pytest.mark.parametrize("empty", [None, [], {}])
+async def test_empty_outputs_are_not_cached(empty: Any) -> None:
+    # e.g. "no gaps for this niche yet": the next ingestion may change that.
     cache = MemoryStepCache()
 
-    async def nothing(ctx: RunContext) -> None:
-        return None
+    async def nothing(ctx: RunContext) -> Any:
+        return empty
 
     runner, *_ = make_runner(cache=cache)
     wf = Workflow("w", (Step("n", nothing, cache_key=lambda out, start: 1),))

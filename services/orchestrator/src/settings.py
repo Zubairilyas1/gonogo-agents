@@ -45,6 +45,12 @@ class Settings(BaseSettings):
     verdict_url: str = "http://verdict:8000"
     service_timeout_s: float = Field(default=60.0, gt=0)
 
+    # Discover scores its survivors (4 scorers each) this many at a time. One local GPU
+    # (kind) runs the model calls one by one, so there 1 at a time with a longer step
+    # timeout keeps every call under service_timeout_s.
+    discover_validate_concurrency: int = Field(default=3, ge=1)
+    discover_validate_timeout_s: float = Field(default=300.0, gt=0)
+
 
 @lru_cache
 def get_settings() -> Settings:

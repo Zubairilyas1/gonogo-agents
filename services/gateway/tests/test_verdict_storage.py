@@ -144,3 +144,12 @@ def test_listing_ideas_works_while_the_orchestrator_is_down(
     assert r.status_code == 200
     assert r.json()["items"][0]["verdict"] is None  # saved on a later listing
     assert _counts(engine) == (0, 0)
+
+
+def test_the_verdict_names_the_idea_not_its_version(
+    client: TestClient, orchestrator: FakeOrchestrator
+) -> None:
+    # The UI sends challenge and what-if to /ideas/{verdict.idea_id}/...
+    h, run_id, idea_id = _validated_run(client, orchestrator)
+    verdict = client.get(f"/runs/{run_id}", headers=h).json()["result"]
+    assert verdict["idea_id"] == idea_id

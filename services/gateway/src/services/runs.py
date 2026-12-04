@@ -78,14 +78,21 @@ class StartedRun:
     version: int | None = None
 
 
-def public_result(result: dict[str, Any]) -> dict[str, Any]:
+def public_result(result: dict[str, Any], idea_id: uuid.UUID | None = None) -> dict[str, Any]:
     """What students see in RunStatus.result: the Verdict itself for runs that produce one
     (validate, what-if, challenge), as the contract says. The orchestrator wraps it with
     the bookkeeping the gateway needs to store it (idea version, profile version); that
     stays internal. Discover results pass through unchanged.
     """
     verdict = result.get("verdict")
-    return verdict if isinstance(verdict, dict) else result
+    if not isinstance(verdict, dict):
+        return result
+    if idea_id is not None:
+        # The orchestrator names the idea *version* in Verdict.idea_id; the UI uses the
+        # verdict's idea_id for challenge and what-if (/ideas/{idea_id}/...), so give the
+        # student the idea's own id, as history and compare do.
+        verdict = {**verdict, "idea_id": str(idea_id)}
+    return verdict
 
 
 @dataclass(frozen=True)
@@ -230,7 +237,7 @@ class RunService:
         self.runs.update_progress(row, index_status(status.state), status.spend_usd)
         if status.state == RunState.DONE and status.result:
             self._store_verdict(row, status.result)
-            return status.model_copy(update={"result": public_result(status.result)})
+            return status.model_copy(update={"result": public_result(status.result, row.idea_id)})
         return status
 
     def sync_unfinished(self, user_id: uuid.UUID, limit: int = 10) -> None:

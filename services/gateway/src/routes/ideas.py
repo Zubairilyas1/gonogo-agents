@@ -4,7 +4,7 @@ import uuid
 
 from fastapi import APIRouter, Depends, HTTPException, Query, status
 
-from ..deps import CurrentUser, IdeaServiceDep
+from ..deps import CurrentUser, IdeaServiceDep, RunServiceDep
 from ..ratelimit import limit_by_user
 from ..schemas import CompareOut, IdeasPage, VersionOut
 from ..services.ideas import IdeaNotFound, NoVerdictYet
@@ -16,9 +16,11 @@ router = APIRouter(tags=["ideas"], dependencies=[Depends(limit_by_user("api"))])
 def list_ideas(
     user: CurrentUser,
     ideas: IdeaServiceDep,
+    runs: RunServiceDep,
     limit: int = Query(default=20, ge=1, le=50),
     offset: int = Query(default=0, ge=0),
 ) -> IdeasPage:
+    runs.sync_unfinished(user.id)  # verdicts of runs whose tab was closed
     return ideas.list_page(user.id, limit, offset)
 
 

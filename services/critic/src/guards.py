@@ -109,6 +109,23 @@ _REQUEST_START = re.compile(
 )
 
 
+# The small dev model blocked real student product ideas as "homework" (6 of 44 labelled
+# ideas, e.g. "Lab report formatter: a web tool that checks lab reports"); a better prompt
+# moved the mistakes around instead of removing them. So when the model says off-topic
+# but the text names something to build and is not phrased as a request, it is allowed.
+# Requests ("write my essay", "solve this", "what is ...") are still blocked.
+_PRODUCT_WORDS = re.compile(
+    r"\b(app|apps|application|tool|tools|platform|service|website|site|web|portal|system|"
+    r"extension|plugin|bot|chatbot|marketplace|tracker|finder|planner|dashboard|api|saas|"
+    r"software|checker|generator|formatter|assistant|alerts?|queue|log)\b",
+    re.IGNORECASE,
+)
+
+
+def describes_product(text: str) -> bool:
+    return bool(_PRODUCT_WORDS.search(text)) and not _REQUEST_START.match(text.lstrip())
+
+
 def plain_niche(text: str) -> bool:
     return (
         len(text.split()) <= NICHE_MAX_WORDS and "?" not in text and not _REQUEST_START.match(text)
@@ -146,7 +163,7 @@ class InputRail:
             topic = await self.llm.complete_json(
                 self.prompt.system, render_data({"field": req.field, "text": text}), TopicOutput
             )
-            if not topic.value.on_topic:
+            if not topic.value.on_topic and not describes_product(text):
                 self.metrics.rejected.labels(req.field, "off_topic").inc()
                 return RailResponse(
                     allowed=False,

@@ -5,7 +5,7 @@ set -euo pipefail
 
 TAG="${1:?usage: push_images.sh <tag>}"
 REGISTRY="${REGISTRY:-ghcr.io/zubairilyas1}"
-SERVICES="${SERVICES:-verdict gateway orchestrator ideation critic}"
+SERVICES="${SERVICES:-verdict gateway orchestrator ideation critic kb analyst validators tools scouts agentops ui}"
 
 for svc in $SERVICES; do
   docker push "${REGISTRY}/gonogo-${svc}:${TAG}"

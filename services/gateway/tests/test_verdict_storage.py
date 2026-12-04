@@ -104,3 +104,13 @@ def test_unfinished_or_discover_runs_store_nothing(
     orchestrator.set_state(run_id, state=RunState.DONE, result={"ideas": []})
     client.get(f"/runs/{run_id}", headers=h)
     assert _counts(engine) == (0, 0)
+
+
+def test_public_result_is_the_verdict_itself(
+    client: TestClient, orchestrator: FakeOrchestrator
+) -> None:
+    """The UI reads RunStatus.result as a Verdict; the orchestrator's wrapper stays internal."""
+    h, run_id, _ = _validated_run(client, orchestrator)
+    result = client.get(f"/runs/{run_id}", headers=h).json()["result"]
+    assert result["verdict"] == "GO" and result["score"] == 70.5
+    assert "idea_version_id" not in result and "profile_version" not in result

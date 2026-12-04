@@ -5,7 +5,7 @@
 set -euo pipefail
 
 NS=idea-validator
-SERVICES="${*:-${SERVICES:-verdict gateway orchestrator ideation critic}}"
+SERVICES="${*:-${SERVICES:-verdict gateway orchestrator ideation critic kb analyst validators tools scouts agentops ui}}"
 k() { kubectl ${CONTEXT:+--context "$CONTEXT"} "$@"; }
 
 for svc in $SERVICES; do

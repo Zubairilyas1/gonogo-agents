@@ -160,8 +160,10 @@ def build_validate(agents: Agents, settings: ValidateSettings | None = None) -> 
         """Scouts fetch fresh pages (M4 via M5), then search again."""
         idea = _idea(ctx)
         query = f"{idea.title}\n{idea.text}"[:2000]
+        # Scouts call keyword search APIs (GitHub, Hacker News), which return nothing for a
+        # paragraph; the title is the keyword query. The KB's embedding search gets it all.
         scouted = await agents.scouts.scout(
-            ScoutRequest(query=query, max_pages=cfg.deep_search_pages)
+            ScoutRequest(query=idea.title, max_pages=cfg.deep_search_pages)
         )
         await _charge(ctx, scouted.usage, pages=scouted.pages_fetched)
         found = (await agents.kb.search(SearchRequest(query=query, k=cfg.search_k))).items

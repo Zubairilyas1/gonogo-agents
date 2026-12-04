@@ -10,6 +10,7 @@
 # admission webhook runs, so the apps are deployed first and never wait on it.
 # Images are built first, e.g.:
 #   docker build -f services/gateway/Dockerfile -t ghcr.io/zubairilyas1/gonogo-gateway:dev .
+#   docker build -f jobs/ingestion/Dockerfile -t ghcr.io/zubairilyas1/gonogo-ingestion:dev .
 set -euo pipefail
 
 CLUSTER=gonogo
@@ -17,7 +18,7 @@ CTX="kind-${CLUSTER}"
 NS=idea-validator
 INGRESS_NGINX_VERSION=controller-v1.11.2
 METRICS_SERVER_VERSION=v0.7.2
-SERVICES=(verdict gateway orchestrator ideation critic)
+SERVICES=(verdict gateway orchestrator ideation critic kb analyst validators tools scouts agentops ui)
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 k() { kubectl --context "$CTX" "$@"; }
 
@@ -29,6 +30,12 @@ k apply -k "$ROOT/k8s"
 for svc in "${SERVICES[@]}"; do
   k -n "$NS" rollout status "deployment/${svc}" --timeout=600s
 done
+
+# 1b. Scheduled jobs (scouts and ingestion). cronjobs.yaml is not in the kustomization and
+#     carries a placeholder tag (0000000); locally the jobs run the :dev images loaded here.
+#     Applying it keeps their measured resources current (ingestion needs 3Gi to index).
+kind load docker-image "ghcr.io/zubairilyas1/gonogo-ingestion:dev" --name "$CLUSTER"
+sed 's|:0000000$|:dev|' "$ROOT/k8s/cronjobs.yaml" | k apply -f -
 
 # 2. Ingress controller built for kind (node port 80 -> localhost:8080), then the Ingress.
 k apply -f "https://raw.githubusercontent.com/kubernetes/ingress-nginx/${INGRESS_NGINX_VERSION}/deploy/static/provider/kind/deploy.yaml"

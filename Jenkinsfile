@@ -23,7 +23,7 @@ pipeline {
   environment {
     TAG = "${env.GIT_COMMIT.take(7)}"
     REGISTRY = 'ghcr.io/zubairilyas1'
-    SERVICES = 'verdict gateway orchestrator ideation critic'
+    SERVICES = 'verdict gateway orchestrator ideation critic kb analyst validators tools scouts agentops ui'
   }
 
   stages {
@@ -58,9 +58,25 @@ pipeline {
           sh 'bash scripts/deploy.sh "$TAG"'
         }
       }
+      post {
+        // A rollout that never becomes ready (e.g. the image cannot be pulled) skips Smoke,
+        // so roll back here too; deploy.sh sets every image before waiting on any.
+        failure {
+          withCredentials([file(credentialsId: 'kubeconfig', variable: 'KUBECONFIG')]) {
+            sh 'bash scripts/rollback.sh'
+          }
+        }
+      }
     }
 
     stage('Smoke') {
+      environment {
+        // Inside the Jenkins container localhost:8080 is Jenkins itself; the kind ingress
+        // is the control-plane node on the shared `kind` Docker network.
+        BASE_URL = 'http://gonogo-control-plane/api'
+        // The UI has no /ready; smoke_test.sh checks it through the ingress instead.
+        SERVICES = 'verdict gateway orchestrator ideation critic kb analyst validators tools scouts agentops'
+      }
       steps {
         withCredentials([file(credentialsId: 'kubeconfig', variable: 'KUBECONFIG')]) {
           sh 'bash scripts/smoke_test.sh'

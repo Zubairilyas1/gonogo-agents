@@ -98,6 +98,7 @@ async def test_thin_evidence_asks_before_deep_search_then_uses_it() -> None:
     record = await runner.run(record, workflow)
     assert record.status.state == RunState.DONE, record.status.error
     assert scouts.calls == 1
+    assert scouts.requests[0].query == "Study planner"  # keywords, not the paragraph
     assert len(record.outputs["deep_search"]) == 5
     assert _verdict(record).gates.evidence.value == "pass"
 

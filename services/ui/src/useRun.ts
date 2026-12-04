@@ -29,6 +29,7 @@ export function useRun(runs: RunsApi, stream: Stream = streamRunEvents, pollMs =
     const poll = async () => {
       try {
         const current = await runs.getRun(runId);
+        setError(null);
         setStatus(current);
         if (FINISHED.has(current.state)) {
           abort.abort();
@@ -58,6 +59,13 @@ export function useRun(runs: RunsApi, stream: Stream = streamRunEvents, pollMs =
     setRunId(id);
   }
 
+  function reset() {
+    setRunId(null);
+    setStatus(null);
+    setProgress(START);
+    setError(null);
+  }
+
   async function decide(approve: boolean) {
     if (!runId) return;
     await runs.approve(runId, approve);
@@ -73,5 +81,5 @@ export function useRun(runs: RunsApi, stream: Stream = streamRunEvents, pollMs =
   const running = runId !== null && (status === null || !FINISHED.has(status.state));
   const ended =
     status !== null && status.state !== "done" && FINISHED.has(status.state) ? status : null;
-  return { runId, status, progress, error, running, ended, start, decide, answer };
+  return { runId, status, progress, error, running, ended, start, reset, decide, answer };
 }

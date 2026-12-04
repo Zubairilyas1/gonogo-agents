@@ -11,7 +11,9 @@ Survivors are scored like any idea (four scorers + M11) and ranked.
 """
 
 import asyncio
+import re
 from dataclasses import dataclass
+from datetime import UTC, datetime
 from typing import Any
 
 from gonogo_contracts import (
@@ -52,6 +54,7 @@ RANK_ORDER = {
 class DiscoverSettings:
     rubrics_version: str = "r1"
     gaps_k: int = 10
+    all_gaps_k: int = 50  # gaps searched for a niche that has no exact match
     search_k: int = 8
     validate_concurrency: int = 3  # survivors scored at the same time
 
@@ -63,6 +66,40 @@ def _debate_state(outputs: dict[str, Any], before_round: int) -> dict[str, Any]:
         if state is not None:
             return dict(state)
     return {"round": 0, "survivors": [], "dropped": [], "seen": []}
+
+
+# Common short forms students type, mapped to words the niche names use.
+NICHE_ALIASES = {
+    "edtech": ("education", "learning", "students", "student"),
+    "fintech": ("finance", "financial", "payment", "money"),
+    "healthtech": ("health", "healthcare", "medical"),
+    "medtech": ("health", "healthcare", "medical"),
+    "legaltech": ("legal", "law"),
+    "insurtech": ("insurance",),
+    "proptech": ("property", "construction"),
+    "devtools": ("developer", "code", "coding", "dev"),
+    "ai": ("agents", "models", "agent"),
+}
+_STOPWORDS = {"for", "and", "the", "with", "app", "apps", "tool", "tools", "of", "in", "to"}
+
+
+def _words(text: str) -> set[str]:
+    words = {w for w in re.findall(r"[a-z0-9]+", text.casefold()) if w not in _STOPWORDS}
+    for w in list(words):
+        words.update(NICHE_ALIASES.get(w, ()))
+        if len(w) > 3 and w.endswith("s"):
+            words.add(w[:-1])  # "games" -> "game"
+    return words
+
+
+def niche_matches(query: str, niche_name: str) -> bool:
+    """True if the typed niche and a niche name share a word (or its first 5 letters)."""
+    names = _words(niche_name)
+    for q in _words(query):
+        for n in names:
+            if q == n or (len(q) >= 5 and len(n) >= 5 and q[:5] == n[:5]):
+                return True
+    return False
 
 
 def _needs_round(n: int, outputs: dict[str, Any]) -> bool:
@@ -122,8 +159,19 @@ def rank(outputs: dict[str, Any], start: StartRun) -> dict[str, Any]:
         "rounds": state["round"],
         "dropped": state["dropped"],
     }
-    if not outputs.get("gaps"):
+    niche = (outputs.get("intake") or {}).get("niche")
+    found = [Gap.model_validate(g) for g in outputs.get("gaps") or []]
+    if not found:
         result["message"] = "no gaps found for this niche yet; try another niche"
+    elif niche and all(g.niche.casefold() != niche.casefold() for g in found):
+        names = ", ".join(dict.fromkeys(f'"{g.niche}"' for g in found))
+        if any(niche_matches(niche, g.niche) for g in found):
+            result["message"] = f'"{niche}" is closest to these knowledge-base niches: {names}'
+        else:
+            result["message"] = (
+                f'No knowledge-base niche matches "{niche}" yet, so these ideas answer the '
+                f"strongest gaps across all niches: {names}"
+            )
     return result
 
 
@@ -150,7 +198,16 @@ def build_discover(agents: Agents, settings: DiscoverSettings | None = None) -> 
         niche = ctx.output("intake")["niche"]
         found = await agents.analyst.gaps(GapsRequest(niche=niche, k=cfg.gaps_k))
         await charge(ctx, found.usage)
-        return found.gaps
+        if found.gaps or not niche:
+            return found.gaps
+        # The analyst matches niche names exactly, and its names are keyword lists made by
+        # clustering ("awesome, education, list"), so a typed niche rarely matches. Look at
+        # the gaps of every niche: keep those whose niche shares a word with the request,
+        # else take the strongest gaps overall (rank() says which happened).
+        every = await agents.analyst.gaps(GapsRequest(niche=None, k=cfg.all_gaps_k))
+        await charge(ctx, every.usage)
+        close = [g for g in every.gaps if niche_matches(niche, g.niche)]
+        return (close or every.gaps)[: cfg.gaps_k]
 
     def debate_round(n: int) -> Step:
         async def run_round(ctx: RunContext) -> dict[str, Any]:
@@ -283,7 +340,14 @@ def build_discover(agents: Agents, settings: DiscoverSettings | None = None) -> 
                 "gaps",
                 gaps,
                 agent="niche_analyst",
-                cache_key=lambda out, start: {"niche": out["intake"]["niche"], "k": cfg.gaps_k},
+                # Niches and gaps are rebuilt every 6 hours (CronJob analyst-niches): the
+                # date keeps a cached answer at most a day old, not the cache's 7 days.
+                cache_key=lambda out, start: {
+                    "niche": out["intake"]["niche"],
+                    "k": cfg.gaps_k,
+                    "fallback": cfg.all_gaps_k,
+                    "day": datetime.now(UTC).date().isoformat(),
+                },
             ),
             *(debate_round(n) for n in range(1, ROUNDS + 1)),
             Step("validate", validate, agent="validators", timeout_s=300),

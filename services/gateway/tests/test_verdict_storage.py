@@ -114,3 +114,33 @@ def test_public_result_is_the_verdict_itself(
     result = client.get(f"/runs/{run_id}", headers=h).json()["result"]
     assert result["verdict"] == "GO" and result["score"] == 70.5
     assert "idea_version_id" not in result and "profile_version" not in result
+
+
+def test_listing_ideas_saves_a_verdict_nobody_polled(
+    client: TestClient, orchestrator: FakeOrchestrator, engine: Engine
+) -> None:
+    # The student closed the tab mid-run: GET /runs/{id} never saw it finish.
+    h, run_id, idea_id = _validated_run(client, orchestrator)
+    assert _counts(engine) == (0, 0)
+    (item,) = client.get("/ideas", headers=h).json()["items"]
+    assert item["id"] == idea_id
+    assert item["verdict"] is not None
+    assert _counts(engine) == (1, 6)
+    client.get("/ideas", headers=h)  # the run is indexed as finished now: not fetched again
+    assert _counts(engine) == (1, 6)
+    with engine.connect() as conn:
+        status: str = conn.execute(
+            text("SELECT status FROM traces_index WHERE run_id = :r"), {"r": run_id}
+        ).scalar_one()
+    assert status == "ok"
+
+
+def test_listing_ideas_works_while_the_orchestrator_is_down(
+    client: TestClient, orchestrator: FakeOrchestrator, engine: Engine
+) -> None:
+    h, _, _ = _validated_run(client, orchestrator)
+    orchestrator.down = True
+    r = client.get("/ideas", headers=h)
+    assert r.status_code == 200
+    assert r.json()["items"][0]["verdict"] is None  # saved on a later listing
+    assert _counts(engine) == (0, 0)

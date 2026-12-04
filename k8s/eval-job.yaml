@@ -42,9 +42,13 @@ spec:
             - http://gateway:8000
             - --out
             - /eval/results
-          env:
-            - name: AGENTOPS_DATABASE_URL # behaviour checks read the runs' traces
-              valueFrom: { secretKeyRef: { name: agentops-db, key: database-url } }
+          env: # behaviour checks read the runs' traces: same database as agentops
+            - { name: POSTGRES_HOST, value: postgres }
+            - { name: POSTGRES_DB, value: agentops }
+            - name: POSTGRES_USER
+              valueFrom: { secretKeyRef: { name: gonogo-secrets, key: POSTGRES_USER } }
+            - name: POSTGRES_PASSWORD
+              valueFrom: { secretKeyRef: { name: gonogo-secrets, key: POSTGRES_PASSWORD } }
           resources:
             requests: { cpu: 50m, memory: 128Mi }
             limits: { cpu: 500m, memory: 256Mi }

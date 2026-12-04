@@ -140,8 +140,11 @@ def test_eval_job_manifest() -> None:
     [container] = pod["containers"]
     assert container["command"][:3] == ["python", "-m", "src.evaluate"]
     assert "http://gateway:8000" in container["command"]
-    [env] = container["env"]
-    assert "secretKeyRef" in env["valueFrom"]  # database URL from a Secret
+    env = {e["name"]: e for e in container["env"]}
+    # Same agentops database as the service; credentials from the existing Secret.
+    assert env["POSTGRES_DB"]["value"] == "agentops"
+    for name in ("POSTGRES_USER", "POSTGRES_PASSWORD"):
+        assert env[name]["valueFrom"]["secretKeyRef"]["name"] == "gonogo-secrets"
     assert {"requests", "limits"} <= set(container["resources"])
 
 

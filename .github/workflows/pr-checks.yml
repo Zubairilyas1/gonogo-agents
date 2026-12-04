@@ -134,7 +134,7 @@ jobs:
       KB_DATABASE_URL: postgresql+psycopg://kb:kb@localhost:5432/kb
       KB_EVAL_DATABASE_URL: postgresql+psycopg://kb:kb@localhost:5432/kb
       GH_TOKEN: ${{ github.token }}
-      MODEL_CACHE_DIR: ${{ runner.temp }}/retrieval-models
+      MODEL_CACHE_DIR: /tmp/kb/models
       OMP_NUM_THREADS: "2"
     steps:
       - uses: actions/checkout@v7

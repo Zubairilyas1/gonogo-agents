@@ -16,6 +16,8 @@ spec:
   template:
     metadata:
       labels: { app: agentops, app.kubernetes.io/part-of: gonogo-agents }
+      # Prometheus (k8s/observability) scrapes every pod with these annotations.
+      annotations: { prometheus.io/scrape: "true", prometheus.io/port: "8000", prometheus.io/path: /metrics }
     spec:
       automountServiceAccountToken: false
       securityContext:

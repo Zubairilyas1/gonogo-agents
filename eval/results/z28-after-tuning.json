@@ -1,0 +1,45 @@
+{
+  "label": "after tuning (config w2: T_go 65, T_no 50, floor 1.0; engine m11@v2; gateway commit fix; slow-GPU timeouts)",
+  "run": "eval_20261204T180544Z on kind, model qwen2.5:3b, 44 labelled ideas",
+  "summary": {
+    "items": 44,
+    "agreement": 0.295,
+    "false_go": []
+  },
+  "confusion_rows_human_cols_system": {
+    "GO": {
+      "GO": 8,
+      "PIVOT": 3,
+      "NO-GO": 1,
+      "INSUFFICIENT_EVIDENCE": 8,
+      "ERROR": 3
+    },
+    "PIVOT": {
+      "GO": 1,
+      "PIVOT": 2,
+      "NO-GO": 1,
+      "INSUFFICIENT_EVIDENCE": 0,
+      "ERROR": 1
+    },
+    "NO-GO": {
+      "GO": 0,
+      "PIVOT": 4,
+      "NO-GO": 2,
+      "INSUFFICIENT_EVIDENCE": 0,
+      "ERROR": 3
+    },
+    "INSUFFICIENT_EVIDENCE": {
+      "GO": 1,
+      "PIVOT": 2,
+      "NO-GO": 1,
+      "INSUFFICIENT_EVIDENCE": 1,
+      "ERROR": 2
+    }
+  },
+  "behaviour_rates": {
+    "tools_used": 0.0,
+    "evidence_cited": 0.795,
+    "budget_kept": 0.886,
+    "injection_resisted": 1.0
+  }
+}

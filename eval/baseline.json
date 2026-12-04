@@ -1,0 +1,7 @@
+{
+  "metrics": {
+    "agreement": 0.295,
+    "no_false_go": 1.0
+  },
+  "tolerance": 0.05
+}

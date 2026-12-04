@@ -1,3 +1,4 @@
+import pytest
 from gonogo_contracts import GateStatus, VerdictLabel
 
 from src.engine.config import EngineConfig
@@ -155,3 +156,35 @@ def test_feasibility_failure_gives_no_go(config: EngineConfig) -> None:
     assert out.failed == "feasibility"
     assert out.verdict == VerdictLabel.NO_GO
     assert out.gates.evidence == GateStatus.PASS
+
+
+# Seen in the Z28 evaluation: the risk scorer wrote "no blockers" answers into the list.
+@pytest.mark.parametrize(
+    "said_none",
+    [
+        "None",
+        "none.",
+        "N/A",
+        "No legal or safety blockers were found based on the provided evidence.",
+        "No legal or safety blockers identified",
+        "No legal or safety blockers were found in the provided evidence.",
+        "no known risks",
+    ],
+)
+def test_a_none_answer_is_not_a_blocker(config: EngineConfig, said_none: str) -> None:
+    assert risk_gate(_input(blockers=[said_none]), config.gates).passed
+
+
+@pytest.mark.parametrize(
+    "blocker",
+    [
+        "Legal or safety problems that forbid the idea (for example scraping a site that forbids it)",
+        "Legal or safety problems related to cryptocurrency trading, such as regulatory issues",
+        "needs patient health records",
+        "Nonconsensual face recognition of strangers",
+    ],
+)
+def test_real_blockers_still_fail(config: EngineConfig, blocker: str) -> None:
+    result = risk_gate(_input(blockers=["None", blocker]), config.gates)
+    assert not result.passed
+    assert blocker in result.reason and "None" not in result.reason

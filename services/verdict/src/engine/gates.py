@@ -5,6 +5,7 @@ INSUFFICIENT_EVIDENCE; every other failed gate gives NO-GO. Gates after the firs
 failure are recorded as not_run.
 """
 
+import re
 from collections.abc import Callable
 from dataclasses import dataclass, field
 from urllib.parse import urlsplit
@@ -103,10 +104,26 @@ def feasibility_gate(data: GateInput, rules: GateRules) -> GateResult:
     return GateResult(True, f"{data.estimated_hours:g} h fits in {available:g} h")
 
 
+# The risk scorer is asked to list blockers "(or none)"; the stand-in model often writes
+# that answer into the list ("None", "No legal or safety blockers were found ..."). In
+# the Z28 evaluation that failed the risk gate for 4 of 44 ideas, 3 of them labelled GO.
+_NO_BLOCKER = re.compile(
+    r"^\W*(?:(?:none|n/?a|nothing)\W*"
+    r"|no\b(?=.*\b(?:blockers?|problems?|issues?|concerns?|risks?)\b).*)$",
+    re.IGNORECASE,
+)
+
+
+def real_blockers(blockers: list[str]) -> list[str]:
+    """Blocker entries that name a problem, without "none" / "no blockers found"."""
+    return [b for b in blockers if b.strip() and not _NO_BLOCKER.match(b.strip())]
+
+
 def risk_gate(data: GateInput, rules: GateRules) -> GateResult:
     """No blocker flag (illegal, unsafe, needs data the team cannot get, ...)."""
-    if data.blockers:
-        return GateResult(False, "blocked by: " + "; ".join(data.blockers))
+    blockers = real_blockers(data.blockers)
+    if blockers:
+        return GateResult(False, "blocked by: " + "; ".join(blockers))
     return GateResult(True, "no blocker flags")
 
 

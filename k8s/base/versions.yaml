@@ -15,4 +15,4 @@ data:
   GAP_ANALYST_PROMPT: "gap_analyst@v1"
   SKEPTIC_PROMPT: "skeptic@v1"
   JUDGE_PROMPT: "critic_judge@v1"
-  RAIL_PROMPT: "critic_rail@v1"
+  RAIL_PROMPT: "critic_rail@v2"

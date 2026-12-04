@@ -259,3 +259,31 @@ async def test_idea_text_goes_through_the_rail_as_an_idea() -> None:
     assert isinstance(critic, FakeCritic)
     assert critic.railed[0].field == "idea"
     assert critic.railed[0].text.startswith("Study planner\n")
+
+
+def challenge_record() -> RunRecord:
+    """A challenge run (U9): validate input plus the student's objection."""
+    record = validate_record("run_ch")
+    record.start = record.start.model_copy(
+        update={"kind": RunKind.CHALLENGE, "challenge": OBJECTION}
+    )
+    return record
+
+
+async def test_challenge_run_judges_the_students_objection() -> None:
+    bundle, *_ = agents(objections=[], accept=True)  # the Skeptic raises nothing
+    runner, *_ = make_runner()
+    record = await runner.run(challenge_record(), build_validate(bundle))
+    assert record.status.state == RunState.DONE
+    challenge: list[dict[str, Any]] = record.status.result["challenge"]  # type: ignore[index]
+    assert [c["claim"]["claim"] for c in challenge] == [OBJECTION.claim]
+    # Accepted: feasibility 4.0 -> 3.5, 70.5 -> 68.0 (the same rule as a Skeptic objection).
+    assert _verdict(record).score == 68.0
+
+
+def test_challenge_runs_use_the_validate_workflow() -> None:
+    from src.main import default_workflows
+    from src.settings import Settings
+
+    flows = default_workflows(Settings())
+    assert flows[RunKind.CHALLENGE] is flows[RunKind.VALIDATE]

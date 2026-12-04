@@ -68,6 +68,8 @@ def test_challenge_starts_a_challenge_run(
     assert sent.kind == RunKind.CHALLENGE
     assert sent.challenge is not None and sent.challenge.claim == "There are 12 competitors"
     assert sent.idea_version_id == str(_version_id(engine, idea_id))
+    # The orchestrator re-runs validate on this version, so it gets the version's text.
+    assert sent.validate_input is not None and sent.validate_input.text
 
 
 def test_challenge_needs_a_verdict(client: TestClient) -> None:

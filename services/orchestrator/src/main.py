@@ -98,10 +98,12 @@ def http_agents(settings: Settings) -> Agents:
 
 def default_workflows(settings: Settings) -> dict[RunKind, Workflow]:
     agents = http_agents(settings)
+    validate = build_validate(agents, ValidateSettings(rubrics_version=settings.rubrics_version))
     return {
-        RunKind.VALIDATE: build_validate(
-            agents, ValidateSettings(rubrics_version=settings.rubrics_version)
-        ),
+        RunKind.VALIDATE: validate,
+        # A challenge re-runs validate on the same idea version (its search and scores come
+        # from the step cache) with the student's objection judged in the challenge step.
+        RunKind.CHALLENGE: validate,
         RunKind.DISCOVER: build_discover(
             agents,
             DiscoverSettings(

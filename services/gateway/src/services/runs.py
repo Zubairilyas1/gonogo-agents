@@ -21,7 +21,11 @@ from gonogo_contracts import (
     Verdict,
 )
 
-from ..clients.orchestrator import OrchestratorClient
+from ..clients.orchestrator import (
+    OrchestratorClient,
+    OrchestratorUnavailable,
+    UpstreamRunNotFound,
+)
 from ..db import Profile, TraceIndex
 from ..input_rail import clean_text
 from ..repositories.ideas import IdeaRepository
@@ -228,6 +232,24 @@ class RunService:
             self._store_verdict(row, status.result)
             return status.model_copy(update={"result": public_result(status.result)})
         return status
+
+    def sync_unfinished(self, user_id: uuid.UUID, limit: int = 10) -> None:
+        """Save verdicts of runs that finished while nobody polled them.
+
+        A verdict was stored only when the run's status was fetched after it finished,
+        so closing the tab mid-run lost it from history. Listing ideas calls this first.
+        The orchestrator keeps run state for days, so a late check still finds it.
+        """
+        for row in self.runs.unfinished_with_idea(user_id, limit):
+            try:
+                status = self.orchestrator.status(row.run_id)
+            except OrchestratorUnavailable:
+                return  # history still loads; the next listing tries again
+            except UpstreamRunNotFound:
+                continue  # expired from the orchestrator: nothing left to save
+            self.runs.update_progress(row, index_status(status.state), status.spend_usd)
+            if status.state == RunState.DONE and status.result:
+                self._store_verdict(row, status.result)
 
     def _store_verdict(self, row: TraceIndex, result: dict[str, Any]) -> None:
         """Save a finished run's verdict once, so history, compare and the verdict

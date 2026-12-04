@@ -35,6 +35,20 @@ class RunRepository:
         stmt = select(TraceIndex).where(TraceIndex.run_id == run_id, TraceIndex.user_id == user_id)
         return self._session.scalars(stmt).one_or_none()
 
+    def unfinished_with_idea(self, user_id: uuid.UUID, limit: int) -> list[TraceIndex]:
+        """This user's newest runs on an idea that the index still shows as running."""
+        stmt = (
+            select(TraceIndex)
+            .where(
+                TraceIndex.user_id == user_id,
+                TraceIndex.status == "running",
+                TraceIndex.idea_id.is_not(None),
+            )
+            .order_by(TraceIndex.created_at.desc())
+            .limit(limit)
+        )
+        return list(self._session.scalars(stmt))
+
     def update_progress(self, row: TraceIndex, status: str, cost_usd: float) -> None:
         row.status = status
         row.cost_usd = Decimal(str(round(cost_usd, 4)))

@@ -29,6 +29,8 @@ class Settings(BaseSettings):
     redis_url: str = "redis://localhost:6379/0"
     budgets_config: Path = Field(default_factory=default_budgets_path)
     traces_dir: Path = Path("traces")
+    # M13 trace store; when set every trace record is also sent there (POST /trace).
+    agentops_url: str | None = None
     events_poll_s: float = Field(default=0.25, gt=0)
 
     # Versions in force: part of every step-cache key (a new version re-runs).

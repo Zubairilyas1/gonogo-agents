@@ -37,6 +37,7 @@ spec:
             - { name: REDIS_URL, value: "redis://redis:6379/1" }
             - { name: BUDGETS_CONFIG, value: /app/config/budgets.yaml }
             - { name: TRACES_DIR, value: /app/traces }
+            - { name: AGENTOPS_URL, value: "http://agentops:8000" } # M13 trace store
             - { name: KB_URL, value: "http://kb:8000" }
             - { name: ANALYST_URL, value: "http://analyst:8000" }
             - { name: VALIDATORS_URL, value: "http://validators:8000" }

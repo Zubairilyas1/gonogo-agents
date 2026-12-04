@@ -1,5 +1,8 @@
 """Build an LLMClient from environment variables.
 
+LOCAL_MODEL_TIMEOUT_S: seconds per call to the local model (default 60). One local GPU
+answers parallel calls one by one, so a slow laptop needs more.
+
 LLM_MODE:
   local   - fine-tuned model (M10, OpenAI-compatible) with hosted fallback (default)
   hosted  - hosted model only
@@ -33,6 +36,7 @@ def _local(env: Mapping[str, str]) -> Backend:
         name="local",
         base_url=env.get("LOCAL_MODEL_BASE_URL", "http://scorer:8000/v1"),
         model=env.get("LOCAL_MODEL_NAME", "scorer-lora"),
+        timeout_s=float(env.get("LOCAL_MODEL_TIMEOUT_S", "60")),
     )
 
 

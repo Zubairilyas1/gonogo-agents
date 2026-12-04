@@ -98,9 +98,11 @@ spec:
         - { protocol: TCP, port: 11434 }
 EOF
 
-# One local GPU answers the model calls one by one: discover scores its survivors one at
-# a time (4 scorer calls each) so no call waits past the 60 s client timeout.
-k -n "$NS" set env deploy/orchestrator DISCOVER_VALIDATE_CONCURRENCY=1 DISCOVER_VALIDATE_TIMEOUT_S=900 >/dev/null
+# One local GPU answers the model calls one by one, so the 4 parallel scorer calls queue:
+# give each model call 150 s (not 60), the orchestrator's service calls room for two
+# attempts, and let discover score its survivors one at a time.
+k -n "$NS" patch configmap llm --type merge -p '{"data":{"LOCAL_MODEL_TIMEOUT_S":"150"}}' >/dev/null
+k -n "$NS" set env deploy/orchestrator SERVICE_TIMEOUT_S=320 DISCOVER_VALIDATE_CONCURRENCY=1 DISCOVER_VALIDATE_TIMEOUT_S=900 >/dev/null
 
 # The model-calling pods read the llm ConfigMap at start, so restart them.
 k -n "$NS" rollout restart deploy/validators deploy/ideation deploy/critic >/dev/null

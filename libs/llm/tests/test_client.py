@@ -128,3 +128,9 @@ def test_client_from_env_modes() -> None:
         client_from_env({"LLM_MODE": "hosted"})
     with pytest.raises(ValueError):
         client_from_env({"LLM_MODE": "magic"})
+
+
+def test_local_model_timeout_comes_from_env() -> None:
+    assert client_from_env({}).primary._timeout == 60.0  # type: ignore[attr-defined]
+    slow = client_from_env({"LOCAL_MODEL_TIMEOUT_S": "150"})
+    assert slow.primary._timeout == 150.0  # type: ignore[attr-defined]

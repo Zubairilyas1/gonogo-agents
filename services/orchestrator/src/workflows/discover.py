@@ -57,6 +57,7 @@ class DiscoverSettings:
     all_gaps_k: int = 50  # gaps searched for a niche that has no exact match
     search_k: int = 8
     validate_concurrency: int = 3  # survivors scored at the same time
+    validate_timeout_s: float = 300.0
 
 
 def _debate_state(outputs: dict[str, Any], before_round: int) -> dict[str, Any]:
@@ -350,7 +351,7 @@ def build_discover(agents: Agents, settings: DiscoverSettings | None = None) -> 
                 },
             ),
             *(debate_round(n) for n in range(1, ROUNDS + 1)),
-            Step("validate", validate, agent="validators", timeout_s=300),
+            Step("validate", validate, agent="validators", timeout_s=cfg.validate_timeout_s),
         ),
         result=rank,
     )

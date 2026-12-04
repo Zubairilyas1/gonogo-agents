@@ -98,6 +98,10 @@ spec:
         - { protocol: TCP, port: 11434 }
 EOF
 
+# One local GPU answers the model calls one by one: discover scores its survivors one at
+# a time (4 scorer calls each) so no call waits past the 60 s client timeout.
+k -n "$NS" set env deploy/orchestrator DISCOVER_VALIDATE_CONCURRENCY=1 DISCOVER_VALIDATE_TIMEOUT_S=900 >/dev/null
+
 # The model-calling pods read the llm ConfigMap at start, so restart them.
 k -n "$NS" rollout restart deploy/validators deploy/ideation deploy/critic >/dev/null
 if [[ -n "$GGUF" ]]; then echo "scorer -> $(basename "$GGUF") ready"; else echo "scorer -> $MODEL ready"; fi

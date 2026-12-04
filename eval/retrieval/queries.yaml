@@ -1,16 +1,106 @@
-# Retrieval quality gate (S14): queries with the card ids a PERSON judged relevant.
-#
-# How to label (do it by hand, never copy what search returns):
-#   1. Write a query a student or an agent would really send, e.g. "students lose lecture notes".
-#   2. Look through the knowledge base (GET /cards/{id}, or kb snapshot cards.jsonl) and list
-#      every card that answers it. At least one; ids look like card_8f21a0c3b9d2.
-#   3. Put your name in labeller.
-# The gate needs at least 20 queries. Then:
-#   cd services/kb && python -m src.retrieval_gate --queries ../../eval/retrieval/queries.yaml \
-#       --write-baseline ../../eval/retrieval/baseline.json
-#
-# Example shape (commented out: not a real label):
-#   - query: "students lose lecture notes across apps"
-#     relevant: [card_000000000000]
-#     labeller: samiullah
-queries: []
+# Retrieval quality gate (S14): 20 queries; each lists the cards a PERSON judged relevant.
+# Questions drafted with Claude; every relevant card was chosen by hand by the labeller,
+# reading the cards (never copied from search results). Kinds: A exact name, B problem in
+# other words, C specific need, D market, E user feedback (see the comment above each).
+# Run: cd services/kb && python -m src.retrieval_gate --queries ../../eval/retrieval/queries.yaml
+
+queries:
+  # 1 (B, education)  find: lecture notes class | recording transcript students
+  - query: "students forget what the teacher said in lectures"
+    relevant: [card_d086a58f3278, card_f5ad044e58e2]
+    labeller: samiullah
+
+  # 2 (C, education)  find: tutor homework explain | ai tutor students
+  - query: "AI tutor that explains homework step by step"
+    relevant: [card_31ab67c32861, card_78ba3a3d12ea, card_7a7f0308a2e8, card_97e70ec7c710, card_cc93bd5f141b]
+    labeller: samiullah
+
+  # 3 (D, education)  find: teachers grading exams | teacher assessment quiz
+  - query: "tools that help teachers grade work or make exams"
+    relevant: [card_7d3096c07e71, card_e139f76c74ef]
+    labeller: samiullah
+
+  # 4 (B, notes)  find: notes links bookmarks | save organize knowledge
+  - query: "I lose my notes and saved links across too many apps"
+    relevant: [card_09a62dcf16fc, card_50f10b890baa, card_caa2c814468d, card_2c8c6a1de8fd, card_7435b7ecd7df]
+    labeller: samiullah
+
+  # 5 (C, notes)  find: note taking self hosted | open source notes markdown
+  - query: "open source note taking app I can host on my own server"
+    relevant: [card_0ccf51929ed3, card_478f2b7032f8, card_4d2b17a1694f, card_6db0b555a2ec, card_a29ef34f588e, card_d2202235aabc]
+    labeller: samiullah
+
+  # 6 (C, developer tools)  find: code review pull request | bugs review ai
+  - query: "AI that reviews pull requests and catches bugs before merge"
+    relevant: [card_2b2276ed92b8]
+    labeller: samiullah
+
+  # 7 (B, developer tools)  find: end to end testing browser | tests flaky ui
+  - query: "my website tests keep breaking whenever the page changes"
+    relevant: [card_4eb121941501, card_a6e8b97480f7, card_c17aed0e3267, card_faab980d7305]
+    labeller: samiullah
+
+  # 8 (A, exact name)  find: karakeep bookmark
+  - query: "karakeep"
+    relevant: [card_09a62dcf16fc]
+    labeller: samiullah
+
+  # 9 (D, healthcare)  find: clinic patient paperwork | healthcare admin forms
+  - query: "software that handles patient paperwork for clinics"
+    relevant: [card_229dbce7722c, card_adf340f2eaa8, card_0c2e554bf1d0, card_06fef5f6712c]
+    labeller: samiullah
+
+  # 10 (B, healthcare)  find: doctor notes documentation | medical scribe
+  - query: "doctors waste hours typing up notes after every visit"
+    relevant: [card_009af90a1cbb]
+    labeller: samiullah
+
+  # 11 (D, legal)  find: contract review legal | lawyers ai documents
+  - query: "AI for lawyers to review and draft contracts"
+    relevant: [card_8ba38ba83619, card_9928cf0de116]
+    labeller: samiullah
+
+  # 12 (D, finance)  find: bookkeeping accounting invoices | small business finance
+  - query: "automating bookkeeping and invoices for small businesses"
+    relevant: [card_a76012e88b03, card_ad47ed776e88, card_ba4c277d9e7b, card_28732ad2e642]
+    labeller: samiullah
+
+  # 13 (D, insurance)  find: insurance claims | underwriting insurance ai
+  - query: "speeding up insurance claims processing with AI"
+    relevant: [card_5a168bc3d7d9, card_62bbd321651c, card_c29d440a4030]
+    labeller: samiullah
+
+  # 14 (C, sales)  find: leads outbound email | sales prospecting
+  - query: "AI that finds sales leads and writes outreach emails"
+    relevant: [card_e4dd0467d65b, card_357c7526950f, card_7c2e700daf2d]
+    labeller: samiullah
+
+  # 15 (B, hiring)  find: hiring candidates screening | recruiting interview
+  - query: "screening job applicants takes our team too long"
+    relevant: [card_4482f6914da7, card_22ebc850cf5c, card_87cd6bfc6d7c, card_6f8a8884ebbc, card_4d87a3d059f4]
+    labeller: samiullah
+
+  # 16 (C, voice)  find: voice agent phone calls | call center ai
+  - query: "AI phone agent that answers customer calls"
+    relevant: [card_0b9407705d79, card_252ac1754c6d, card_74e5aa8a505b, card_0c37b53f810e, card_6a8f9a487310, card_93db5e7d7bb0]
+    labeller: samiullah
+
+  # 17 (D, security)  find: security vulnerabilities code | pentest scanning
+  - query: "automatically finding security vulnerabilities in code"
+    relevant: [card_2f94e8d5f049, card_4d7c777162aa]
+    labeller: samiullah
+
+  # 18 (D, logistics)  find: freight shipping logistics | supply chain warehouse
+  - query: "software for managing freight and shipping operations"
+    relevant: [card_efdf30e60ac2, card_15b3108d43d1, card_435dd6a4b85b, card_d7ffb12556a2, card_7c1fbceaf5e3]
+    labeller: samiullah
+
+  # 19 (A, exact name)  find: youlearn tutor
+  - query: "YouLearn"
+    relevant: [card_97e70ec7c710]
+    labeller: samiullah
+
+  # 20 (E, feedback)  find: pdf remember page | feature request pdf
+  - query: "feature request: a PDF tool that remembers where I stopped reading"
+    relevant: [card_3ccdeb2bfc1b]
+    labeller: samiullah

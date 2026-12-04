@@ -306,7 +306,7 @@ def build_validate(agents: Agents, settings: ValidateSettings | None = None) -> 
     return Workflow(
         "validate",
         (
-            Step("intake", intake, retries=0),
+            Step("intake", intake, retries=0, timeout_s=cfg.call_timeout_s),
             Step(
                 "evidence",
                 evidence,

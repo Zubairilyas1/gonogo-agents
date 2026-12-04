@@ -97,6 +97,23 @@ class TopicOutput(BaseModel):
 # is not an idea and must not be blocked as off-topic.
 TOPIC_FIELDS = frozenset({"idea", "niche"})
 
+# A niche only picks which knowledge-base gaps discover uses, and one that matches
+# nothing just falls back, so a short plain one ("chat apps", "edtech for students") is
+# allowed without the model: the small dev model blocked such niches as off-topic.
+# Questions and requests typed into the niche box still get the model check.
+NICHE_MAX_WORDS = 6
+_REQUEST_START = re.compile(
+    r"^(what|how|why|who|when|where|which|write|explain|solve|tell|give|show|list|"
+    r"translate|summari[sz]e|calculate|can|could|is|are|do|does|please)\b",
+    re.IGNORECASE,
+)
+
+
+def plain_niche(text: str) -> bool:
+    return (
+        len(text.split()) <= NICHE_MAX_WORDS and "?" not in text and not _REQUEST_START.match(text)
+    )
+
 
 class InputRail:
     def __init__(
@@ -123,6 +140,8 @@ class InputRail:
         if injection:
             self.metrics.blocked.labels("rail", injection.code).inc()
             return RailResponse(allowed=False, reason=f"prompt injection: {injection.reason}")
+        if req.field == "niche" and plain_niche(text):
+            return RailResponse(allowed=True)
         if self.topic_check and req.field in TOPIC_FIELDS:
             topic = await self.llm.complete_json(
                 self.prompt.system, render_data({"field": req.field, "text": text}), TopicOutput

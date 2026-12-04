@@ -34,10 +34,13 @@ def test_schedules() -> None:
         "scout-github": "30 2 * * *",
         "scout-yc": "0 3 * * 1",
         "ingestion": "45 */6 * * *",  # after scout-hn
+        "analyst-niches": "15 1-23/6 * * *",  # 30 min after ingestion
     }
 
 
-@pytest.mark.parametrize("name", ["scout-hn", "scout-github", "scout-yc", "ingestion"])
+@pytest.mark.parametrize(
+    "name", ["scout-hn", "scout-github", "scout-yc", "ingestion", "analyst-niches"]
+)
 def test_every_job_is_safe(name: str) -> None:
     job = cronjobs()[name]
     assert job["metadata"]["namespace"] == "idea-validator"
@@ -70,6 +73,8 @@ def test_ingestion_reads_the_database_url_from_a_secret() -> None:
 def test_shared_data_volume() -> None:
     [claim] = [d for d in documents() if d["kind"] == "PersistentVolumeClaim"]
     assert claim["metadata"]["name"] == "scout-data"
-    for job in cronjobs().values():
+    for name, job in cronjobs().items():
+        if name == "analyst-niches":
+            continue  # reads kb-db only, no raw files
         volumes = job["spec"]["jobTemplate"]["spec"]["template"]["spec"]["volumes"]
         assert {"name": "data", "persistentVolumeClaim": {"claimName": "scout-data"}} in volumes

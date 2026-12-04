@@ -10,7 +10,7 @@ metadata:
     app.kubernetes.io/part-of: gonogo-agents
 data:
   RUBRICS_VERSION: "r1"
-  ENGINE_VERSION: "m11@v1"
+  ENGINE_VERSION: "m11@v2"
   IDEATOR_PROMPT: "ideator@v1"
   GAP_ANALYST_PROMPT: "gap_analyst@v1"
   SKEPTIC_PROMPT: "skeptic@v1"

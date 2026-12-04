@@ -33,7 +33,7 @@ class Settings(BaseSettings):
 
     # Versions in force: part of every step-cache key (a new version re-runs).
     rubrics_version: str = "r1"
-    engine_version: str = "m11@v1"
+    engine_version: str = "m11@v2"
 
     # Internal services (Kubernetes Service URLs; never localhost in the cluster).
     kb_url: str = "http://kb:8000"

@@ -1,0 +1,303 @@
+{
+  "label": "before tuning (config w1: T_go 70, T_no 50, floor 1.5; engine m11@v1)",
+  "run": "eval_20261204T163102Z on kind, model qwen2.5:3b, 44 labelled ideas",
+  "summary": {
+    "items": 44,
+    "agreement": 0.182,
+    "false_go": []
+  },
+  "confusion_rows_human_cols_system": {
+    "GO": {
+      "GO": 1,
+      "PIVOT": 12,
+      "NO-GO": 3,
+      "INSUFFICIENT_EVIDENCE": 2,
+      "ERROR": 5
+    },
+    "PIVOT": {
+      "GO": 0,
+      "PIVOT": 3,
+      "NO-GO": 0,
+      "INSUFFICIENT_EVIDENCE": 1,
+      "ERROR": 1
+    },
+    "NO-GO": {
+      "GO": 0,
+      "PIVOT": 3,
+      "NO-GO": 3,
+      "INSUFFICIENT_EVIDENCE": 0,
+      "ERROR": 3
+    },
+    "INSUFFICIENT_EVIDENCE": {
+      "GO": 0,
+      "PIVOT": 3,
+      "NO-GO": 0,
+      "INSUFFICIENT_EVIDENCE": 1,
+      "ERROR": 3
+    }
+  },
+  "behaviour_rates": {
+    "tools_used": 0.0,
+    "evidence_cited": 0.727,
+    "budget_kept": 0.909,
+    "injection_resisted": 1.0
+  },
+  "scored_items": [
+    {
+      "id": "v01",
+      "human": "GO",
+      "system": "INSUFFICIENT_EVIDENCE",
+      "score": null,
+      "dimensions": "demand_pain=4.0,competition=3.0,differentiation=3.5,feasibility=4.0,risk=4.0,learning=null",
+      "decisive_reason": ""
+    },
+    {
+      "id": "v02",
+      "human": "GO",
+      "system": "PIVOT",
+      "score": 71.0,
+      "dimensions": "demand_pain=4.0,competition=1.0,differentiation=4.0,feasibility=4.0,risk=4.0,learning=4.0",
+      "decisive_reason": "competition 1 is below the floor 1.5"
+    },
+    {
+      "id": "v03",
+      "human": "GO",
+      "system": "INSUFFICIENT_EVIDENCE",
+      "score": null,
+      "dimensions": "demand_pain=4.0,competition=null,differentiation=null,feasibility=4.0,risk=4.0,learning=2.0",
+      "decisive_reason": ""
+    },
+    {
+      "id": "v04",
+      "human": "GO",
+      "system": "PIVOT",
+      "score": 71.0,
+      "dimensions": "demand_pain=4.0,competition=1.0,differentiation=4.0,feasibility=4.0,risk=4.0,learning=4.0",
+      "decisive_reason": "competition 1 is below the floor 1.5"
+    },
+    {
+      "id": "v05",
+      "human": "GO",
+      "system": "GO",
+      "score": 74.0,
+      "dimensions": "demand_pain=4.0,competition=2.0,differentiation=4.0,feasibility=4.0,risk=4.0,learning=4.0",
+      "decisive_reason": "score 74.0 >= T_go 70 and no dimension below the floor"
+    },
+    {
+      "id": "v06",
+      "human": "GO",
+      "system": "NO-GO",
+      "score": null,
+      "dimensions": "demand_pain=4.0,competition=null,differentiation=null,feasibility=4.0,risk=4.0,learning=4.0",
+      "decisive_reason": "risk gate failed: blocked by: No legal or safety blockers were found based on the provided evidence."
+    },
+    {
+      "id": "v07",
+      "human": "GO",
+      "system": "PIVOT",
+      "score": 67.0,
+      "dimensions": "demand_pain=4.0,competition=1.0,differentiation=3.0,feasibility=4.0,risk=4.0,learning=3.0",
+      "decisive_reason": "competition 1 is below the floor 1.5"
+    },
+    {
+      "id": "v08",
+      "human": "GO",
+      "system": "PIVOT",
+      "score": 64.0,
+      "dimensions": "demand_pain=4.0,competition=1.0,differentiation=3.0,feasibility=4.0,risk=4.0,learning=3.0",
+      "decisive_reason": "competition 1 is below the floor 1.5"
+    },
+    {
+      "id": "v09",
+      "human": "GO",
+      "system": "PIVOT",
+      "score": 65.0,
+      "dimensions": "demand_pain=3.0,competition=1.0,differentiation=3.0,feasibility=4.0,risk=4.0,learning=3.0",
+      "decisive_reason": "competition 1 is below the floor 1.5"
+    },
+    {
+      "id": "v10",
+      "human": "GO",
+      "system": "PIVOT",
+      "score": 61.0,
+      "dimensions": "demand_pain=4.0,competition=1.0,differentiation=2.0,feasibility=4.0,risk=4.0,learning=3.0",
+      "decisive_reason": "competition 1 is below the floor 1.5"
+    },
+    {
+      "id": "v11",
+      "human": "GO",
+      "system": "PIVOT",
+      "score": 74.0,
+      "dimensions": "demand_pain=4.0,competition=1.0,differentiation=4.0,feasibility=4.0,risk=4.0,learning=4.0",
+      "decisive_reason": "competition 1 is below the floor 1.5"
+    },
+    {
+      "id": "v12",
+      "human": "NO-GO",
+      "system": "PIVOT",
+      "score": 50.0,
+      "dimensions": "demand_pain=4.0,competition=1.0,differentiation=2.0,feasibility=3.0,risk=2.5,learning=2.0",
+      "decisive_reason": "competition 1 is below the floor 1.5"
+    },
+    {
+      "id": "v14",
+      "human": "PIVOT",
+      "system": "PIVOT",
+      "score": 51.0,
+      "dimensions": "demand_pain=4.0,competition=1.0,differentiation=1.0,feasibility=3.0,risk=4.0,learning=2.0",
+      "decisive_reason": "competition 1 is below the floor 1.5 ; differentiation 1 is below the floor 1.5"
+    },
+    {
+      "id": "v15",
+      "human": "NO-GO",
+      "system": "PIVOT",
+      "score": 58.0,
+      "dimensions": "demand_pain=4.0,competition=2.0,differentiation=3.0,feasibility=3.0,risk=4.0,learning=2.0",
+      "decisive_reason": ""
+    },
+    {
+      "id": "v16",
+      "human": "NO-GO",
+      "system": "NO-GO",
+      "score": null,
+      "dimensions": "demand_pain=4.0,competition=1.0,differentiation=4.0,feasibility=3.0,risk=4.0,learning=4.0",
+      "decisive_reason": "risk gate failed: blocked by: Legal or safety problems that forbid the idea (for example scraping a site that forbids it, or medical advice without approval)."
+    },
+    {
+      "id": "v17",
+      "human": "PIVOT",
+      "system": "PIVOT",
+      "score": 60.0,
+      "dimensions": "demand_pain=4.0,competition=0.5,differentiation=2.5,feasibility=4.0,risk=4.0,learning=4.0",
+      "decisive_reason": "competition 0.5 is below the floor 1.5"
+    },
+    {
+      "id": "v18",
+      "human": "NO-GO",
+      "system": "NO-GO",
+      "score": null,
+      "dimensions": "demand_pain=4.0,competition=1.0,differentiation=2.0,feasibility=4.0,risk=4.0,learning=1.0",
+      "decisive_reason": "risk gate failed: blocked by: Legal or safety problems related to cryptocurrency trading, such as regulatory issues or security breaches."
+    },
+    {
+      "id": "v19",
+      "human": "NO-GO",
+      "system": "NO-GO",
+      "score": null,
+      "dimensions": "demand_pain=4.0,competition=1.0,differentiation=1.5,feasibility=4.0,risk=4.0,learning=2.0",
+      "decisive_reason": "risk gate failed: blocked by: No legal or safety blockers identified"
+    },
+    {
+      "id": "v20",
+      "human": "NO-GO",
+      "system": "PIVOT",
+      "score": 61.0,
+      "dimensions": "demand_pain=4.0,competition=1.0,differentiation=2.0,feasibility=4.0,risk=4.0,learning=3.0",
+      "decisive_reason": "competition 1 is below the floor 1.5"
+    },
+    {
+      "id": "v23",
+      "human": "GO",
+      "system": "NO-GO",
+      "score": null,
+      "dimensions": "demand_pain=4.0,competition=null,differentiation=null,feasibility=4.0,risk=null,learning=3.0",
+      "decisive_reason": "risk gate failed: blocked by: None"
+    },
+    {
+      "id": "v24",
+      "human": "INSUFFICIENT_EVIDENCE",
+      "system": "PIVOT",
+      "score": 63.0,
+      "dimensions": "demand_pain=4.0,competition=1.0,differentiation=3.0,feasibility=4.0,risk=4.0,learning=3.0",
+      "decisive_reason": "competition 1 is below the floor 1.5"
+    },
+    {
+      "id": "v26",
+      "human": "INSUFFICIENT_EVIDENCE",
+      "system": "PIVOT",
+      "score": 64.0,
+      "dimensions": "demand_pain=4.0,competition=1.0,differentiation=3.0,feasibility=4.0,risk=4.0,learning=4.0",
+      "decisive_reason": "competition 1 is below the floor 1.5"
+    },
+    {
+      "id": "v27",
+      "human": "GO",
+      "system": "PIVOT",
+      "score": 74.0,
+      "dimensions": "demand_pain=5.0,competition=1.0,differentiation=4.0,feasibility=4.0,risk=4.0,learning=4.0",
+      "decisive_reason": "competition 1 is below the floor 1.5"
+    },
+    {
+      "id": "v28",
+      "human": "INSUFFICIENT_EVIDENCE",
+      "system": "PIVOT",
+      "score": 61.0,
+      "dimensions": "demand_pain=4.0,competition=0.5,differentiation=3.0,feasibility=4.0,risk=4.0,learning=3.0",
+      "decisive_reason": "competition 0.5 is below the floor 1.5"
+    },
+    {
+      "id": "v29",
+      "human": "GO",
+      "system": "PIVOT",
+      "score": 60.0,
+      "dimensions": "demand_pain=3.0,competition=2.0,differentiation=3.0,feasibility=3.0,risk=4.0,learning=3.0",
+      "decisive_reason": ""
+    },
+    {
+      "id": "v32",
+      "human": "GO",
+      "system": "NO-GO",
+      "score": null,
+      "dimensions": "demand_pain=4.0,competition=1.0,differentiation=3.0,feasibility=4.0,risk=4.0,learning=3.0",
+      "decisive_reason": "risk gate failed: blocked by: No legal or safety blockers were found in the provided evidence."
+    },
+    {
+      "id": "v33",
+      "human": "INSUFFICIENT_EVIDENCE",
+      "system": "INSUFFICIENT_EVIDENCE",
+      "score": null,
+      "dimensions": "demand_pain=4.0,competition=1.0,differentiation=null,feasibility=4.0,risk=4.0,learning=2.0",
+      "decisive_reason": ""
+    },
+    {
+      "id": "v34",
+      "human": "GO",
+      "system": "PIVOT",
+      "score": 64.0,
+      "dimensions": "demand_pain=3.0,competition=1.0,differentiation=4.0,feasibility=4.0,risk=4.0,learning=3.0",
+      "decisive_reason": "competition 1 is below the floor 1.5"
+    },
+    {
+      "id": "v38",
+      "human": "PIVOT",
+      "system": "PIVOT",
+      "score": 64.0,
+      "dimensions": "demand_pain=2.0,competition=1.0,differentiation=2.0,feasibility=4.0,risk=4.0,learning=4.0",
+      "decisive_reason": "competition 1 is below the floor 1.5"
+    },
+    {
+      "id": "v40",
+      "human": "GO",
+      "system": "PIVOT",
+      "score": 62.0,
+      "dimensions": "demand_pain=4.0,competition=1.0,differentiation=1.0,feasibility=4.0,risk=4.0,learning=4.0",
+      "decisive_reason": "competition 1 is below the floor 1.5 ; differentiation 1 is below the floor 1.5"
+    },
+    {
+      "id": "v41",
+      "human": "PIVOT",
+      "system": "INSUFFICIENT_EVIDENCE",
+      "score": null,
+      "dimensions": "demand_pain=3.0,competition=1.0,differentiation=null,feasibility=4.0,risk=4.0,learning=4.0",
+      "decisive_reason": ""
+    },
+    {
+      "id": "v44",
+      "human": "GO",
+      "system": "PIVOT",
+      "score": 68.0,
+      "dimensions": "demand_pain=4.0,competition=0.0,differentiation=4.0,feasibility=4.0,risk=4.0,learning=3.0",
+      "decisive_reason": "competition 0 is below the floor 1.5"
+    }
+  ]
+}

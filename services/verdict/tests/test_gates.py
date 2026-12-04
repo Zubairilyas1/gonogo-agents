@@ -178,7 +178,7 @@ def test_a_none_answer_is_not_a_blocker(config: EngineConfig, said_none: str) ->
 @pytest.mark.parametrize(
     "blocker",
     [
-        "Legal or safety problems that forbid the idea (for example scraping a site that forbids it)",
+        "Legal or safety problems that forbid the idea (e.g. scraping a site that forbids it)",
         "Legal or safety problems related to cryptocurrency trading, such as regulatory issues",
         "needs patient health records",
         "Nonconsensual face recognition of strangers",

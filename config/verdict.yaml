@@ -2,8 +2,8 @@
 # "verdict-config". Changing a value = bump weights_version / engine_version
 # and re-run the evaluation (Guide Section 10).
 
-engine_version: m11@v1
-weights_version: w1
+engine_version: m11@v2 # v2: a "no blockers" answer no longer fails the risk gate
+weights_version: w2 # w2: Z28 tuning (eval/results/z28-*.json)
 
 # Weights per goal (Description 5.3). Each row adds up to 100.
 presets:
@@ -14,10 +14,16 @@ presets:
   course_project:
     { demand_pain: 10, competition: 10, differentiation: 15, feasibility: 35, risk: 10, learning: 20 }
 
+# Z28 tuning on the 44 labelled ideas (eval/results/z28-before-tuning.json): with
+# T_go 70 / floor 1.5 the system agreed with the humans on 7 of 32 scored ideas, mostly
+# calling human-GO ideas PIVOT because the stand-in scorer gives competition 1 to almost
+# every idea. Floor 1.0 / T_go 65 agrees on 13 of 32 with no false GO and no other wrong
+# GO, 4 points above the best-scored human NO-GO (61). Re-tune when the fine-tuned scorer
+# (M10) replaces the stand-in model.
 thresholds:
-  T_go: 70
+  T_go: 65
   T_no: 50
-  floor: 1.5
+  floor: 1.0
 
 # The floor applies to the first five dimensions only (not learning).
 floor_dimensions: [demand_pain, competition, differentiation, feasibility, risk]

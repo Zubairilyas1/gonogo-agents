@@ -1,0 +1,14 @@
+# Proposed S22 settings. Actual metrics belong in the generated training-run.json.
+model: Qwen/Qwen2.5-1.5B-Instruct
+revision: 989aa7980e4cf806f80c7fef2b1adb7bc71aa306
+seed: 42
+validation_fraction: 0.1
+rank: 16
+alpha: 32
+dropout: 0.05
+learning_rate: 0.0002
+epochs: 3
+batch_size: 1
+gradient_accumulation: 8
+max_length: 2048
+llama_cpp_revision: 9c7185dd28416cf67f5e3b268381f311b5e3da56

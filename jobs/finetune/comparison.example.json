@@ -1,0 +1,19 @@
+{
+  "base": {
+    "kind": "openai",
+    "model": "scorer-base",
+    "url": "http://127.0.0.1:8082/v1",
+    "artifact_sha256": "REPLACE_WITH_BASE_GGUF_SHA256"
+  },
+  "finetuned": {
+    "kind": "openai",
+    "model": "scorer-lora",
+    "url": "http://127.0.0.1:8081/v1",
+    "artifact_sha256": "REPLACE_WITH_S22_GGUF_SHA256"
+  },
+  "teacher": {
+    "kind": "ollama",
+    "model": "REPLACE_WITH_INSTALLED_LOCAL_TEACHER",
+    "url": "http://127.0.0.1:11434"
+  }
+}

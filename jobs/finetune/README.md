@@ -2,6 +2,7 @@
 
 S21 prepares data for the scorer. Training and serving belong to S22 and S23.
 
+
 ## Current data
 
 The independent human reviews are complete: Samiullah scored 40 examples and
@@ -129,3 +130,6 @@ mypy src tests
 
 Model tests use fake responses and mock HTTP transports. Their synthetic
 scores are fixtures only and are never exported as production data.
+
+S24's local-only comparison and metric definitions are in
+[COMPARISON.md](COMPARISON.md). Actual results require final S21 data and the S22 model.

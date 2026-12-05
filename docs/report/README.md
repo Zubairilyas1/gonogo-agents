@@ -14,7 +14,7 @@ listed here. Update the status column as items land.
 | Verdict design: tuning results, before/after confusion matrix | Z28: `eval/labelled/verdicts.jsonl` + harness (S28) | waiting: Sami's labels, then the eval run; needs #123 fixed so scorers do not abstain |
 | Verdict design: one worked example | description Section 5 example (70.5 → GO, stability 69.87, what-if 73.5); reproduced by `services/verdict` tests | done (cite the test) |
 | Knowledge base: sources, card counts, retrieval results | `docs/report/knowledge-base.md` (S35) | done; add the cluster run (1,610 raw items → 1,547 cards, 1,678 chunks) |
-| Fine-tuning: data, settings, comparison table, one case where it did not help | S21-S24 | waiting: S22-S24 (Sami) |
+| Fine-tuning: data, settings, comparison table, one case where it did not help | S21-S24 | S21: 60 human references complete; hosted training labels and coverage pending; S22-S24 pending (Sami) |
 | AgenticOps results | `docs/report/agentops.md` (S35) | done; add one trace and the dashboard from a cluster run |
 | Platform: pipeline, Kubernetes design, measured requests and limits | `docs/report/platform.md`, `docs/measurements.md`, `docs/deploy.md` | done (measurements in PR after #124) |
 | Orchestrator, agents, guardrails | `docs/report/orchestration.md` | done |

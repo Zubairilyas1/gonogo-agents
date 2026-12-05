@@ -107,7 +107,12 @@ def test_complete_fixture_exports_80_20_chat_files_with_all_score_cells(
     )
     train = [
         example(n, dimension=dims[n % 6], score=(n // 6) % 6).model_copy(
-            update={"profile": profile, "labelled_by": f"{provider}:fixture"}
+            update={
+                "profile": profile,
+                "labelled_by": (
+                    "ollama:fixture#grounding-v1" if provider == "ollama" else "hosted:fixture"
+                ),
+            }
         )
         for n in range(240)
     ]
@@ -119,6 +124,8 @@ def test_complete_fixture_exports_80_20_chat_files_with_all_score_cells(
     ]
     assert audit(train, test, provider)["complete"]
     if provider == "ollama":
+        old = train[0].model_copy(update={"labelled_by": "ollama:fixture"})
+        assert not audit([old, *train[1:]], test, provider)["complete"]
         assert not audit(train, test)["complete"]
         assert audit(train, test, provider)["work_plan_exception"]
     labelled, references = tmp_path / "labelled.jsonl", tmp_path / "references.jsonl"

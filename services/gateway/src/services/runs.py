@@ -176,6 +176,9 @@ class RunService:
                 profile=profile,
                 profile_version=row.version,
                 challenge=challenge,
+                # The orchestrator re-runs validate on this version (scores from its step
+                # cache) and judges the objection, so it needs the version's text.
+                validate_input=ValidateInput(title=idea.title, text=version.text),
                 idea_version_id=str(version.id),
                 idea_version=version.version,
             )

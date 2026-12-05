@@ -267,11 +267,14 @@ def build_validate(agents: Agents, settings: ValidateSettings | None = None) -> 
             SkepticRequest(idea=_idea(ctx), verdict=first, evidence=evidence_items)
         )
         await _charge(ctx, skeptic.usage)
-        if not skeptic.objections:
+        # A challenge run (U9) adds the student's own objection; the critic judges it
+        # with the same evidence rule as the Skeptic's.
+        claims = list(skeptic.objections)
+        if ctx.start.challenge is not None:
+            claims.append(ctx.start.challenge)
+        if not claims:
             return {"verdict": first.model_dump(mode="json"), "judgements": []}
-        judged = await agents.critic.judge(
-            JudgeRequest(claims=skeptic.objections, evidence=evidence_items)
-        )
+        judged = await agents.critic.judge(JudgeRequest(claims=claims, evidence=evidence_items))
         await _charge(ctx, judged.usage)
         objections = [
             {"dimension": j.claim.dimension.value, "reason": j.claim.claim, "accepted": j.accepted}

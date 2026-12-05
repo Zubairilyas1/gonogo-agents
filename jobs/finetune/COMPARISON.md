@@ -57,6 +57,10 @@ local endpoints and excludes hardware/electricity. Cold-start time is included;
 do not compare runs on different hardware as if latency differences were caused
 solely by fine-tuning.
 
+Truncated generations remain recorded as actual responses, with an incomplete
+output count and zero usable score for that attempt. They are not silently
+reclassified as a server that never responded.
+
 The current human references cover four dimensions. The report shows zero
 references and N/A metrics for missing dimensions rather than claiming measured
 feasibility or learning accuracy.

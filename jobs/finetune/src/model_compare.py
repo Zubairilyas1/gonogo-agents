@@ -13,7 +13,7 @@ from urllib.parse import urlsplit
 
 import httpx
 from gonogo_contracts import Dimension
-from gonogo_llm import LLMRequest, RawCompletion
+from gonogo_llm import RawCompletion
 from gonogo_rubrics import latest_rubrics
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
@@ -181,6 +181,7 @@ def metrics(rows: list[dict[str, Any]]) -> dict[str, Any]:
         if rows
         else None,
         "abstentions": sum(r.get("abstained", False) for r in rows),
+        "incomplete_outputs": sum(r.get("incomplete_output", False) for r in rows),
         "errors": sum("error" in r for r in rows),
         "real_evidence_id_share": (
             sum(r.get("valid_cites", 0) for r in rows) / total_cites if total_cites else None
@@ -208,6 +209,7 @@ def failure_case(rows: list[dict[str, Any]]) -> dict[str, Any] | None:
                     "base": b["prediction"],
                     "finetuned": r.get("prediction"),
                     "finetuned_raw": r["raw_output"],
+                    "incomplete_output": r.get("incomplete_output", False),
                     "explanation": "The base produced a usable score, while the fine-tuned "
                     "response abstained or failed output/citation checks. This does not "
                     "establish a causal training explanation.",
@@ -383,12 +385,26 @@ async def compare(
                 start = time.perf_counter()
                 try:
                     if role in ollama:
-                        raw = await ollama[role].complete(
-                            LLMRequest(
-                                system=messages[0]["content"],
-                                user=messages[1]["content"],
-                                json_schema=schema,
-                            )
+                        response = await clients[role].post(
+                            target.url + "/api/chat",
+                            json={
+                                "model": ollama[role].model,
+                                "messages": messages,
+                                "format": schema,
+                                "stream": False,
+                                "options": {
+                                    "temperature": 0,
+                                    "seed": 42,
+                                    "num_ctx": 4096,
+                                    "num_predict": 512,
+                                },
+                            },
+                        )
+                        response.raise_for_status()
+                        payload = response.json()
+                        content = payload["message"]["content"]
+                        finished = (
+                            payload.get("done") is True and payload.get("done_reason") != "length"
                         )
                     else:
                         response = await clients[role].post(
@@ -416,13 +432,16 @@ async def compare(
                             raise BenchmarkSetupError(
                                 "endpoint model alias does not match the target"
                             )
-                        if payload["choices"][0].get("finish_reason") != "stop":
-                            raise ValueError("incomplete response")
-                        raw = RawCompletion(
-                            text=payload["choices"][0]["message"]["content"], model=identities[role]
-                        )
+                        content = payload["choices"][0]["message"]["content"]
+                        finished = payload["choices"][0].get("finish_reason") == "stop"
+                    if not isinstance(content, str):
+                        raise ValueError("model response is missing its generated text")
+                    raw = RawCompletion(text=content, model=identities[role])
                     row.update(parse_output(raw, e))
                     row["raw_output"] = raw.text[:16000]
+                    row["incomplete_output"] = not finished
+                    if not finished:
+                        row["usable_score"] = False
                 except (httpx.HTTPError, ValueError, TypeError, KeyError, IndexError) as exc:
                     row.update(
                         {

@@ -116,9 +116,21 @@ def fixture_files(path: Path) -> tuple[Path, Path, Path, dict[str, mc.Target]]:
 
 
 @pytest.mark.asyncio
-@pytest.mark.parametrize("wrapped,teacher_abstains", [(False, False), (False, True), (True, False)])
+@pytest.mark.parametrize(
+    "wrapped,teacher_abstains,truncated",
+    [
+        (False, False, False),
+        (False, True, False),
+        (True, False, False),
+        (False, False, True),
+    ],
+)
 async def test_local_comparison_never_sends_human_answer_and_resumes(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, wrapped: bool, teacher_abstains: bool
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    wrapped: bool,
+    teacher_abstains: bool,
+    truncated: bool,
 ) -> None:
     data, training, model, targets = fixture_files(tmp_path)
     monkeypatch.setattr(mc, "references", lambda _: [example()])
@@ -144,6 +156,7 @@ async def test_local_comparison_never_sends_human_answer_and_resumes(
                 200,
                 json={
                     "done": True,
+                    "done_reason": "length" if truncated else "stop",
                     "message": {"content": prediction(None if teacher_abstains else 2)},
                 },
             )
@@ -154,7 +167,9 @@ async def test_local_comparison_never_sends_human_answer_and_resumes(
                 "choices": [
                     {
                         "message": {"content": prediction(3 if request.url.port == 8082 else 5)},
-                        "finish_reason": "stop",
+                        "finish_reason": "length"
+                        if truncated and request.url.port == 8081
+                        else "stop",
                     }
                 ],
             },
@@ -182,9 +197,15 @@ async def test_local_comparison_never_sends_human_answer_and_resumes(
     report = await mc.compare(data, training, model, targets, out)
     resumed = await mc.compare(data, training, model, targets, out)
     assert calls == [8082, 8081, 11434] and report == resumed
-    assert report["complete"] and report["metrics"]["finetuned"]["mae"] == 2
-    assert report["metrics"]["teacher"]["scored"] == (0 if teacher_abstains else 1)
-    assert report["failure_case"]["base_error"] == 0
+    assert report["complete"]
+    assert report["metrics"]["finetuned"]["mae"] == (None if truncated else 2)
+    assert report["metrics"]["teacher"]["scored"] == (0 if teacher_abstains or truncated else 1)
+    if truncated:
+        assert report["metrics"]["finetuned"]["incomplete_outputs"] == 1
+        assert report["metrics"]["teacher"]["responses"] == 1
+        assert report["failure_case"]["incomplete_output"]
+    else:
+        assert report["failure_case"]["base_error"] == 0
     assert report["human_dimensions"]["learning"] == 0
     assert (out / "finetune_comparison.md").is_file()
     (data / "test.jsonl").write_text("Changed fixture")

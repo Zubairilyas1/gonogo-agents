@@ -7,8 +7,8 @@ from typing import Literal
 import pytest
 from gonogo_contracts import Dimension, StudentProfile
 
-from src.build_dataset import Example, Label, Passage, write_jsonl
-from src.dataset_finish import audit, export, merge_humans, select_train
+from src.build_dataset import Card, Example, Label, Passage, write_jsonl
+from src.dataset_finish import audit, export, infer_dimension, merge_humans, select_train
 from src.manual_label import HumanReview
 
 
@@ -146,3 +146,12 @@ def test_complete_fixture_exports_80_20_chat_files_with_all_score_cells(
         "STUDENT SCENARIO:"
         in json.loads((out / "train.jsonl").read_text().splitlines()[0])["messages"][1]["content"]
     )
+
+
+def test_infer_dimension_routes_explicit_buckets_without_touching_scores() -> None:
+    c_feas = Card(id="card_1", name="A", source="hackernews", niche_tags=["feas-weekend"])
+    c_learn = Card(id="card_2", name="B", source="github", niche_tags=["learn-high"])
+    c_plain = Card(id="card_3", name="C", source="yc", niche_tags=["b2b"])
+    assert infer_dimension(c_feas, 0) == Dimension.FEASIBILITY
+    assert infer_dimension(c_learn, 0) == Dimension.LEARNING
+    assert infer_dimension(c_plain, 4) == Dimension.RISK

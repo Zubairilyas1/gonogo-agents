@@ -17,7 +17,30 @@ not scored because the questionnaire lacked the necessary context.
 
 There is no final `train.jsonl` yet. The user chose local Ollama drafting on a
 second laptop, with no paid APIs. This replaces the work plan's hosted drafts and
-is explicitly recorded by the audit. An installed local model, an explicit
-student scenario and sufficient real evidence are still needed. S21 requires at least 300 examples, all six dimensions and levels 0-5,
-with an 80/20 split by idea. See the
+is explicitly recorded by the audit. S21 requires at least 300 examples, all
+six dimensions and levels 0-5, with an 80/20 split by idea. See the
 [preparation, labelling and audit commands](../../jobs/finetune/README.md).
+
+## Local Ollama pilot
+
+The pilot prepared 1,743 candidates for a two-person course-project team with
+80 combined hours, Python, machine learning and Docker skills, free GPU access,
+and interests in AI agents and developer tools. The 60 human references stayed
+held out. Both pilots ran on localhost with Ollama cloud features disabled.
+
+| Installed model | Attempted | Schema and citation-ID checks |
+|---|---:|---|
+| `llama3.2:3b` | 5 | 5 accepted by the automated checks |
+| `llama3.2:1b` | 3 | 3 rejected, triggering the consecutive-error stop |
+
+Manual inspection found that the 3B feasibility draft awarded the maximum
+score without cited build-effort evidence. Its competition draft also rated a
+market it described as crowded near the top of a scale that rewards weak
+competition. Valid citation IDs alone do not establish that a passage supports
+the claim. The pilot audit failed the example-count, split and coverage checks.
+The drafts were excluded from the repository's dataset.
+
+A larger run needs source material that supports rubric judgments, especially
+documented effort and resource requirements for feasibility and documented skills
+and deliverables for learning. A repeat pilot should check that scores follow
+the rubric anchors and that the model abstains when the passages lack support.

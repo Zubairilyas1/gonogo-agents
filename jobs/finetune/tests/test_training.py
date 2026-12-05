@@ -12,7 +12,7 @@ from gonogo_rubrics import latest_rubrics
 
 from src import gguf_export
 from src.build_dataset import Example, Label, Passage, to_chat, write_jsonl
-from src.dataset_finish import ROOT, audit
+from src.dataset_finish import GROUNDING_SUFFIX, ROOT, audit
 from src.training import TrainConfig, preflight, save_json, training_rows
 
 
@@ -48,7 +48,9 @@ def packet(path: Path) -> None:
                     score=(n // 6) % 6, confidence=0.8, evidence_ids=[eid], reason="Fixture"
                 ),
                 checked=checked,
-                labelled_by=("samiullah" if n < 280 else "zubair") if checked else "ollama:fixture",
+                labelled_by=("samiullah" if n < 280 else "zubair")
+                if checked
+                else "ollama:fixture" + GROUNDING_SUFFIX,
             )
         )
     rubrics = latest_rubrics(ROOT / "rubrics")

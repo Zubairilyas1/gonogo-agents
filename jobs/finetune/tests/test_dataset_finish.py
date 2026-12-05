@@ -107,7 +107,12 @@ def test_complete_fixture_exports_80_20_chat_files_with_all_score_cells(
     )
     train = [
         example(n, dimension=dims[n % 6], score=(n // 6) % 6).model_copy(
-            update={"profile": profile, "labelled_by": f"{provider}:fixture"}
+            update={
+                "profile": profile,
+                "labelled_by": (
+                    "ollama:fixture#grounding-v1" if provider == "ollama" else "hosted:fixture"
+                ),
+            }
         )
         for n in range(240)
     ]
@@ -118,7 +123,16 @@ def test_complete_fixture_exports_80_20_chat_files_with_all_score_cells(
         for n in range(60)
     ]
     assert audit(train, test, provider)["complete"]
+    reused_passage = test[0].evidence[0].model_copy(
+        update={"evidence_id": "card_heldout_support#c0"}
+    )
+    held_out_source = test[0].model_copy(update={"evidence": [*test[0].evidence, reused_passage]})
+    reused_source = train[0].model_copy(update={"evidence": [*train[0].evidence, reused_passage]})
+    leakage = audit([reused_source, *train[1:]], [held_out_source, *test[1:]], provider)
+    assert any("held-out evidence" in error for error in leakage["errors"])
     if provider == "ollama":
+        old = train[0].model_copy(update={"labelled_by": "ollama:fixture"})
+        assert not audit([old, *train[1:]], test, provider)["complete"]
         assert not audit(train, test)["complete"]
         assert audit(train, test, provider)["work_plan_exception"]
     labelled, references = tmp_path / "labelled.jsonl", tmp_path / "references.jsonl"

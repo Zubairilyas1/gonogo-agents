@@ -259,3 +259,14 @@ async def test_idea_text_goes_through_the_rail_as_an_idea() -> None:
     assert isinstance(critic, FakeCritic)
     assert critic.railed[0].field == "idea"
     assert critic.railed[0].text.startswith("Study planner\n")
+
+
+def test_call_timeout_covers_the_input_rail_step() -> None:
+    # On one local GPU the rail call can take longer than the engine's 30 s default.
+    from src.engine.workflow import Step
+    from src.workflows.validate import ValidateSettings
+
+    bundle, *_ = agents()
+    workflow = build_validate(bundle, ValidateSettings(call_timeout_s=300))
+    [intake] = [n for n in workflow.nodes if isinstance(n, Step) and n.name == "intake"]
+    assert intake.timeout_s == 300

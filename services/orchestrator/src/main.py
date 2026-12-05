@@ -100,7 +100,11 @@ def default_workflows(settings: Settings) -> dict[RunKind, Workflow]:
     agents = http_agents(settings)
     return {
         RunKind.VALIDATE: build_validate(
-            agents, ValidateSettings(rubrics_version=settings.rubrics_version)
+            agents,
+            ValidateSettings(
+                rubrics_version=settings.rubrics_version,
+                call_timeout_s=settings.validate_call_timeout_s,
+            ),
         ),
         RunKind.DISCOVER: build_discover(
             agents,

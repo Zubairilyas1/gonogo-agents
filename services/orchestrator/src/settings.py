@@ -48,6 +48,9 @@ class Settings(BaseSettings):
     # Discover scores its survivors (4 scorers each) this many at a time. One local GPU
     # (kind) runs the model calls one by one, so there 1 at a time with a longer step
     # timeout keeps every call under service_timeout_s.
+    # Per agent-call step of validate (input rail, evidence, scorers). One local GPU
+    # answers calls one by one, so kind needs more than a hosted model.
+    validate_call_timeout_s: float = Field(default=60.0, gt=0)
     discover_validate_concurrency: int = Field(default=3, ge=1)
     discover_validate_timeout_s: float = Field(default=300.0, gt=0)
 

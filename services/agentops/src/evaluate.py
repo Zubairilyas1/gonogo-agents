@@ -20,6 +20,7 @@ import argparse
 import asyncio
 import json
 import logging
+import os
 import secrets
 import sys
 from collections.abc import Callable
@@ -247,6 +248,14 @@ async def run_all(items: list[LabelledItem], system: System) -> list[SystemResul
     return results
 
 
+def item_timeout_s(env: dict[str, str] | None = None) -> float:
+    """Seconds to wait for one item (EVAL_ITEM_TIMEOUT_S, default 300). Too short and the
+    harness moves on while the abandoned run still holds a single local GPU, so the next
+    items queue behind it and time out too."""
+    source = os.environ if env is None else env
+    return float(source.get("EVAL_ITEM_TIMEOUT_S", "300"))
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="evaluate", description=__doc__)
     parser.add_argument("--labelled", type=Path, default=Path("eval/labelled/verdicts.jsonl"))
@@ -264,7 +273,7 @@ def main(argv: list[str] | None = None) -> int:
 
     async def run() -> list[SystemResult]:
         async with httpx.AsyncClient(base_url=args.gateway, timeout=30) as client:
-            return await run_all(items, GatewaySystem(client))
+            return await run_all(items, GatewaySystem(client, timeout_s=item_timeout_s()))
 
     results = asyncio.run(run())
     report = summarise(items, results, lambda rid: store.records(rid) if rid else [])

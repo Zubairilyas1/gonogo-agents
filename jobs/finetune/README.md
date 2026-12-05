@@ -2,7 +2,6 @@
 
 S21 prepares data for the scorer. Training and serving belong to S22 and S23.
 
-
 ## Current data
 
 The independent human reviews are complete: Samiullah scored 40 examples and

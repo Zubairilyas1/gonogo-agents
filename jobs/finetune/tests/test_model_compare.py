@@ -116,9 +116,9 @@ def fixture_files(path: Path) -> tuple[Path, Path, Path, dict[str, mc.Target]]:
 
 
 @pytest.mark.asyncio
-@pytest.mark.parametrize("wrapped", [False, True])
+@pytest.mark.parametrize("wrapped,teacher_abstains", [(False, False), (False, True), (True, False)])
 async def test_local_comparison_never_sends_human_answer_and_resumes(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, wrapped: bool
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, wrapped: bool, teacher_abstains: bool
 ) -> None:
     data, training, model, targets = fixture_files(tmp_path)
     monkeypatch.setattr(mc, "references", lambda _: [example()])
@@ -140,7 +140,13 @@ async def test_local_comparison_never_sends_human_answer_and_resumes(
         assert [m["role"] for m in payload["messages"]] == ["system", "user"]
         calls.append(request.url.port)
         if request.url.path == "/api/chat":
-            return httpx.Response(200, json={"done": True, "message": {"content": prediction(2)}})
+            return httpx.Response(
+                200,
+                json={
+                    "done": True,
+                    "message": {"content": prediction(None if teacher_abstains else 2)},
+                },
+            )
         response = httpx.Response(
             200,
             json={
@@ -177,6 +183,7 @@ async def test_local_comparison_never_sends_human_answer_and_resumes(
     resumed = await mc.compare(data, training, model, targets, out)
     assert calls == [8082, 8081, 11434] and report == resumed
     assert report["complete"] and report["metrics"]["finetuned"]["mae"] == 2
+    assert report["metrics"]["teacher"]["scored"] == (0 if teacher_abstains else 1)
     assert report["failure_case"]["base_error"] == 0
     assert report["human_dimensions"]["learning"] == 0
     assert (out / "finetune_comparison.md").is_file()
@@ -198,3 +205,25 @@ def test_failure_case_is_not_invented_when_every_fine_score_improves() -> None:
         for role, score in (("base", 1), ("finetuned", 3))
     ]
     assert mc.failure_case(rows) is None
+
+
+def test_unusable_fine_output_is_reported_without_inventing_a_numeric_score() -> None:
+    rows = [
+        {
+            "role": "base",
+            "id": "fixture",
+            "human_score": 3,
+            "usable_score": True,
+            "prediction": {"score": 3},
+        },
+        {
+            "role": "finetuned",
+            "id": "fixture",
+            "human_score": 3,
+            "usable_score": False,
+            "raw_output": "invalid fixture output",
+        },
+    ]
+    case = mc.failure_case(rows)
+    assert case is not None and case["finetuned"] is None
+    assert case["finetuned_raw"] == "invalid fixture output"

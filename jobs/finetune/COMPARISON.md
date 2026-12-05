@@ -64,10 +64,16 @@ feasibility or learning accuracy.
 ## Actual results and completion
 
 Outputs are `comparison.json`, `finetune_comparison.md` and a resumable outcomes
-journal. A smoke run or a role with no usable scores cannot be marked complete.
+journal. A smoke run or a role that never returns a model response cannot be
+marked as a complete run. A model that genuinely abstains on everything is still
+a measured outcome: report its zero usable rate and N/A accuracy without forcing
+numeric answers. The script's run-completion flag does not close the S24 task.
 An actual paired example where fine-tuning did no better is selected from the
 results, with predictions/reasons and both errors. If no such example exists,
-the report says so and does not fabricate one. A single failure case is not
+the report says so and does not fabricate one; `failure_case_observed` stays false.
+An unusable fine-tuned output can also be a case when the base produced a usable
+score. Review the real table, missing-case note and limitations before closing S24.
+A single failure case is not
 evidence of its causal training explanation; investigate before adding that claim.
 
 After the full real run, inspect the results and commit the small table to

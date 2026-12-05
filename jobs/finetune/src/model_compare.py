@@ -169,6 +169,7 @@ def metrics(rows: list[dict[str, Any]]) -> dict[str, Any]:
     total_cites = sum(r.get("total_cites", 0) for r in rows)
     return {
         "attempted": len(rows),
+        "responses": sum("raw_output" in r for r in rows),
         "scored": len(scored),
         "mae": statistics.mean(errors) if errors else None,
         "within_one_share": sum(e <= 1 for e in errors) / len(errors) if errors else None,
@@ -194,7 +195,23 @@ def failure_case(rows: list[dict[str, Any]]) -> dict[str, Any] | None:
     base = {r["id"]: r for r in rows if r["role"] == "base" and r.get("usable_score")}
     for r in rows:
         b = base.get(r["id"])
-        if r["role"] != "finetuned" or not r.get("usable_score") or b is None:
+        if r["role"] != "finetuned" or b is None:
+            continue
+        if not r.get("usable_score"):
+            if "raw_output" in r:
+                return {
+                    "id": r["id"],
+                    "dimension": r.get("dimension"),
+                    "human_score": r["human_score"],
+                    "reference_reason": r.get("reference_reason"),
+                    "evidence": r.get("evidence", []),
+                    "base": b["prediction"],
+                    "finetuned": r.get("prediction"),
+                    "finetuned_raw": r["raw_output"],
+                    "explanation": "The base produced a usable score, while the fine-tuned "
+                    "response abstained or failed output/citation checks. This does not "
+                    "establish a causal training explanation.",
+                }
             continue
         be = abs(b["prediction"]["score"] - r["human_score"])
         fe = abs(r["prediction"]["score"] - r["human_score"])
@@ -224,7 +241,7 @@ def markdown(report: dict[str, Any]) -> str:
     lines = [
         "# S24 model comparison",
         "",
-        f"Complete: **{report['complete']}**",
+        f"Comparison run complete: **{report['complete']}**",
         "",
         "The user selected a local teacher instead of the work plan's hosted comparator. "
         "No paid API calls were made.",
@@ -423,9 +440,7 @@ async def compare(
     case = failure_case(records)
     dimensions = {d.value: sum(e.dimension == d for e in test) for d in Dimension}
     report = {
-        "complete": len(chosen) == len(test)
-        and all(m["scored"] > 0 for m in summary.values())
-        and case is not None,
+        "complete": len(chosen) == len(test) and all(m["responses"] > 0 for m in summary.values()),
         "test_sha256": digest(data / "test.jsonl"),
         "training_sha256": digest(training),
         "evaluator_sha256": digest(Path(__file__)),
@@ -440,6 +455,7 @@ async def compare(
             for role in targets
         },
         "failure_case": case,
+        "failure_case_observed": case is not None,
         "api_cost_usd": 0,
         "work_plan_exception": (
             "Local teacher replaces hosted comparator at the user's no-paid-API request."

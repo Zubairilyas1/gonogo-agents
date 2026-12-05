@@ -1,0 +1,105 @@
+"""Local Ollama transport and provenance checks; no real model or external requests."""
+
+import json
+from pathlib import Path
+
+import httpx
+import pytest
+from gonogo_llm import LLMClient
+
+from src.build_dataset import Example, Passage
+from src.hosted_label import label_examples
+from src.ollama_label import URL, OllamaBackend
+
+
+@pytest.mark.asyncio
+async def test_local_model_schema_zero_cost_and_resume(tmp_path: Path) -> None:
+    calls = []
+
+    def respond(request: httpx.Request) -> httpx.Response:
+        assert str(request.url).startswith(URL)
+        assert "authorization" not in request.headers
+        calls.append(request.url.path)
+        if request.url.path == "/api/tags":
+            return httpx.Response(
+                200, json={"models": [{"name": "fixture:latest", "digest": "abc", "size": 100}]}
+            )
+        if request.url.path == "/api/show":
+            return httpx.Response(
+                200, json={"details": {"format": "gguf"}, "model_info": {"fixture": True}}
+            )
+        assert request.url.path == "/api/chat"
+        body = json.loads(request.content)
+        assert body["stream"] is False and body["format"]["type"] == "object"
+        assert body["options"]["num_predict"] == 512
+        return httpx.Response(
+            200,
+            json={
+                "done": True,
+                "message": {
+                    "content": json.dumps(
+                        {
+                            "score": 2,
+                            "confidence": 0.8,
+                            "evidence_ids": ["card_a#c0"],
+                            "reason": "Fixture evidence supports this score.",
+                        }
+                    )
+                },
+                "prompt_eval_count": 100,
+                "eval_count": 50,
+            },
+        )
+
+    example = Example(
+        id="card_a:risk",
+        idea_id="card_a",
+        idea="Fixture idea",
+        dimension="risk",
+        evidence=[Passage(evidence_id="card_a#c0", source="fixture", quote="Fixture evidence")],
+    )
+    async with httpx.AsyncClient(base_url=URL, transport=httpx.MockTransport(respond)) as client:
+        backend = OllamaBackend(client, "fixture")
+        identity = await backend.preflight()
+        path = tmp_path / "outcomes.jsonl"
+        rows, _ = await label_examples(
+            [example], LLMClient(backend), identity, path, 1, provider="ollama"
+        )
+        resumed, report = await label_examples(
+            [example], LLMClient(backend), identity, path, 1, provider="ollama"
+        )
+    assert calls == ["/api/tags", "/api/show", "/api/chat"]
+    assert rows == resumed and rows[0].labelled_by == "ollama:fixture:latest@abc"
+    assert not rows[0].checked and report["provider"] == "ollama"
+    assert json.loads(path.read_text())["cost_usd"] == 0
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("remote_alias", [False, True])
+async def test_cloud_names_and_remote_aliases_are_rejected_before_generation(
+    remote_alias: bool,
+) -> None:
+    paths = []
+
+    def respond(request: httpx.Request) -> httpx.Response:
+        paths.append(request.url.path)
+        if request.url.path == "/api/tags":
+            return httpx.Response(
+                200, json={"models": [{"name": "alias:latest", "digest": "abc", "size": 100}]}
+            )
+        assert request.url.path == "/api/show"
+        return httpx.Response(
+            200,
+            json={
+                "remote_model": "fixture-cloud",
+                "details": {"format": "gguf"},
+                "model_info": {"fixture": True},
+            },
+        )
+
+    async with httpx.AsyncClient(base_url=URL, transport=httpx.MockTransport(respond)) as client:
+        backend = OllamaBackend(client, "alias" if remote_alias else "fixture-cloud")
+        with pytest.raises(ValueError, match="cloud|remote"):
+            await backend.preflight()
+    assert "/api/chat" not in paths
+    assert paths == (["/api/tags", "/api/show"] if remote_alias else [])

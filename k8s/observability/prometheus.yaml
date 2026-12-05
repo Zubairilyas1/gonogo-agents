@@ -81,3 +81,25 @@ metadata: { name: prometheus, namespace: idea-validator }
 spec:
   selector: { app: prometheus }
   ports: [{ port: 9090, targetPort: 9090 }]
+---
+# Prometheus finds pods through the Kubernetes API. Egress is denied by default
+# (k8s/netpol/egress.yaml), so allow only this pod to reach the API server: the
+# Service IP (10.96.0.1:443) and, after Calico's NAT, the kind node (port 6443).
+# Private ranges only, never the internet.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: prometheus-to-apiserver
+  namespace: idea-validator
+  labels: { app.kubernetes.io/part-of: gonogo-agents }
+spec:
+  podSelector:
+    matchLabels: { app: prometheus }
+  policyTypes: [Egress]
+  egress:
+    - to:
+        - ipBlock: { cidr: 10.96.0.0/12 }
+        - ipBlock: { cidr: 172.16.0.0/12 }
+      ports:
+        - { protocol: TCP, port: 443 }
+        - { protocol: TCP, port: 6443 }

@@ -198,3 +198,10 @@ async def test_an_unexpected_crash_is_one_items_error() -> None:
 
     results = await run_all([item("x1", "GO"), item("x2", "GO")], Crashing())
     assert [r.label for r in results] == [ERROR, "GO"]
+
+
+def test_item_timeout_comes_from_env() -> None:
+    from src.evaluate import item_timeout_s
+
+    assert item_timeout_s({}) == 300.0
+    assert item_timeout_s({"EVAL_ITEM_TIMEOUT_S": "900"}) == 900.0

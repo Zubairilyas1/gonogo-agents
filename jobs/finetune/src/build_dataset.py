@@ -25,7 +25,7 @@ from collections import defaultdict
 from collections.abc import Iterable, Sequence
 from pathlib import Path
 
-from gonogo_contracts import Dimension
+from gonogo_contracts import Dimension, StudentProfile
 from gonogo_rubrics import Rubric, latest_rubrics
 from pydantic import BaseModel, ConfigDict, Field
 
@@ -73,6 +73,7 @@ class Example(BaseModel):
     idea: str
     dimension: Dimension
     evidence: list[Passage]
+    profile: StudentProfile | None = None
     label: Label | None = None
     labelled_by: str | None = None  # "hosted:<model>" for a draft, a name once checked
     checked: bool = False
@@ -228,10 +229,15 @@ def split(examples: Sequence[Example]) -> tuple[list[Example], list[Example]]:
 def prompt(example: Example, rubric: Rubric) -> str:
     anchors = "\n".join(f"  {level}: {rubric.anchors[level]}" for level in sorted(rubric.anchors))
     cited = "\n".join(f"[{e.evidence_id}] ({e.source}) {e.quote}" for e in example.evidence)
+    profile = (
+        "\nSTUDENT SCENARIO: " + example.profile.model_dump_json(exclude={"user_id"}) + "\n"
+        if example.profile is not None
+        else ""
+    )
     return (
         f"RUBRIC {rubric.tag} ({example.dimension.value}, 0-5, higher is better for the "
         f"student)\n{anchors}\n  Abstain: {rubric.abstain}\n\nIDEA: {example.idea}\n\n"
-        f"EVIDENCE:\n{cited}"
+        f"{profile}EVIDENCE:\n{cited}"
     )
 
 

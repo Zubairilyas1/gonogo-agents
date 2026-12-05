@@ -42,7 +42,9 @@ spec:
             - http://gateway:8000
             - --out
             - /eval/results
-          env: # behaviour checks read the runs' traces: same database as agentops
+          env:
+            - { name: EVAL_ITEM_TIMEOUT_S, value: "300" } # run_eval.sh: ITEM_TIMEOUT_S
+            # behaviour checks read the runs' traces: same database as agentops
             - { name: POSTGRES_HOST, value: postgres }
             - { name: POSTGRES_DB, value: agentops }
             - name: POSTGRES_USER

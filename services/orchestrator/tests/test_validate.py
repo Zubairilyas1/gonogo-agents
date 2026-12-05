@@ -287,3 +287,14 @@ def test_challenge_runs_use_the_validate_workflow() -> None:
 
     flows = default_workflows(Settings())
     assert flows[RunKind.CHALLENGE] is flows[RunKind.VALIDATE]
+
+
+def test_call_timeout_covers_the_input_rail_step() -> None:
+    # On one local GPU the rail call can take longer than the engine's 30 s default.
+    from src.engine.workflow import Step
+    from src.workflows.validate import ValidateSettings
+
+    bundle, *_ = agents()
+    workflow = build_validate(bundle, ValidateSettings(call_timeout_s=300))
+    [intake] = [n for n in workflow.nodes if isinstance(n, Step) and n.name == "intake"]
+    assert intake.timeout_s == 300

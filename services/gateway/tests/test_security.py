@@ -115,3 +115,14 @@ def test_concurrent_hashes_are_capped(monkeypatch: pytest.MonkeyPatch) -> None:
         hashes = list(pool.map(security.hash_password, ["pw"] * 10))
     assert peak == security.MAX_CONCURRENT_HASHES
     assert all(security.verify_password("pw", h) for h in hashes)
+
+
+def test_db_session_commits_before_the_response_is_sent() -> None:
+    # Default ("request") scope runs the commit after the response is out: login right
+    # after register could then hit the other replica before the user row is committed.
+    from typing import get_args
+
+    from src.deps import SessionDep
+
+    depends = get_args(SessionDep)[1]
+    assert depends.scope == "function"

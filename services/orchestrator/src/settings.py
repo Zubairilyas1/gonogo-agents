@@ -29,6 +29,8 @@ class Settings(BaseSettings):
     redis_url: str = "redis://localhost:6379/0"
     budgets_config: Path = Field(default_factory=default_budgets_path)
     traces_dir: Path = Path("traces")
+    # M13 trace store; when set every trace record is also sent there (POST /trace).
+    agentops_url: str | None = None
     events_poll_s: float = Field(default=0.25, gt=0)
 
     # Versions in force: part of every step-cache key (a new version re-runs).
@@ -48,6 +50,9 @@ class Settings(BaseSettings):
     # Discover scores its survivors (4 scorers each) this many at a time. One local GPU
     # (kind) runs the model calls one by one, so there 1 at a time with a longer step
     # timeout keeps every call under service_timeout_s.
+    # Per agent-call step of validate (input rail, evidence, scorers). One local GPU
+    # answers calls one by one, so kind needs more than a hosted model.
+    validate_call_timeout_s: float = Field(default=60.0, gt=0)
     discover_validate_concurrency: int = Field(default=3, ge=1)
     discover_validate_timeout_s: float = Field(default=300.0, gt=0)
 

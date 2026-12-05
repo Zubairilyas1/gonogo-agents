@@ -36,7 +36,11 @@ def get_session(request: Request) -> Iterator[Session]:
     yield from session_scope(request.app.state.session_factory)
 
 
-SessionDep = Annotated[Session, Depends(get_session)]
+# scope="function": commit before the response is sent. With the default ("request")
+# FastAPI runs the code after yield once the response is out, so a client's next request
+# (login right after register, validate right after saving the profile) could reach the
+# other gateway replica before the commit and get 401 / 409.
+SessionDep = Annotated[Session, Depends(get_session, scope="function")]
 SettingsDep = Annotated[Settings, Depends(get_settings_dep)]
 
 

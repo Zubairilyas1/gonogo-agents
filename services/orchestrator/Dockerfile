@@ -7,8 +7,9 @@ ARG SERVICE_DIR
 WORKDIR /build
 COPY ${SERVICE_DIR}/requirements.txt ./requirements.txt
 COPY libs/contracts ./libs/contracts
+COPY libs/tracing ./libs/tracing
 RUN pip install --no-cache-dir --prefix=/install -r requirements.txt \
- && pip install --no-cache-dir --prefix=/install ./libs/contracts
+ && pip install --no-cache-dir --prefix=/install ./libs/contracts ./libs/tracing
 
 FROM python:3.12.13-slim
 # Base-image OS packages can lag security fixes (Trivy found CRITICAL perl-base CVEs);

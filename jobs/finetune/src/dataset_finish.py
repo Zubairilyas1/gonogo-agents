@@ -32,6 +32,7 @@ from .manual_label import HumanReview
 
 ROOT = Path(__file__).resolve().parents[3]
 DATA = ROOT / "data" / "finetune"
+GROUNDING_SUFFIX = "#grounding-v1"
 
 
 def load_examples(path: Path) -> list[Example]:
@@ -194,6 +195,8 @@ def audit(
             errors.append(f"{e.id}: held-out idea cited in training reason")
         if not (e.labelled_by or "").startswith(f"{label_provider}:"):
             errors.append(f"{e.id}: training label is not from {label_provider}")
+        elif label_provider == "ollama" and not (e.labelled_by or "").endswith(GROUNDING_SUFFIX):
+            errors.append(f"{e.id}: Ollama label predates grounding review")
         if e.dimension in {Dimension.FEASIBILITY, Dimension.LEARNING} and e.profile is None:
             errors.append(f"{e.id}: student profile missing")
     table = coverage(train + test)

@@ -46,6 +46,18 @@ six learning drafts scored 5. With the 60 human references, 18 of the 36
 dimension/score combinations were still missing. The audit returned exit code
 1 and did not export training data.
 
+The Ollama pipeline now reviews each proposed score against the rubric and its
+cited passages in a separate local request. It requires exact supporting quotes
+and records them in the local outcomes journal. The export audit rejects older
+Ollama drafts that predate this review. Start a fresh outcomes file when moving
+from the earlier pilot to the revised pipeline.
+
+With the revised pipeline the 3B model abstained on 11 of 12 candidates and
+rejected the remaining draft. Three additional candidates selected for explicit
+build-time or learning signals all abstained. The audit had zero eligible
+training labels and preserved all 60 held-out references. The review is an
+additional filter and does not establish semantic correctness by itself.
+
 A larger run needs source material that supports rubric judgments, especially
 documented effort and resource requirements for feasibility and documented skills
 and deliverables for learning. A repeat pilot should check that scores follow

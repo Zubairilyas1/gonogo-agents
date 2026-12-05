@@ -13,7 +13,8 @@ from src.ollama_label import URL, OllamaBackend
 
 
 @pytest.mark.asyncio
-async def test_local_model_schema_zero_cost_and_resume(tmp_path: Path) -> None:
+@pytest.mark.parametrize("quote", [None, "Fixture evidence", "Invented evidence"])
+async def test_local_model_schema_zero_cost_and_resume(tmp_path: Path, quote: str | None) -> None:
     calls = []
 
     def respond(request: httpx.Request) -> httpx.Response:
@@ -32,20 +33,22 @@ async def test_local_model_schema_zero_cost_and_resume(tmp_path: Path) -> None:
         body = json.loads(request.content)
         assert body["stream"] is False and body["format"]["type"] == "object"
         assert body["options"]["num_predict"] == 512
+        review = "supported" in body["format"]["properties"]
+        content = (
+            {"supported": True, "support": [{"id": "card_a#c0", "quote": quote}]}
+            if review
+            else {
+                "score": 2,
+                "confidence": 0.8,
+                "evidence_ids": ["card_a#c0"],
+                "reason": "Fixture evidence supports this score.",
+            }
+        )
         return httpx.Response(
             200,
             json={
                 "done": True,
-                "message": {
-                    "content": json.dumps(
-                        {
-                            "score": 2,
-                            "confidence": 0.8,
-                            "evidence_ids": ["card_a#c0"],
-                            "reason": "Fixture evidence supports this score.",
-                        }
-                    )
-                },
+                "message": {"content": json.dumps(content)},
                 "prompt_eval_count": 100,
                 "eval_count": 50,
             },
@@ -63,14 +66,31 @@ async def test_local_model_schema_zero_cost_and_resume(tmp_path: Path) -> None:
         identity = await backend.preflight()
         path = tmp_path / "outcomes.jsonl"
         rows, _ = await label_examples(
-            [example], LLMClient(backend), identity, path, 1, provider="ollama"
+            [example],
+            LLMClient(backend),
+            identity,
+            path,
+            1,
+            provider="ollama",
+            review_grounding=quote is not None,
         )
         resumed, report = await label_examples(
-            [example], LLMClient(backend), identity, path, 1, provider="ollama"
+            [example],
+            LLMClient(backend),
+            identity,
+            path,
+            1,
+            provider="ollama",
+            review_grounding=quote is not None,
         )
-    assert calls == ["/api/tags", "/api/show", "/api/chat"]
-    assert rows == resumed and rows[0].labelled_by == "ollama:fixture:latest@abc"
-    assert not rows[0].checked and report["provider"] == "ollama"
+    assert calls == ["/api/tags", "/api/show"] + ["/api/chat"] * (1 if quote is None else 2)
+    assert rows == resumed and report["provider"] == "ollama"
+    if quote == "Invented evidence":
+        assert rows == [] and report["outcomes"] == {"abstained": 1}
+    else:
+        suffix = "#grounding-v1" if quote else ""
+        assert rows[0].labelled_by == f"ollama:fixture:latest@abc{suffix}"
+        assert not rows[0].checked
     assert json.loads(path.read_text())["cost_usd"] == 0
 
 

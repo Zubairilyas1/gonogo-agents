@@ -92,6 +92,7 @@ async def run(examples: Path, out: Path, model: str, maximum: int) -> dict[str, 
             out.with_suffix(".outcomes.jsonl"),
             maximum,
             provider="ollama",
+            review_grounding=True,
         )
     write_jsonl(out, (e.model_dump_json() for e in rows))
     report.update({"model": identity, "api_cost_usd": 0, "hosted_fallback": False})

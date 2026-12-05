@@ -10,7 +10,7 @@ answers, respectively; these have no score and do not count toward the 60.
 `data/finetune/human-references.jsonl` preserves the scored answers and provenance;
 `data/finetune/test.jsonl` contains the same 60 references in chat format.
 
-**S21 is still incomplete.** No hosted labels or final training file have been
+**S21 is still incomplete.** No model draft labels or final training file have been
 produced. `data/finetune/coverage-report.json` records the actual gaps. The current
 references cover demand, competition, differentiation and risk, with scores 1-5.
 Feasibility and learning need an explicit student scenario and supporting evidence;
@@ -54,45 +54,57 @@ a niche tag or uncommon words. On the current snapshot, preparation yields 1,743
 unlabelled candidates after quarantining 122 reviewed ideas. A supplied scenario is
 explicitly included in training prompts; human prompts stay as originally reviewed.
 
-## Hosted draft labels (requires explicit spending approval)
+## Local Ollama draft labels (chosen by the user)
 
-Copy the nonsecret settings in `hosted.env.example` into the ignored repository-root
-`.env`, and configure the key locally. Do not paste keys into chat or commit them.
-The template uses GPT-5.4 mini and prices verified on 2026-12-05 from the
-[official pricing](https://developers.openai.com/api/docs/pricing.md).
-API billing is separate from a ChatGPT subscription. Recheck model availability
-and prices before a later run.
+The user has rejected paid APIs and chosen a downloaded model on another laptop.
+This is an explicit change from the work plan's hosted-label requirement. Labels
+are recorded as `ollama:<model>@<digest>`, never as hosted or human labels.
+The audit records this exception when `--label-provider ollama` is selected.
 
-Only run the following after the user approves the provider and total budget.
-The example uses a US$3 ceiling, which is **not** itself evidence of approval:
+Use the exact installed model name from `ollama list`. The script never installs
+Ollama, pulls models, loads API keys or falls back to a hosted provider. It calls
+only `http://127.0.0.1:11434`, bypassing proxies and refusing redirects. Cloud names
+and remote-model aliases are rejected before generation. Run Ollama with cloud
+features disabled (`OLLAMA_NO_CLOUD=1` in the server environment; restart the server
+after setting it). See [Ollama's local-only configuration](https://docs.ollama.com/faq#how-do-i-disable-ollamas-cloud-features).
+No paid API or authentication key is needed for local models; see
+[Ollama authentication](https://docs.ollama.com/api/authentication).
+
+On the laptop with Ollama running, from `jobs/finetune` with the repo venv active:
 
 ```powershell
-python -m src.hosted_label --examples ../../../handoff-data/s21-run/pending.jsonl --out ../../../handoff-data/s21-run/labelled.jsonl --budget-usd 3 --max-examples 600 --approve-api-spend
+ollama list
+# Replace YOUR-INSTALLED-MODEL with the exact name shown above.
+python -m src.ollama_label --examples ../../../handoff-data/s21-run/pending.jsonl --out ../../../handoff-data/s21-run/labelled.jsonl --model YOUR-INSTALLED-MODEL --max-examples 5
 ```
 
-The rubric is sent through `libs/llm`; invalid JSON retries once. Scores require
-citations from the supplied evidence. Insufficient answers and rejected outputs
-are journalled separately, never given invented scores. A student scenario alone
-does not establish build effort or learning outcomes: the evidence must support them.
+Check this small run's output first, then repeat the same command with
+`--max-examples 600`. Keep the same model and files. Each confirmed model outcome
+is journalled immediately in `labelled.outcomes.jsonl`; resuming reuses saved
+outcomes and the model digest prevents accidental mixing after a model update.
+Progress prints after each example. Ctrl+C is safe: keep the journal and rerun the
+same command. Run one process at a time. Runtime depends on the laptop and model;
+no speed or quality result is claimed before the real run.
 
-The output cap applies to every underlying request, including retries. A durable
-spend ledger reserves a conservative amount before each request and settles it
-when token usage is returned; missing usage and failed requests retain their full
-reservation. An exhausted budget or rejected authentication stops further calls.
-Run one process at a time. Preserve `labelled.outcomes.jsonl` and
-`labelled.spend.jsonl` when resuming with the same inputs, model and approved total
-ceiling. Saved outcomes are reused without charging again. Increasing the budget
-requires new approval; deleting the ledger would defeat the cumulative limit.
+Rubric-based JSON is constrained by a schema, validated and retried once if
+invalid. Scores must cite supplied evidence. Three consecutive rejected examples
+stop a run for diagnosis. Insufficient answers remain unscored. A student scenario
+alone does not establish build effort or learning outcomes: real evidence must
+support them. Human references are never sent for relabelling.
+
+The earlier hosted command remains explicitly spend-gated for compatibility;
+it is **not authorised** for this task. Do not use `src.hosted_label`, an API key,
+a cloud model or `--approve-api-spend` for this user's run.
 
 ## Audit and export (offline)
 
 ```powershell
-python -m src.dataset_finish export --labelled ../../../handoff-data/s21-run/labelled.jsonl --references ../../../handoff-data/s21-run/human-references.jsonl --out ../../data/finetune
+python -m src.dataset_finish export --labelled ../../../handoff-data/s21-run/labelled.jsonl --references ../../../handoff-data/s21-run/human-references.jsonl --out ../../data/finetune --label-provider ollama
 ```
 
 The exporter selects existing labels for coverage without changing their scores.
 It requires at least 300 examples, all 36 dimension/level combinations (six
-dimensions, scores 0-5), genuine hosted training provenance and the 40/20 human
+dimensions, scores 0-5), genuine Ollama training provenance and the 40/20 human
 references. With 60 references, the split is 240 training / 60 test ideas. It
 rejects duplicate ideas, cross-split overlap and held-out evidence in training.
 
@@ -115,5 +127,5 @@ python -m pytest
 mypy src tests
 ```
 
-The hosted tests use fake responses and mock HTTP transports. Their synthetic
+Model tests use fake responses and mock HTTP transports. Their synthetic
 scores are fixtures only and are never exported as production data.

@@ -10,7 +10,7 @@ import json
 import random
 from collections import Counter
 from pathlib import Path
-from typing import Any
+from typing import Any, Literal
 
 from gonogo_contracts import Dimension, StudentProfile
 from gonogo_rubrics import latest_rubrics
@@ -166,7 +166,11 @@ def prepare(
     return summary
 
 
-def audit(train: list[Example], test: list[Example]) -> dict[str, Any]:
+def audit(
+    train: list[Example],
+    test: list[Example],
+    label_provider: Literal["hosted", "ollama"] = "hosted",
+) -> dict[str, Any]:
     errors = []
     for e in train + test:
         try:
@@ -188,8 +192,8 @@ def audit(train: list[Example], test: list[Example]) -> dict[str, Any]:
             errors.append(f"{e.id}: held-out evidence in training prompt")
         if any(i in e.label.reason for i in test_ids):
             errors.append(f"{e.id}: held-out idea cited in training reason")
-        if not (e.labelled_by or "").startswith("hosted:"):
-            errors.append(f"{e.id}: training label is not from a hosted model")
+        if not (e.labelled_by or "").startswith(f"{label_provider}:"):
+            errors.append(f"{e.id}: training label is not from {label_provider}")
         if e.dimension in {Dimension.FEASIBILITY, Dimension.LEARNING} and e.profile is None:
             errors.append(f"{e.id}: student profile missing")
     table = coverage(train + test)
@@ -215,6 +219,12 @@ def audit(train: list[Example], test: list[Example]) -> dict[str, Any]:
         "coverage": table,
         "missing_cells": missing,
         "errors": errors,
+        "label_provider": label_provider,
+        "work_plan_exception": (
+            "User requested local Ollama drafts instead of hosted labels; no paid APIs."
+            if label_provider == "ollama"
+            else None
+        ),
     }
 
 
@@ -237,10 +247,15 @@ def select_train(candidates: list[Example], test: list[Example]) -> list[Example
     return list(selected.values())
 
 
-def export(candidates_path: Path, references_path: Path, out: Path) -> dict[str, Any]:
+def export(
+    candidates_path: Path,
+    references_path: Path,
+    out: Path,
+    label_provider: Literal["hosted", "ollama"] = "hosted",
+) -> dict[str, Any]:
     candidates, test = load_examples(candidates_path), load_examples(references_path)
     train = select_train(candidates, test)
-    report = audit(train, test)
+    report = audit(train, test, label_provider)
     out.mkdir(parents=True, exist_ok=True)
     (out / "coverage-report.json").write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8")
     if report["complete"]:
@@ -275,6 +290,7 @@ def main(argv: list[str] | None = None) -> int:
     finish.add_argument("--labelled", type=Path, required=True)
     finish.add_argument("--references", type=Path, required=True)
     finish.add_argument("--out", type=Path, default=DATA)
+    finish.add_argument("--label-provider", choices=["hosted", "ollama"], default="hosted")
     args = parser.parse_args(argv)
     try:
         if args.command == "prepare":
@@ -289,7 +305,7 @@ def main(argv: list[str] | None = None) -> int:
                 )
             )
             return 0
-        report = export(args.labelled, args.references, args.out)
+        report = export(args.labelled, args.references, args.out, args.label_provider)
         print(json.dumps(report, indent=2))
         return 0 if report["complete"] else 1
     except (OSError, ValueError, KeyError) as exc:

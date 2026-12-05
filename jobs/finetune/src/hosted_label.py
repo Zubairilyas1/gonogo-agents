@@ -13,7 +13,7 @@ import os
 from collections import Counter
 from collections.abc import Callable
 from pathlib import Path
-from typing import Any
+from typing import Any, Literal
 from urllib.parse import urlsplit
 
 import httpx
@@ -211,6 +211,7 @@ async def label_examples(
     outcomes: Path,
     maximum: int,
     budget: Budget | None = None,
+    provider: Literal["hosted", "ollama"] = "hosted",
 ) -> tuple[list[Example], dict[str, Any]]:
     rubrics = latest_rubrics(ROOT / "rubrics")
     prior: dict[str, dict[str, Any]] = {}
@@ -224,6 +225,7 @@ async def label_examples(
     labelled: list[Example] = []
     statuses: Counter[str] = Counter()
     calls = 0
+    consecutive_errors = 0
     system = SYSTEM + (
         " If the rubric cannot be applied from the supplied inputs, return score=null, "
         "confidence=0, evidence_ids=[], and explain what is missing. Never infer a "
@@ -232,7 +234,7 @@ async def label_examples(
     )
     for example in examples:
         if example.checked or example.label is not None:
-            raise ValueError("hosted input must contain only unlabelled training candidates")
+            raise ValueError("model input must contain only unlabelled training candidates")
         if (
             example.dimension in {Dimension.FEASIBILITY, Dimension.LEARNING}
             and example.profile is None
@@ -241,6 +243,8 @@ async def label_examples(
     for example in examples:
         user = prompt(example, rubrics[example.dimension])
         fingerprint = hashlib.sha256((model + system + user).encode()).hexdigest()
+        if provider == "ollama":
+            fingerprint = hashlib.sha256((provider + fingerprint).encode()).hexdigest()
         previous = prior.get(example.id)
         if previous:
             if previous["request_hash"] != fingerprint:
@@ -278,7 +282,7 @@ async def label_examples(
                 row.update({"status": "abstained", "reason": draft.reason})
             else:
                 label = Label.model_validate(draft.model_dump())
-                by = f"hosted:{result.model}"
+                by = f"{provider}:{result.model}"
                 row.update({"status": "labelled", "label": label.model_dump(), "labelled_by": by})
                 labelled.append(example.model_copy(update={"label": label, "labelled_by": by}))
         except (LLMOutputError, ValueError) as exc:
@@ -287,6 +291,11 @@ async def label_examples(
             row.update({"status": "rejected", "error": type(exc).__name__})
         append(outcomes, row)
         statuses[row["status"]] += 1
+        if provider == "ollama":
+            print(f"{example.id}: {row['status']}", flush=True)
+            consecutive_errors = consecutive_errors + 1 if row["status"] == "rejected" else 0
+            if consecutive_errors >= 3:
+                break
     return labelled, {
         "new_examples_attempted": calls,
         "outcomes": dict(statuses),
@@ -294,6 +303,8 @@ async def label_examples(
         "budget_stopped": bool(budget and budget.stopped),
         "stop_reason": budget.stop_reason if budget else None,
         "cost_upper_usd": budget.spent if budget else None,
+        "provider": provider,
+        "stopped_after_errors": consecutive_errors >= 3,
     }
 
 

@@ -57,5 +57,7 @@
     "need at least 300 labelled examples",
     "the idea split must be 80/20"
   ],
-  "stage": "human references integrated; hosted labels not yet run"
+  "label_provider": "ollama",
+  "work_plan_exception": "User requested local Ollama drafts instead of hosted labels; no paid APIs.",
+  "stage": "human references integrated; local Ollama run pending on second laptop; no paid APIs"
 }

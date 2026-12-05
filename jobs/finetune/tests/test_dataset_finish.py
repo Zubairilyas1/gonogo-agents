@@ -2,7 +2,9 @@
 
 import json
 from pathlib import Path
+from typing import Literal
 
+import pytest
 from gonogo_contracts import Dimension, StudentProfile
 
 from src.build_dataset import Example, Label, Passage, write_jsonl
@@ -86,7 +88,10 @@ def test_select_train_does_not_change_scores_to_fill_gaps() -> None:
     assert audit(selected, [example(99, checked=True)])["missing_cells"]
 
 
-def test_complete_fixture_exports_80_20_chat_files_with_all_score_cells(tmp_path: Path) -> None:
+@pytest.mark.parametrize("provider", ["hosted", "ollama"])
+def test_complete_fixture_exports_80_20_chat_files_with_all_score_cells(
+    tmp_path: Path, provider: Literal["hosted", "ollama"]
+) -> None:
     dims = list(Dimension)
     profile = StudentProfile.model_validate(
         {
@@ -102,7 +107,7 @@ def test_complete_fixture_exports_80_20_chat_files_with_all_score_cells(tmp_path
     )
     train = [
         example(n, dimension=dims[n % 6], score=(n // 6) % 6).model_copy(
-            update={"profile": profile}
+            update={"profile": profile, "labelled_by": f"{provider}:fixture"}
         )
         for n in range(240)
     ]
@@ -112,12 +117,15 @@ def test_complete_fixture_exports_80_20_chat_files_with_all_score_cells(tmp_path
         )
         for n in range(60)
     ]
-    assert audit(train, test)["complete"]
+    assert audit(train, test, provider)["complete"]
+    if provider == "ollama":
+        assert not audit(train, test)["complete"]
+        assert audit(train, test, provider)["work_plan_exception"]
     labelled, references = tmp_path / "labelled.jsonl", tmp_path / "references.jsonl"
     write_jsonl(labelled, (e.model_dump_json() for e in train))
     write_jsonl(references, (e.model_dump_json() for e in test))
     out = tmp_path / "out"
-    assert export(labelled, references, out)["complete"]
+    assert export(labelled, references, out, provider)["complete"]
     assert len((out / "train.jsonl").read_text().splitlines()) == 240
     assert len((out / "test.jsonl").read_text().splitlines()) == 60
     assert (

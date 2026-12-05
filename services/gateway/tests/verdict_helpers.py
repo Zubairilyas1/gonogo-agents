@@ -19,6 +19,10 @@ from sqlalchemy import Engine
 from sqlalchemy.orm import Session
 
 from src.db import Idea, IdeaVersion, VerdictRow
+from src.settings import Settings
+
+# The engine version the gateway caches under by default (the cache key includes it).
+ENGINE_VERSION: str = Settings.model_fields["engine_version"].default
 
 WEIGHTS = Weights(
     demand_pain=15, competition=15, differentiation=15, feasibility=25, risk=10, learning=20
@@ -62,7 +66,7 @@ def make_verdict(
         ),
         weights=WEIGHTS,
         thresholds=Thresholds(),
-        versions=Versions(engine="m11@v1", rubrics=rubrics, profile_weights="w1"),
+        versions=Versions(engine=ENGINE_VERSION, rubrics=rubrics, profile_weights="w1"),
         scores=make_scores(scores or {}),
     )
 
@@ -108,7 +112,7 @@ def add_verdict(
                 stability=verdict.stability.value,
                 score=Decimal(str(score)),
                 confidence=Decimal("0.84"),
-                engine_version="m11@v1",
+                engine_version=ENGINE_VERSION,
                 rubrics_version=rubrics,
                 weights_version="w1",
                 payload=payload,

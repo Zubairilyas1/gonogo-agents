@@ -58,6 +58,18 @@ build-time or learning signals all abstained. The audit had zero eligible
 training labels and preserved all 60 held-out references. The review is an
 additional filter and does not establish semantic correctness by itself.
 
+Preparation also excludes every card cited in the held-out prompts, including
+supporting cards that were not themselves held-out ideas. The audit checks
+this boundary again at export. The previous pool contained 1,084 prompts
+sharing held-out evidence. The rebuilt pool has 1,605 candidates.
+
+The revised pipeline normalises display brackets on citations before matching
+the exact ID. On the rebuilt pool the 3B model produced 18 structurally
+accepted drafts and six abstentions from 24 candidates. Inspection still
+found unsupported feasibility claims and scores inconsistent with the
+competition and demand anchors. The audit failed with 18 coverage cells
+missing. No drafts from this batch were added to the dataset.
+
 A larger run needs source material that supports rubric judgments, especially
 documented effort and resource requirements for feasibility and documented skills
 and deliverables for learning. A repeat pilot should check that scores follow

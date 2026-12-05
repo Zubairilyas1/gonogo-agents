@@ -132,7 +132,10 @@ def prepare(
                 raise ValueError(f"{e.id}: evidence differs from the reviewed source snapshot")
     # Remove every reviewed idea before building prompts: even rejected/insufficient
     # cases must not silently become training labels or leak into training evidence.
-    allowed = [c for c in cards if c.id not in reviewed | excluded]
+    held_out_evidence = {
+        item.evidence_id.split("#", 1)[0] for example in test for item in example.evidence
+    }
+    allowed = [c for c in cards if c.id not in reviewed | excluded | held_out_evidence]
     pending = build_examples(allowed)
     if profile is not None:
         pending = [e.model_copy(update={"profile": profile}) for e in pending]
@@ -156,6 +159,7 @@ def prepare(
         "human_reference_dimensions": coverage(test),
         "training_candidates": len(pending),
         "excluded_reviewed_ideas": sorted(reviewed),
+        "excluded_held_out_evidence_cards": sorted(held_out_evidence),
         "excluded_verdict_ideas": sorted(excluded),
         "profile_provided": profile is not None,
         "cards_sha256": hashlib.sha256(cards_path.read_bytes()).hexdigest(),
@@ -180,6 +184,9 @@ def audit(
             errors.append(str(exc))
     train_ids = {e.idea_id for e in train}
     test_ids = {e.idea_id for e in test}
+    held_out_cards = test_ids | {
+        item.evidence_id.split("#", 1)[0] for example in test for item in example.evidence
+    }
     if len(train_ids) != len(train) or len(test_ids) != len(test):
         errors.append("duplicate ideas within a split")
     if train_ids & test_ids:
@@ -189,7 +196,9 @@ def audit(
     for e in train:
         if e.label is None:
             continue
-        if any(p.evidence_id.split("#")[0] in test_ids for p in e.evidence):
+        if e.idea_id in held_out_cards or any(
+            p.evidence_id.split("#", 1)[0] in held_out_cards for p in e.evidence
+        ):
             errors.append(f"{e.id}: held-out evidence in training prompt")
         if any(i in e.label.reason for i in test_ids):
             errors.append(f"{e.id}: held-out idea cited in training reason")

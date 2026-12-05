@@ -40,7 +40,7 @@ async def test_local_model_schema_zero_cost_and_resume(tmp_path: Path, quote: st
             else {
                 "score": 2,
                 "confidence": 0.8,
-                "evidence_ids": ["card_a#c0"],
+                "evidence_ids": ["[card_a#c0]" if quote is not None else "card_a#c0"],
                 "reason": "Fixture evidence supports this score.",
             }
         )
@@ -90,6 +90,7 @@ async def test_local_model_schema_zero_cost_and_resume(tmp_path: Path, quote: st
     else:
         suffix = "#grounding-v1" if quote else ""
         assert rows[0].labelled_by == f"ollama:fixture:latest@abc{suffix}"
+        assert rows[0].label is not None and rows[0].label.evidence_ids == ["card_a#c0"]
         assert not rows[0].checked
     assert json.loads(path.read_text())["cost_usd"] == 0
 

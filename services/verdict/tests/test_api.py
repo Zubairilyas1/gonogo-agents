@@ -41,7 +41,7 @@ def test_worked_example_end_to_end(client: TestClient) -> None:
     assert "feasibility weight -20%: PIVOT (69.9)" in v["sensitivity"]["flips"]
     assert v["sensitivity"]["runs"] == 14
     assert v["gates"] == {k: "pass" for k in ("evidence", "feasibility", "risk", "duplicate")}
-    assert v["versions"] == {"engine": "m11@v1", "rubrics": "r1", "profile_weights": "w1"}
+    assert v["versions"] == {"engine": "m11@v2", "rubrics": "r1", "profile_weights": "w2"}
     changes = [c["change"] for c in v["what_would_make_go"]]
     assert "raise competition from 2 to 3" in changes
 

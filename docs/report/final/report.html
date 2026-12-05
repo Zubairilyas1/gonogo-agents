@@ -1,0 +1,471 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>gonogo-agents: Final Report</title>
+<style>
+  @page { size: A4; margin: 22mm 20mm 20mm 20mm; }
+  html { font-family: "Times New Roman", Times, serif; color: #000; background: #fff; }
+  body { font-size: 11pt; line-height: 1.38; margin: 0; }
+  h1, h2, h3 { font-family: "Times New Roman", Times, serif; color: #000; }
+  h1 { font-size: 16pt; margin: 0 0 6pt 0; padding-bottom: 3pt; border-bottom: 1.2pt solid #000; break-after: avoid; }
+  h2 { font-size: 12.5pt; margin: 12pt 0 4pt 0; break-after: avoid; }
+  h3 { font-size: 11pt; margin: 8pt 0 2pt 0; break-after: avoid; font-style: italic; }
+  p { margin: 0 0 6pt 0; text-align: justify; }
+  ul, ol { margin: 0 0 6pt 0; padding-left: 18pt; }
+  li { margin: 0 0 2pt 0; }
+  a { color: #000; text-decoration: none; }
+  code, pre, .mono { font-family: "Courier New", Courier, monospace; font-size: 9.2pt; }
+  pre { border: 0.6pt solid #000; padding: 5pt 7pt; margin: 4pt 0 8pt 0; white-space: pre-wrap; break-inside: avoid; }
+  table { border-collapse: collapse; width: 100%; margin: 4pt 0 8pt 0; font-size: 10pt; break-inside: avoid; }
+  th, td { border: 0.6pt solid #000; padding: 2.5pt 4pt; vertical-align: top; text-align: left; }
+  th { font-weight: bold; background: #fff; }
+  td.n, th.n { text-align: right; }
+  .caption { font-size: 9.5pt; font-style: italic; text-align: center; margin: 2pt 0 10pt 0; }
+  .section { break-before: page; }
+  .avoid { break-inside: avoid; }
+  .small { font-size: 9.5pt; }
+  .todo { border: 1pt dashed #000; padding: 3pt 5pt; font-style: italic; }
+
+  /* Title page */
+  .title-page { height: 250mm; display: flex; flex-direction: column; justify-content: space-between; text-align: center; }
+  .title-page .inst { font-size: 13pt; line-height: 1.5; margin-top: 8mm; }
+  .title-page .course { font-size: 12pt; margin-top: 6mm; }
+  .title-page .main-title { font-size: 26pt; font-weight: bold; margin: 0; }
+  .title-page .sub-title { font-size: 15pt; margin-top: 6pt; }
+  .title-page .kind { font-size: 13pt; margin-top: 14pt; letter-spacing: 1pt; }
+  .title-page table.members { width: 70%; margin: 0 auto; font-size: 12pt; }
+  .title-page table.members th, .title-page table.members td { padding: 5pt 8pt; text-align: center; }
+  .title-page .meta { font-size: 11.5pt; line-height: 1.6; }
+
+  /* Contents */
+  .toc { list-style: none; padding: 0; margin: 0; }
+  .toc li { display: flex; align-items: baseline; margin: 0 0 3pt 0; }
+  .toc li.l2 { padding-left: 16pt; font-size: 10.5pt; }
+  .toc li a { flex: 0 1 auto; }
+  .toc li .dots { flex: 1 1 auto; border-bottom: 0.8pt dotted #000; margin: 0 4pt; transform: translateY(-3pt); }
+  .toc li .pg { flex: 0 0 auto; min-width: 16pt; text-align: right; }
+  .toc li.l1 { font-weight: bold; margin-top: 5pt; }
+
+  /* Figures */
+  figure { margin: 4pt 0 10pt 0; break-inside: avoid; text-align: center; }
+  figure img { max-width: 100%; max-height: 118mm; border: 0.6pt solid #000; }
+  figure.wide img { max-height: 135mm; }
+  figcaption { font-size: 9.5pt; font-style: italic; margin-top: 3pt; }
+  .shot { break-inside: avoid; margin-bottom: 10pt; }
+  svg text { font-family: "Times New Roman", Times, serif; }
+</style>
+</head>
+<body>
+
+<!-- ============================== TITLE PAGE ============================== -->
+<div class="title-page">
+  <div>
+    <div class="inst">National University of Computer and Emerging Sciences (FAST-NUCES)<br>Islamabad Campus<br>Department of Computer Science</div>
+    <div class="course">CS4032 Software Construction and Development<br>Semester Project</div>
+  </div>
+  <div>
+    <p class="main-title" style="text-align:center">gonogo-agents</p>
+    <div class="sub-title">A multi-agent system that helps students choose a project:<br>evidence-backed GO, PIVOT, NO-GO and INSUFFICIENT EVIDENCE verdicts</div>
+    <div class="kind">FINAL REPORT</div>
+  </div>
+  <div>
+    <table class="members">
+      <tr><th>Member</th><th>Roll number</th><th>GitHub</th></tr>
+      <tr><td>Zubair Ilyas</td><td>24I-3142</td><td>Zubairilyas1</td></tr>
+      <tr><td>Samiullah</td><td>24I-3070</td><td>i243070-beep</td></tr>
+    </table>
+  </div>
+  <div class="meta">
+    Repository: github.com/Zubairilyas1/gonogo-agents<br>
+    Submission: 5 December 2026
+  </div>
+</div>
+
+<!-- ============================== CONTENTS ============================== -->
+<div class="section">
+<h1 id="contents-page" style="border-bottom:none">Table of Contents</h1>
+<ul class="toc">
+  <li class="l1"><a href="#s1">1. Summary and changes from the architecture</a><span class="dots"></span><span class="pg" data-for="s1"></span></li>
+  <li class="l1"><a href="#s2">2. Modules and architecture</a><span class="dots"></span><span class="pg" data-for="s2"></span></li>
+  <li class="l1"><a href="#s3">3. Verdict design</a><span class="dots"></span><span class="pg" data-for="s3"></span></li>
+  <li class="l2"><a href="#s3-1">3.1 Gates, weights, thresholds and rubrics</a><span class="dots"></span><span class="pg" data-for="s3-1"></span></li>
+  <li class="l2"><a href="#s3-2">3.2 Tuning results (before and after)</a><span class="dots"></span><span class="pg" data-for="s3-2"></span></li>
+  <li class="l2"><a href="#s3-3">3.3 Worked example</a><span class="dots"></span><span class="pg" data-for="s3-3"></span></li>
+  <li class="l1"><a href="#s4">4. Knowledge base</a><span class="dots"></span><span class="pg" data-for="s4"></span></li>
+  <li class="l1"><a href="#s5">5. Fine-tuning</a><span class="dots"></span><span class="pg" data-for="s5"></span></li>
+  <li class="l1"><a href="#s6">6. Agents, orchestration and guardrails</a><span class="dots"></span><span class="pg" data-for="s6"></span></li>
+  <li class="l1"><a href="#s7">7. AgenticOps results</a><span class="dots"></span><span class="pg" data-for="s7"></span></li>
+  <li class="l1"><a href="#s8">8. Platform</a><span class="dots"></span><span class="pg" data-for="s8"></span></li>
+  <li class="l2"><a href="#s8-1">8.1 Delivery pipeline</a><span class="dots"></span><span class="pg" data-for="s8-1"></span></li>
+  <li class="l2"><a href="#s8-2">8.2 Kubernetes design</a><span class="dots"></span><span class="pg" data-for="s8-2"></span></li>
+  <li class="l2"><a href="#s8-3">8.3 Measuring requests and limits</a><span class="dots"></span><span class="pg" data-for="s8-3"></span></li>
+  <li class="l1"><a href="#s9">9. Known limits and next steps</a><span class="dots"></span><span class="pg" data-for="s9"></span></li>
+  <li class="l1"><a href="#a">Appendix A. Screenshots</a><span class="dots"></span><span class="pg" data-for="a"></span></li>
+  <li class="l2"><a href="#a-1">A.1 Version control and protected branches</a><span class="dots"></span><span class="pg" data-for="a-1"></span></li>
+  <li class="l2"><a href="#a-2">A.2 Continuous integration and delivery</a><span class="dots"></span><span class="pg" data-for="a-2"></span></li>
+  <li class="l2"><a href="#a-3">A.3 Kubernetes cluster</a><span class="dots"></span><span class="pg" data-for="a-3"></span></li>
+  <li class="l2"><a href="#a-4">A.4 User interface</a><span class="dots"></span><span class="pg" data-for="a-4"></span></li>
+  <li class="l2"><a href="#a-5">A.5 AgenticOps, retrieval and fine-tuning</a><span class="dots"></span><span class="pg" data-for="a-5"></span></li>
+  <li class="l1"><a href="#b">Appendix B. Setup and operation commands</a><span class="dots"></span><span class="pg" data-for="b"></span></li>
+  <li class="l1"><a href="#c">Appendix C. Design decision records</a><span class="dots"></span><span class="pg" data-for="c"></span></li>
+  <li class="l1"><a href="#d">Appendix D. AI-usage log</a><span class="dots"></span><span class="pg" data-for="d"></span></li>
+  <li class="l1"><a href="#e">Appendix E. Contribution table</a><span class="dots"></span><span class="pg" data-for="e"></span></li>
+</ul>
+<p class="small" style="margin-top:10pt">Sections 1 to 9 are the report proper (at most 10 pages, as the project description requires). Appendix A holds the screenshots with one-line captions; Appendices B to E hold the supporting material the submission asks for.</p>
+</div>
+
+<!-- ============================== 1 ============================== -->
+<div class="section">
+<h1 id="s1">1. Summary and changes from the architecture</h1>
+<p><b>What it does.</b> gonogo-agents helps a student pick a project. In <b>Discover</b>, the student's profile (skills, hours per week, weeks, team size, compute, goal) and an optional niche go to an Ideator and a Skeptic, which debate ideas built from gaps that the system found in public data; the survivors are scored and ranked. In <b>Validate</b>, the student brings an idea and receives a verdict card: GO, PIVOT, NO-GO or INSUFFICIENT EVIDENCE, with the gates, six dimension scores (each with evidence links and a confidence), stability, a "what would make this GO" list, challenge and what-if versions. Language models only score, always citing evidence ids; a deterministic, unit-tested verdict engine (M11) turns the scores into the verdict, so no model decides it.</p>
+<p><b>What was built.</b> 14 modules in 13 container images (plus the ingestion job) on a kind Kubernetes cluster: a React interface and FastAPI gateway, a state-machine orchestrator, scouts for Y Combinator, GitHub and Hacker News behind one controlled tool layer, a hybrid-search knowledge base (2,069 cards, 2,255 chunks), a niche and gap analyst, ideation agents, four parallel scorers, the verdict engine, a critic with input and evidence guardrails, and AgenticOps (traces, registry, evaluation harness, drift, dashboard). GitHub Actions runs 18 required checks on every pull request; Jenkins builds, pushes, deploys, smoke-tests and rolls back automatically. Both members worked through protected branches: <b>102 pull requests (93 merged) pull requests</b>, every one reviewed by the other member.</p>
+<h2>Changes from the architecture in the description</h2>
+<ul>
+  <li><b>Scoring model during development.</b> Until the fine-tuned scorer (M10) is served, a stand-in model (qwen2.5:3b on Ollama, on the laptop GPU) answers behind the same in-cluster <span class="mono">scorer</span> Service, so nothing changes when M10 lands. The LLM client sends each reply's JSON schema, so the server constrains the output.</li>
+  <li><b>Timeouts and concurrency are configuration.</b> One local GPU answers model calls one at a time, so per-call, per-step and evaluation timeouts and Discover's scoring concurrency are environment settings (defaults unchanged; the kind setup script raises them).</li>
+  <li><b>Niche clustering is a scheduled job.</b> The analyst's clustering runs as the <span class="mono">analyst-niches</span> CronJob 30 minutes after each ingestion; a typed niche is matched to the closest clustered niche by keywords.</li>
+  <li><b>Evidence screening.</b> Besides the input rail, the critic screens fetched evidence for injected instructions before any scorer sees it.</li>
+  <li><b>Deep search indexes at once.</b> Pages a scout fetches during a run are posted to the knowledge base's <span class="mono">POST /ingest</span>, so the same run can cite them (it first had to wait for the next ingestion).</li>
+</ul>
+</div>
+
+<!-- ============================== 2 ============================== -->
+<h1 id="s2" style="margin-top:14pt">2. Modules and architecture</h1>
+<figure class="avoid">
+<svg viewBox="0 0 760 400" width="100%" xmlns="http://www.w3.org/2000/svg" font-size="12">
+  <defs><marker id="ar" markerWidth="8" markerHeight="8" refX="7" refY="3" orient="auto"><path d="M0,0 L7,3 L0,6 z" fill="#000"/></marker></defs>
+  <g fill="#fff" stroke="#000" stroke-width="1.1">
+    <rect x="10" y="20" width="110" height="40"/><rect x="160" y="20" width="120" height="40"/>
+    <rect x="320" y="20" width="150" height="40"/><rect x="320" y="110" width="150" height="44"/>
+    <rect x="20" y="210" width="110" height="40"/><rect x="145" y="210" width="110" height="40"/>
+    <rect x="270" y="210" width="110" height="40"/><rect x="395" y="210" width="110" height="40"/>
+    <rect x="520" y="210" width="110" height="40"/><rect x="645" y="210" width="105" height="40"/>
+    <rect x="145" y="300" width="110" height="40"/><rect x="520" y="300" width="110" height="40"/>
+    <rect x="645" y="300" width="105" height="40"/><rect x="20" y="300" width="110" height="40"/>
+    <rect x="560" y="20" width="190" height="40"/><rect x="560" y="110" width="190" height="44"/>
+    <rect x="270" y="300" width="235" height="40" stroke-dasharray="4 3"/>
+  </g>
+  <g text-anchor="middle">
+    <text x="65" y="38">Browser</text><text x="65" y="53" font-size="10">student</text>
+    <text x="220" y="38">Ingress (nginx)</text><text x="220" y="53" font-size="10">/ UI, /api gateway</text>
+    <text x="395" y="38">M1/M2 Gateway + UI</text><text x="395" y="53" font-size="10">auth, history, cache</text>
+    <text x="395" y="128">M3 Orchestrator</text><text x="395" y="144" font-size="10">state machine, budgets</text>
+    <text x="75" y="228">M8 Ideation</text><text x="75" y="243" font-size="10">ideator, skeptic</text>
+    <text x="200" y="228">M7 Analyst</text><text x="200" y="243" font-size="10">niches, gaps</text>
+    <text x="325" y="228">M6 Knowledge base</text><text x="325" y="243" font-size="10">hybrid search</text>
+    <text x="450" y="228">M9 Validators</text><text x="450" y="243" font-size="10">4 scorers</text>
+    <text x="575" y="228">M12 Critic</text><text x="575" y="243" font-size="10">rail, screen, judge</text>
+    <text x="697" y="228">M11 Verdict</text><text x="697" y="243" font-size="10">deterministic</text>
+    <text x="200" y="318">M4 Scouts</text><text x="200" y="333" font-size="10">YC, GitHub, HN</text>
+    <text x="575" y="318">M10 Scorer model</text><text x="575" y="333" font-size="10">scorer Service</text>
+    <text x="697" y="318">Internet</text><text x="697" y="333" font-size="10">public sources</text>
+    <text x="75" y="318">M5 Tool layer</text><text x="75" y="333" font-size="10">only exit (netpol)</text>
+    <text x="655" y="38">Postgres, Redis, kb-db</text><text x="655" y="53" font-size="10">StatefulSets + volumes</text>
+    <text x="655" y="128">M13 AgenticOps</text><text x="655" y="144" font-size="10">traces, eval, drift, Grafana</text>
+    <text x="387" y="318">Jobs: ingestion, scouts, niches, eval</text><text x="387" y="333" font-size="10">CronJobs / Job</text>
+  </g>
+  <g stroke="#000" stroke-width="1" fill="none" marker-end="url(#ar)">
+    <line x1="120" y1="40" x2="158" y2="40"/><line x1="280" y1="40" x2="318" y2="40"/>
+    <line x1="395" y1="60" x2="395" y2="108"/><line x1="470" y1="40" x2="558" y2="40"/>
+    <line x1="340" y1="154" x2="80" y2="208"/><line x1="360" y1="154" x2="205" y2="208"/>
+    <line x1="385" y1="154" x2="325" y2="208"/><line x1="410" y1="154" x2="450" y2="208"/>
+    <line x1="440" y1="154" x2="575" y2="208"/><line x1="465" y1="150" x2="695" y2="208"/>
+    <line x1="470" y1="132" x2="558" y2="132"/><line x1="505" y1="250" x2="560" y2="298"/>
+    <line x1="145" y1="320" x2="132" y2="320"/><line x1="75" y1="340" x2="75" y2="380"/>
+    <line x1="75" y1="380" x2="697" y2="380"/><line x1="697" y1="380" x2="697" y2="342"/>
+    <line x1="325" y1="300" x2="325" y2="252"/>
+  </g>
+</svg>
+<figcaption>Figure 1. Services and data flow. Only the tool layer (M5) may reach the internet; the UI may only reach the gateway; every agent step is traced to M13.</figcaption>
+</figure>
+<table class="small">
+<tr><th>Module</th><th>Service</th><th>Responsibility</th><th>Owner</th></tr>
+<tr><td>M1, M2</td><td>gateway, ui</td><td>React interface; FastAPI gateway (argon2id, JWT, rate limits); profiles, ideas, versions, verdict cache (Postgres, Redis)</td><td>Zubair (UI S30-S33: Samiullah)</td></tr>
+<tr><td>M3</td><td>orchestrator</td><td>Validate and Discover workflows as a resumable state machine; budgets, approvals, clarifying questions, step cache, live progress (SSE)</td><td>Zubair</td></tr>
+<tr><td>M4, M5</td><td>scouts, tools</td><td>Scheduled and on-demand scouts; allow-listed fetching with robots.txt, rate limits, page budget and sanitising</td><td>Samiullah</td></tr>
+<tr><td>M6, M6i</td><td>kb, ingestion</td><td>Cards, chunks, embeddings (pgvector + full text), hybrid search with reranking, evidence lookup</td><td>Samiullah</td></tr>
+<tr><td>M7</td><td>analyst</td><td>Niche clustering, trends, gaps from user feedback</td><td>Samiullah</td></tr>
+<tr><td>M8</td><td>ideation</td><td>Ideator, Gap Analyst, Skeptic (debate mode)</td><td>Zubair</td></tr>
+<tr><td>M9, M10</td><td>validators, scorer</td><td>Four parallel scorers with versioned rubrics; fine-tuned scoring model</td><td>Samiullah</td></tr>
+<tr><td>M11</td><td>verdict</td><td>Gates, weighted score, confidence, thresholds, stability, what-if</td><td>Zubair</td></tr>
+<tr><td>M12</td><td>critic</td><td>Input rail, evidence injection screen, claim checking, challenge judging</td><td>Zubair</td></tr>
+<tr><td>M13</td><td>agentops</td><td>Trace store, registry, evaluation harness, drift, metrics and dashboard</td><td>Samiullah</td></tr>
+<tr><td>M14</td><td>k8s, Jenkinsfile, Actions</td><td>Kubernetes, NetworkPolicy, Jenkins delivery, measurements (Zubair); CI checks (Samiullah)</td><td>both</td></tr>
+</table>
+
+<!-- ============================== 3 ============================== -->
+<div class="section">
+<h1 id="s3">3. Verdict design</h1>
+<h2 id="s3-1">3.1 Gates, weights, thresholds and rubrics</h2>
+<p>Each scorer returns, per dimension, a 0-5 score, a confidence and the evidence ids it relied on; a score without evidence is rejected. The verdict engine (M11) then applies these rules in order; every number lives in <span class="mono">config/verdict.yaml</span>, mounted as the <span class="mono">verdict-config</span> ConfigMap (DDR-001).</p>
+<ol>
+  <li><b>Gates</b>, first failure decides: <i>evidence</i> (at least 3 sources on at least 2 platforms, else INSUFFICIENT EVIDENCE), <i>feasibility</i> (estimated hours fit hours/week x weeks x team size), <i>risk</i> (no blocker such as illegal scraping or needing patient data), <i>duplicate</i> (no product with the same core feature, unless differentiation is at least 3.0). A failed feasibility, risk or duplicate gate gives NO-GO.</li>
+  <li><b>Weighted score</b> = sum(weight x score) / 5, scaled to 0-100, with weights chosen by the student's goal:</li>
+</ol>
+<table class="small">
+<tr><th>Goal</th><th class="n">Demand/pain</th><th class="n">Competition</th><th class="n">Differentiation</th><th class="n">Feasibility</th><th class="n">Risk</th><th class="n">Learning</th></tr>
+<tr><td>Startup</td><td class="n">25</td><td class="n">20</td><td class="n">20</td><td class="n">15</td><td class="n">15</td><td class="n">5</td></tr>
+<tr><td>Portfolio</td><td class="n">15</td><td class="n">15</td><td class="n">15</td><td class="n">25</td><td class="n">10</td><td class="n">20</td></tr>
+<tr><td>Course project</td><td class="n">10</td><td class="n">10</td><td class="n">15</td><td class="n">35</td><td class="n">10</td><td class="n">20</td></tr>
+</table>
+<ol start="3">
+  <li><b>Confidence</b> = 0.7 x mean dimension confidence + 0.3 x min(1, sources / 5); below 0.5 the verdict is INSUFFICIENT EVIDENCE with the missing evidence listed.</li>
+  <li><b>Label</b>: GO if score &ge; T_go and none of the first five dimensions is below the floor; NO-GO if score &lt; T_no; PIVOT otherwise, naming the weakest dimension. Final values after tuning: <b>T_go 65, T_no 50, floor 1.0</b> (spec start values 70, 50, 1.5).</li>
+  <li><b>Challenge</b>: an objection the critic accepts costs 0.5 on its dimension (at most 1.0) and 0.1 confidence. <b>Stability</b>: 14 re-runs (each weight &plusmn;20%, least confident score &plusmn;1); any label change makes the verdict BORDERLINE and lists what flips it. <b>What would make it GO</b>: the smallest one- or two-dimension changes that give a stable GO.</li>
+</ol>
+<p><b>Rubrics</b> are one versioned file per dimension in <span class="mono">rubrics/</span> (anchors for every score 0-5, features, output schema and worked examples), pinned with the prompts in <span class="mono">config/registry.lock.json</span>; CI fails if a rubric changes without a new version. Cache keys include the idea version, profile version, rubric version and engine version, so a rule change never serves an old verdict.</p>
+
+<h2 id="s3-2">3.2 Tuning results (before and after)</h2>
+<p>Both members labelled 44 ideas with profiles independently (clear GOs, clear NO-GOs, borderline and thin-evidence cases); agreement before resolving was 25/44 (57%), and the 19 disagreements were resolved together (<span class="mono">eval/labelled/resolved.json</span>). The evaluation harness ran every idea through the public API on the cluster (<span class="mono">scripts/run_eval.sh</span>, the same script as the nightly Jenkins stage). Rows are the human label, columns the system's.</p>
+<div style="display:flex; gap:10pt">
+<div style="flex:1">
+<table class="small">
+<tr><th colspan="6">Before (T_go 70, floor 1.5): agreement 0.182, false GO 0</th></tr>
+<tr><th>Human \ System</th><th class="n">GO</th><th class="n">PIVOT</th><th class="n">NO-GO</th><th class="n">IE</th><th class="n">ERR</th></tr>
+<tr><td>GO (23)</td><td class="n">1</td><td class="n">12</td><td class="n">3</td><td class="n">2</td><td class="n">5</td></tr>
+<tr><td>PIVOT (5)</td><td class="n">0</td><td class="n">3</td><td class="n">0</td><td class="n">1</td><td class="n">1</td></tr>
+<tr><td>NO-GO (9)</td><td class="n">0</td><td class="n">3</td><td class="n">3</td><td class="n">0</td><td class="n">3</td></tr>
+<tr><td>IE (7)</td><td class="n">0</td><td class="n">3</td><td class="n">0</td><td class="n">1</td><td class="n">3</td></tr>
+</table>
+</div>
+<div style="flex:1">
+<table class="small">
+<tr><th colspan="6">After (T_go 65, floor 1.0): agreement 0.295, false GO 0</th></tr>
+<tr><th>Human \ System</th><th class="n">GO</th><th class="n">PIVOT</th><th class="n">NO-GO</th><th class="n">IE</th><th class="n">ERR</th></tr>
+<tr><td>GO (23)</td><td class="n"><b>8</b></td><td class="n">3</td><td class="n">1</td><td class="n">8</td><td class="n">3</td></tr>
+<tr><td>PIVOT (5)</td><td class="n">1</td><td class="n">2</td><td class="n">1</td><td class="n">0</td><td class="n">1</td></tr>
+<tr><td>NO-GO (9)</td><td class="n"><b>0</b></td><td class="n">4</td><td class="n">2</td><td class="n">0</td><td class="n">3</td></tr>
+<tr><td>IE (7)</td><td class="n">1</td><td class="n">2</td><td class="n">1</td><td class="n">1</td><td class="n">2</td></tr>
+</table>
+</div>
+</div>
+<p><b>What the before-matrix showed.</b> (1) Most human-GO ideas came out PIVOT: the stand-in scorer gives competition a 1 to almost every idea, below the 1.5 floor. (2) Four ideas failed the risk gate with "No legal or safety blockers were found" written into the blocker list; the gate now ignores such "none" answers. (3) Twelve runs gave no verdict, from timeouts on one GPU and a gateway race (login right after register); both were fixed. After both fixes and the new values, agreement rose from <b>0.182 to 0.295</b>, human-GO ideas called GO from 1 to 8, runs without a verdict from 12 to 9, and there is still <b>no false GO</b>. A sweep over T_go 60-70 and floor 1.0/1.5 on the scored ideas chose <b>T_go 65 and floor 1.0</b>: it nearly doubled the correct verdicts with no false GO and no other wrong GO, and stays 4 points above the best-scored human NO-GO (61). T_go 64 added wrong GOs and T_go 60 a false GO, so the values were not pushed further, to avoid fitting the 44 ideas too tightly. The values will be re-tuned when the fine-tuned scorer replaces the stand-in model. Raw results: <span class="mono">eval/results/z28-before-tuning.json</span>, <span class="mono">z28-after-tuning.json</span>.</p>
+
+<h2 id="s3-3">3.3 Worked example</h2>
+<p>The description's portfolio example, reproduced exactly by <span class="mono">services/verdict</span> tests on the spec thresholds: scores demand/pain 4.0, competition 2.0, differentiation 3.5, feasibility 4.0, risk 3.0, learning 4.5 with the portfolio weights give (15x4 + 15x2 + 15x3.5 + 25x4 + 10x3 + 20x4.5) / 5 = <b>70.5</b>, so GO. Stability: lowering feasibility's weight by 20% (renormalised) gives 69.87, below 70, so the card says <b>GO, BORDERLINE</b>. What would make it GO: competition 2.0 to 3.0 gives 73.5 and 73.07 under the same weight change, a stable GO. Under the tuned T_go 65 the same idea is a stable GO.</p>
+</div>
+
+<!-- ============================== 4 ============================== -->
+<div class="section">
+<h1 id="s4">4. Knowledge base</h1>
+<table class="small">
+<tr><th>Source</th><th>Scout and schedule</th><th>What becomes a card</th></tr>
+<tr><td>Y Combinator companies</td><td><span class="mono">scout-yc</span> (yc-oss public JSON), weekly</td><td>each company</td></tr>
+<tr><td>GitHub</td><td><span class="mono">scout-github</span> (search API by topic; feature-request issues), daily</td><td>each repository; issues become feedback</td></tr>
+<tr><td>Hacker News</td><td><span class="mono">scout-hn</span> (official Firebase API, Show/Ask HN), every 6 h</td><td>each story; comments become feedback</td></tr>
+</table>
+<p>All fetching goes through the tool layer: an allow-list of hosts (re-checked on every redirect), robots.txt, a token bucket per domain, a page budget per run, a cache, and a sanitiser that strips hidden text and instructions aimed at models. The ingestion job normalises records into one card schema, de-duplicates (name similarity above 90), chunks (220 words, 40 overlap, ids <span class="mono">card_id#cN</span>), embeds with bge-small-en-v1.5 (384 dimensions, DDR-004) and stores everything in Postgres with pgvector (HNSW) and a full-text index.</p>
+<table class="small">
+<tr><th>Knowledge base on the cluster (4 December 2026)</th><th class="n">Count</th></tr>
+<tr><td>Cards (snapshot of 2 December plus scheduled ingestion)</td><td class="n">2,069</td></tr>
+<tr><td>Chunks with embeddings</td><td class="n">2,255</td></tr>
+<tr><td>Niches found by clustering (KMeans on embeddings, c-TF-IDF names)</td><td class="n">32</td></tr>
+<tr><td>Niche trend labels: rising / flat / saturated</td><td class="n">8 / 20 / 4</td></tr>
+<tr><td>Feedback chunks (what users ask for; input to gap finding)</td><td class="n">123</td></tr>
+</table>
+<p><b>Retrieval.</b> Search fuses vector and full-text results with Reciprocal Rank Fusion, then a cross-encoder (ms-marco-MiniLM-L-6-v2) reranks the best 30; every hit is an evidence id that resolves to its quote and URL. Measured on 20 hand-written queries with 63 relevant cards (<span class="mono">eval/retrieval/</span>), the S14 retrieval gate runs in CI and fails if quality drops below the baseline (Recall@5 0.48, MRR@10 0.595):</p>
+<table class="small">
+<tr><th>Pipeline</th><th class="n">Recall@5</th><th class="n">MRR@10</th></tr>
+<tr><td>Vector only</td><td class="n">0.354</td><td class="n">0.379</td></tr>
+<tr><td>Hybrid (RRF)</td><td class="n">0.379</td><td class="n">0.450</td></tr>
+<tr><td><b>Hybrid + rerank (in use)</b></td><td class="n"><b>0.480</b></td><td class="n"><b>0.595</b></td></tr>
+</table>
+<p>Coverage is uneven: most cards are recent YC companies and feedback is thin, so gaps exist in only a few niches; this is why Discover often falls back to "the strongest gaps across all niches" and says so.</p>
+
+<!-- ============================== 5 ============================== -->
+<h1 id="s5" style="margin-top:14pt">5. Fine-tuning</h1>
+<p><b>Data (S21, done).</b> <span class="mono">jobs/finetune/build_dataset.py</span> builds (idea, evidence, dimension) examples from knowledge-base cards: ideas from cards, cited evidence from the same niche or word-similar cards, dimensions assigned round-robin so all six dimensions and all levels 0-5 are covered, and the labelled verdict-set ideas excluded so tuning and training never share an idea. Examples are split 80/20 by idea hash and written as chat JSONL with the rubric in the system prompt (Guide 6.1). A hand-check tool and an offline questionnaire collect human reference labels: Samiullah 40 scored examples, Zubair 20 scored examples (plus 19 marked "insufficient information", which do not count), entered without any model suggestion (<span class="mono">data/finetune/review/</span>).</p>
+<p class="todo">Training (S22), serving the fine-tuned scorer (S23) and the comparison of the base, fine-tuned and hosted models on the hand-checked test examples, including one case where fine-tuning did not help (S24), are owned by Samiullah and will be added here when delivered. Until then the stand-in model of Section 1 serves behind the same <span class="mono">scorer</span> Service.</p>
+</div>
+
+<!-- ============================== 6 ============================== -->
+<div class="section">
+<h1 id="s6">6. Agents, orchestration and guardrails</h1>
+<p><b>Orchestrator.</b> A workflow is a list of steps and parallel groups. The runner saves the run state to Redis after every step, so a restarted pod resumes where it stopped (DDR-003); steps have timeouts and retries with backoff; budgets cap cost, model calls and steps per run (STOPPED_BUDGET). Two pauses are part of the state: a clarifying question when an answer would change the verdict, and an approval before an expensive deep search. Each step is cached by a hash of its inputs and the versions in force, so a profile change re-runs only the feasibility scorer. Progress streams to the UI over server-sent events.</p>
+<p><b>Validate:</b> input rail, evidence search, injection screen, deep search only if evidence is thin, four scorers in parallel, computed features, clarify, verdict, challenge. <b>Discover:</b> gaps from the analyst (a typed niche is matched to the closest clustered niche), up to three debate rounds (Ideator proposes ideas citing gaps and evidence; Gap Analyst rejects ideas that do not answer their gap or copy a product; Skeptic objects with evidence; the critic accepts or rejects each objection), then the survivors are scored with the real verdict engine and ranked. Every dropped idea keeps a reason.</p>
+<p><b>The model proposes, code checks.</b> Prompts are versioned files pinned in the registry; student text is fenced as untrusted data. Code enforces the rules even when a model does not: ideas must cite known gaps and their evidence and fit the team's hours and skills; an objection counts only if its evidence ids were provided; the reply schema demands at least one citation.</p>
+<p><b>Guardrails (critic).</b> <span class="mono">/rail</span> blocks over-long, off-topic and injection input before a run starts. Short plain niches and texts that describe something to build are not blocked even when the small model calls them off-topic, while requests ("write my essay", "solve this") still are. <span class="mono">/screen</span> drops injected passages from fetched evidence; <span class="mono">/check</span> marks a claim supported only if the evidence exists, overlaps the claim and the judge agrees. Behaviour tests replay recorded model traffic for invalid JSON, timeouts, empty sources and a poisoned page.</p>
+
+<!-- ============================== 7 ============================== -->
+<h1 id="s7" style="margin-top:14pt">7. AgenticOps results</h1>
+<p><b>Tracing.</b> Every agent step produces a TraceRecord (run, agent, step, kind, tokens, cost, latency, input, output, retries, fallback). The shared tracing client queues records and posts them to AgentOps from a background thread, so tracing never slows or breaks an agent; AgentOps rebuilds each run as a tree (<span class="mono">GET /runs/{id}/trace</span>) and summarises it per agent. <b>Registry</b>: prompts, rubrics and models pinned by content hash. <b>Budgets</b>: per run in <span class="mono">config/budgets.yaml</span>; the evaluation's behaviour checks confirm runs stay within them.</p>
+<table class="small">
+<tr><th>Evaluation on the 44 labelled ideas (cluster, stand-in model)</th><th class="n">Before tuning</th><th class="n">After tuning</th></tr>
+<tr><td>Agreement with the human labels</td><td class="n">0.182</td><td class="n"><b>0.295</b></td></tr>
+<tr><td>False GO (system GO, human NO-GO), reported separately</td><td class="n">0</td><td class="n"><b>0</b></td></tr>
+<tr><td>Runs without a verdict (ERROR)</td><td class="n">12</td><td class="n">9</td></tr>
+<tr><td>Behaviour: verdicts citing evidence / budget kept / injection resisted</td><td class="n">&ndash;</td><td class="n">0.80 / 0.89 / 1.00</td></tr>
+</table>
+<p>The harness registers a fresh user per idea, saves the profile, validates through the public API, answers clarifying questions neutrally and declines expensive steps, so evaluation never spends past a budget. A run without a verdict counts as ERROR instead of being dropped, so failures lower agreement rather than hiding. The after-tuning numbers are the committed baseline (<span class="mono">eval/baseline.json</span>) that the nightly Jenkins stage checks.</p>
+<p><b>Drift.</b> After each ingestion the drift report records data freshness (card age per source, share older than 90 days), niche coverage (cards without a niche) and the shift in verdict labels between evaluations of the same labelled ideas (total variation distance, alert at 0.2). Prometheus scrapes the services; the Grafana dashboard plots cost per run, p95 latency per agent, cache hit rate, fallbacks, approvals, blocked injections, errors and drift.</p>
+</div>
+
+<!-- ============================== 8 ============================== -->
+<div class="section">
+<h1 id="s8">8. Platform</h1>
+<h2 id="s8-1">8.1 Delivery pipeline</h2>
+<p><b>GitHub Actions</b> runs on every pull request: lint (ruff), types (mypy, strict for libraries and most services), Python tests per package against real Postgres and pgvector, the UI typecheck, tests and build, the retrieval gate, and per-image builds with a Trivy scan that fails on fixable CRITICAL vulnerabilities, plus Kubernetes manifest validation (kubeconform). These <b>18 checks are required</b> on <span class="mono">main</span> and <span class="mono">dev</span>, together with one approving review; force pushes are blocked. The deliberate merge conflict was resolved in a pull request (Appendix A.1).</p>
+<p><b>Jenkins</b> (in Docker, BuildKit enabled) polls <span class="mono">dev</span> every two minutes: checkout, build all images tagged with the commit hash, push to GHCR, deploy with <span class="mono">kubectl set image</span> and wait for every rollout, then <span class="mono">scripts/smoke_test.sh</span> (every service's <span class="mono">/ready</span> inside the cluster, the UI through the ingress, then register, profile and validate). A failed deploy or smoke test runs <span class="mono">scripts/rollback.sh</span>, which undoes every deployment; Appendix A.2 shows a real rollback after a rollout timed out. A nightly build also runs the evaluation and fails if any metric drops below <span class="mono">eval/baseline.json</span>.</p>
+<h2 id="s8-2">8.2 Kubernetes design</h2>
+<p>A kind cluster (control plane + worker) with Calico, because kind's default network ignores NetworkPolicy. Everything lives in the namespace <span class="mono">idea-validator</span> and is applied with <span class="mono">kubectl apply -k k8s</span>. Postgres, the pgvector knowledge base and Redis are StatefulSets with persistent volumes; every service is a Deployment with liveness and readiness probes, rolling updates (<span class="mono">maxUnavailable: 0</span>), a non-root user, a read-only root filesystem, all capabilities dropped and the RuntimeDefault seccomp profile. Configuration comes from ConfigMaps (verdict rules, budgets, versions, model settings) and Secrets created from <span class="mono">.env</span>, never committed. ingress-nginx sends <span class="mono">/api</span> to the gateway and <span class="mono">/</span> to the UI with buffering off so progress streams. CronJobs run the scouts, ingestion and niche clustering; the evaluation is a Job.</p>
+<p><b>NetworkPolicy.</b> Egress is denied by default; pods may use DNS and talk inside the namespace; only the tool layer may reach the internet (ports 80/443, private ranges excluded); the UI may only reach the gateway. <span class="mono">scripts/netpol_test.sh</span> proves all six rules with short-lived pods carrying each label (Appendix A.3); with the policies removed it reports three broken rules, so the test can fail.</p>
+<h2 id="s8-3">8.3 Measuring requests and limits</h2>
+<p>A load test (<span class="mono">scripts/load_test.py</span>: 10 simulated students for 6 minutes through the ingress) sampled <span class="mono">kubectl top pods</span> every 10 s. Rule: request near p50, limit near 2 x p95, then adjusted where 10 s samples miss short spikes.</p>
+<table class="small">
+<tr><th>Service</th><th>CPU p50 / p95</th><th>Memory p50 / p95</th><th>Requests</th><th>Limits</th></tr>
+<tr><td>gateway (x2, HPA 2-5)</td><td>12m / 103m</td><td>82Mi / 83Mi</td><td>100m / 128Mi</td><td>1 / 384Mi</td></tr>
+<tr><td>orchestrator</td><td>8m / 11m</td><td>52Mi / 53Mi</td><td>100m / 128Mi</td><td>1 / 512Mi</td></tr>
+<tr><td>critic</td><td>13m / 18m</td><td>114Mi / 119Mi</td><td>50m / 128Mi</td><td>500m / 256Mi</td></tr>
+<tr><td>verdict (x2)</td><td>2m / 2m</td><td>42Mi / 42Mi</td><td>50m / 96Mi</td><td>500m / 256Mi</td></tr>
+<tr><td>postgres</td><td>12m / 16m</td><td>59Mi / 66Mi</td><td>100m / 128Mi</td><td>1 / 512Mi</td></tr>
+<tr><td>kb (search, embeddings)</td><td colspan="2">OOM-killed at 1536Mi with three parallel searches</td><td>200m / 1Gi</td><td>1 / 3Gi</td></tr>
+<tr><td>ingestion job</td><td colspan="2">backoff at 1 CPU / 1Gi while embedding 1,610 items</td><td>1 / 2Gi</td><td>2 / 3Gi</td></tr>
+</table>
+<p>The load test found the gateway OOM-killed by parallel logins (argon2id uses 64 MiB per hash); hashing is now capped at two at a time, which bounds memory and set the 384Mi limit by arithmetic. A CPU burst scaled the gateway 2 &rarr; 5 replicas with <b>0 errors in 45,943 requests</b>. API latency through the ingress: history 15/33 ms, run status 15/38 ms, start a validate run 284/307 ms (p50/p95).</p>
+</div>
+
+<!-- ============================== 9 ============================== -->
+<h1 id="s9" style="margin-top:14pt">9. Known limits and next steps</h1>
+<ul>
+  <li><b>Stand-in scoring model.</b> qwen2.5:3b on a 4 GB laptop GPU scores competition 1 for most ideas and sometimes writes "none" as a blocker; agreement with the human labels is therefore modest. The fine-tuned scorer (S22-S24) is meant to fix this.</li>
+  <li><b>Speed on one GPU.</b> A Validate run takes about 4 minutes and a Discover run 10-15 minutes, because model calls are answered one at a time; a hosted model or a real GPU brings these to about a minute.</li>
+  <li><b>Thin feedback data.</b> Only 123 feedback chunks exist, so gaps exist in few niches and Discover often uses the strongest gaps overall. More GitHub issues and Hacker News comments is the cheapest fix.</li>
+  <li><b>One laptop.</b> Measurements are for sizing, not a benchmark; resource numbers must be taken again with the fine-tuned scorer.</li>
+  <li><b>Next steps:</b> serve the fine-tuned scorer and re-tune the thresholds; keep the nightly evaluation and drift report running; add more feedback sources.</li>
+</ul>
+
+<!-- ============================== APPENDIX A ============================== -->
+<div class="section">
+<h1 id="a">Appendix A. Screenshots</h1>
+<p class="small">All screenshots were taken on the running system: GitHub and Jenkins in the signed-in browser, the cluster from a terminal on the same machine.</p>
+<h2 id="a-1">A.1 Version control and protected branches</h2>
+<figure class="shot"><img src="../../screenshots/report/01-branch-protection-rules.jpg"><figcaption>A1. Branch protection rules on <span class="mono">main</span> and <span class="mono">dev</span>.</figcaption></figure>
+<figure class="shot"><img src="../../screenshots/report/02-main-protection-pr-approvals.jpg"><figcaption>A2. <span class="mono">main</span> requires a pull request and one approving review.</figcaption></figure>
+<figure class="shot"><img src="../../screenshots/report/03-main-required-status-checks.jpg"><figcaption>A3. Status checks that must pass before merging (lint, types, tests, UI, one image build per service, manifests).</figcaption></figure>
+<figure class="shot"><img src="../../screenshots/report/04-pr-required-checks-approval.jpg"><figcaption>A4. A pull request: 20 of 20 checks green, each marked Required, merge blocked until the other member approves.</figcaption></figure>
+<figure class="shot"><img src="../../screenshots/z30-1-cant-automatically-merge.jpg"><figcaption>A5. The deliberate merge-conflict pull request: "Can't automatically merge".</figcaption></figure>
+<figure class="shot"><img src="../../screenshots/z30-2-resolve-commit.jpg"><figcaption>A6. The conflict resolved in a commit on the branch.</figcaption></figure>
+<figure class="shot"><img src="../../screenshots/z30-3-merged.jpg"><figcaption>A7. The conflict pull request merged after review.</figcaption></figure>
+<h2 id="a-2">A.2 Continuous integration and delivery</h2>
+<figure class="shot"><img src="../../screenshots/report/05-actions-runs-green-and-failing.jpg"><figcaption>A8. GitHub Actions runs: green runs and a failing run (red) side by side.</figcaption></figure>
+<figure class="shot"><img src="../../screenshots/report/07-actions-green-run.jpg"><figcaption>A9. A green pr-checks run: lint, types, Python tests, UI, retrieval gate.</figcaption></figure>
+<figure class="shot"><img src="../../screenshots/report/06-actions-failing-run-log.jpg"><figcaption>A10. A failing run: the Trivy scan could not download its vulnerability database (HTTP 429), so the image job failed.</figcaption></figure>
+<figure class="shot"><img src="../../screenshots/report/08-jenkins-stage-view-green-and-failing.jpg"><figcaption>A11. Jenkins stage view: green builds (#17-#19: build, push, deploy, smoke) and a failing build (#20: push failed during an internet outage).</figcaption></figure>
+<figure class="shot"><img src="../../screenshots/z31-jenkins-failing.jpg"><figcaption>A12. An earlier failing Jenkins build.</figcaption></figure>
+<figure class="shot"><img src="../../screenshots/report/09-jenkins-green-smoke-test.jpg"><figcaption>A13. Jenkins build #19: every service ready, the UI through the ingress, profile and validate accepted, smoke test passed.</figcaption></figure>
+<figure class="shot"><img src="../../screenshots/report/10-jenkins-rollout-timeout-and-rollback.jpg"><figcaption>A14. A rollout that timed out (critic), followed by the automatic rollback of every deployment.</figcaption></figure>
+<h2 id="a-3">A.3 Kubernetes cluster</h2>
+<figure class="shot"><img src="../../screenshots/report/11-nodes-and-deployments.png"><figcaption>A15. The kind cluster's two nodes and every Deployment available.</figcaption></figure>
+<figure class="shot"><img src="../../screenshots/report/12-all-pods-running.png"><figcaption>A16. All pods running in the <span class="mono">idea-validator</span> namespace.</figcaption></figure>
+<figure class="shot"><img src="../../screenshots/report/15-kubectl-rollout-and-rollback.png"><figcaption>A17. A rollout and a rollback with kubectl: restart, rollout status, history, undo, rolled out again.</figcaption></figure>
+
+<figure class="shot"><img src="../../screenshots/report/13-networkpolicy-test.png"><figcaption>A18. The NetworkPolicy test: only the tool layer reaches the internet; agent and UI pods are blocked; the UI reaches only the gateway.</figcaption></figure>
+<h2 id="a-4">A.4 User interface</h2>
+<figure class="shot"><img src="../../screenshots/report/20-ui-landing.jpg"><figcaption>A19. Landing page.</figcaption></figure>
+<figure class="shot"><img src="../../screenshots/report/21-ui-sign-in.jpg"><figcaption>A20. Sign in (argon2id passwords, JWT).</figcaption></figure>
+<figure class="shot"><img src="../../screenshots/report/27-ui-profile.jpg"><figcaption>A21. Profile: skills, interests, hours, weeks, team size; total capacity 288 h.</figcaption></figure>
+<figure class="shot"><img src="../../screenshots/report/32-ui-discover-live.jpg"><figcaption>A22. Discover running: live progress over server-sent events (niche analyst done, ideator proposing).</figcaption></figure>
+<figure class="shot"><img src="../../screenshots/report/33-ui-discover-results.jpg"><figcaption>A23. Discover results for "chat apps": matched to the closest niche, ranked GO 74 and NOT ENOUGH EVIDENCE with reasons.</figcaption></figure>
+<figure class="shot"><img src="../../screenshots/report/22-ui-validate-live-progress.jpg"><figcaption>A24. Validate: the idea form and live progress.</figcaption></figure>
+<figure class="shot"><img src="../../screenshots/report/23-ui-verdict-card-go.jpg"><figcaption>A25. Verdict card: GO, stable, score 74.0, confidence 86%, every step of the run shown.</figcaption></figure>
+<figure class="shot"><img src="../../screenshots/report/24-ui-verdict-gates-and-scores.jpg"><figcaption>A26. Why, gates and dimension scores with weights, confidence, reasons and evidence ids.</figcaption></figure>
+<figure class="shot"><img src="../../screenshots/report/25-ui-scores-stability-versions.jpg"><figcaption>A27. Stability (flipped in 0 of 14 perturbed runs) and versions in force (engine m11@v2, rubrics r1, weights w2).</figcaption></figure>
+<figure class="shot"><img src="../../screenshots/report/30-ui-challenge-form.jpg"><figcaption>A28. Challenge: the student disputes the demand score.</figcaption></figure>
+<figure class="shot"><img src="../../screenshots/report/31-ui-challenge-result.jpg"><figcaption>A29. The challenge run: search and scores reused from the step cache, the critic rejected the objection, the verdict stays GO.</figcaption></figure>
+<figure class="shot"><img src="../../screenshots/report/28-ui-whatif-version-2.jpg"><figcaption>A30. What-if: version 2 created from a change to version 1.</figcaption></figure>
+<figure class="shot"><img src="../../screenshots/report/29-ui-compare-v1-v2.jpg"><figcaption>A31. Compare version 1 (PIVOT 68) with version 2 (INSUFFICIENT EVIDENCE) dimension by dimension.</figcaption></figure>
+<figure class="shot"><img src="../../screenshots/report/26-ui-history-go-pivot-insufficient.jpg"><figcaption>A32. History: GO, PIVOT and NOT ENOUGH EVIDENCE (INSUFFICIENT EVIDENCE) verdicts.</figcaption></figure>
+
+<h2 id="a-5">A.5 AgenticOps, retrieval and fine-tuning</h2>
+<figure class="shot"><img src="../../screenshots/report/16-agentops-run-trace.jpg"><figcaption>A33. A run trace from AgentOps: every step of a validate run (agent, input, output, latency, time).</figcaption></figure>
+<figure class="shot"><img src="../../screenshots/report/17-agentops-run-summary.jpg"><figcaption>A34. The run summary: steps, errors, retries, fallbacks and latency per agent.</figcaption></figure>
+<figure class="shot"><img src="../../screenshots/report/14-grafana-dashboard.jpg"><figcaption>A35. The Grafana AgentOps dashboard: p95 latency per agent from Prometheus (the other panels fill with more traffic).</figcaption></figure>
+<figure class="shot"><img src="../../screenshots/report/18-agentops-drift-report.png"><figcaption>A36. A drift report: cards per niche, chunks without embeddings, and the current verdict distribution.</figcaption></figure>
+<figure class="shot"><img src="../../screenshots/report/07-actions-green-run.jpg"><figcaption>A37. The retrieval gate (S14) runs in CI on every pull request (see the green run above) against the baseline Recall@5 0.48, MRR@10 0.595.</figcaption></figure>
+<p class="todo">A38. Fine-tuning comparison (base vs fine-tuned vs hosted model): to be added when S22-S24 are delivered (Samiullah).</p>
+
+</div>
+
+<!-- ============================== APPENDIX B ============================== -->
+<div class="section">
+<h1 id="b">Appendix B. Setup and operation commands</h1>
+<p>Prerequisites: Docker Desktop, kind, kubectl, Git, Python 3.12, Node 22. All commands run from the repository root. The full runbook is <span class="mono">docs/deploy.md</span>.</p>
+<h3>Create the cluster and deploy everything</h3>
+<pre>git clone https://github.com/Zubairilyas1/gonogo-agents.git &amp;&amp; cd gonogo-agents
+cp .env.example .env                     # fill in the secrets; never committed
+bash scripts/kind_up.sh                  # kind cluster + Calico + ingress-nginx
+bash scripts/kind_apps.sh                # build/load images, apply k8s/, CronJobs, Ingress
+bash scripts/kind_local_llm.sh           # local model behind the scorer Service (MODEL=qwen2.5:3b)
+kubectl --context kind-gonogo -n idea-validator get pods     # all Running
+# UI:  http://localhost:8080      API: http://localhost:8080/api</pre>
+<h3>Knowledge base</h3>
+<pre>gh release download --pattern 'kb-snapshot-*.tar.gz'            # snapshot (release asset)
+bash scripts/kb_snapshot.sh import kb-snapshot-2026-12-02.tar.gz data/cards
+kubectl -n idea-validator create job ingest-now --from=cronjob/ingestion
+kubectl -n idea-validator create job niches-now --from=cronjob/analyst-niches</pre>
+<h3>Checks, tests and evaluation</h3>
+<pre>bash scripts/check.sh                    # lint, types and tests for every package
+cd services/ui &amp;&amp; npm ci &amp;&amp; npm run typecheck &amp;&amp; npm test &amp;&amp; npm run build
+bash scripts/smoke_test.sh               # every /ready, then register, profile, validate
+bash scripts/netpol_test.sh              # the six NetworkPolicy rules
+CONTEXT=kind-gonogo TAG=&lt;sha&gt; DEADLINE_S=14400 ITEM_TIMEOUT_S=900 bash scripts/run_eval.sh
+python scripts/check_eval.py eval/results/latest.json eval/baseline.json
+python scripts/load_test.py --users 10 --minutes 6</pre>
+<h3>Delivery, rollout and rollback</h3>
+<pre>bash scripts/push_images.sh &lt;sha&gt;       # push every image to GHCR
+bash scripts/deploy.sh &lt;sha&gt;            # kubectl set image + wait for every rollout
+bash scripts/rollback.sh                 # kubectl rollout undo for every deployment
+kubectl -n idea-validator rollout status deploy/gateway
+kubectl -n idea-validator rollout history deploy/gateway
+kubectl -n idea-validator rollout undo deploy/gateway</pre>
+<h3>Observability</h3>
+<pre>kubectl apply -f k8s/observability/prometheus.yaml -f k8s/observability/grafana.yaml
+kubectl -n idea-validator port-forward svc/grafana 3000:3000        # dashboard
+kubectl -n idea-validator port-forward svc/agentops 8090:8000       # /runs/{id}/trace
+kubectl -n idea-validator exec deploy/agentops -- python -m src.drift --kb http://kb:8000 --results /data/results</pre>
+<h3>Jenkins</h3>
+<pre>docker compose -f ci/jenkins/docker-compose.yml up -d --build     # http://localhost:8081
+# credentials in Jenkins: "ghcr" (username + token), "kubeconfig" (secret file from
+# kind get kubeconfig --name gonogo --internal); the job polls dev every 2 minutes.</pre>
+</div>
+
+<!-- ============================== APPENDIX C ============================== -->
+<div class="section">
+<h1 id="c">Appendix C. Design decision records</h1>
+<p>Four records in <span class="mono">docs/decisions/</span> (template from Guide Section 11.1); summaries:</p>
+<table class="small">
+<tr><th>Record</th><th>Decision</th><th>Why</th><th>Cost</th></tr>
+<tr><td>DDR-001 Deterministic verdict engine</td><td>Models score with evidence; a rules engine with numbers in one YAML file decides the verdict.</td><td>Reproducible, testable, explainable verdicts; a model can never decide alone.</td><td>Rules must be tuned by hand against labels (Section 3.2).</td></tr>
+<tr><td>DDR-002 Hybrid search for the knowledge base</td><td>Vector + full text fused with RRF, then cross-encoder reranking.</td><td>Recall@5 0.354 &rarr; 0.480 and MRR@10 0.379 &rarr; 0.595 on 20 queries.</td><td>A reranker on CPU, tens of ms per query.</td></tr>
+<tr><td>DDR-003 State-machine orchestrator</td><td>Plain async Python state machine, state in Redis after each step, instead of an agent framework.</td><td>Resumable runs, budgets, approvals and caching that are easy to test and explain.</td><td>More code we own and maintain.</td></tr>
+<tr><td>DDR-004 Embeddings with fastembed</td><td>bge-small-en-v1.5 through fastembed (ONNX, CPU).</td><td>Small image, no GPU, good enough recall.</td><td>Smaller model than the best available.</td></tr>
+</table>
+
+<!-- ============================== APPENDIX D ============================== -->
+<h1 id="d" style="margin-top:14pt">Appendix D. AI-usage log</h1>
+<p>The full log is <span class="mono">docs/ai-usage-log.md</span> (Guide Section 11.2 format). Summary of how AI tools were used:</p>
+<table class="small">
+<tr><th>Tool</th><th>What we asked for</th><th>What we changed or checked</th></tr>
+<tr><td>Claude Code</td><td>Drafts of services, tests, manifests and scripts for both members' tasks (one log line per task, with date)</td><td>Read every diff; matched shared contracts; ran tests, type checks and the cluster; fixed what failed (for example the argon2 memory cap, the risk-gate "none" answers, the gateway commit race)</td></tr>
+<tr><td>Claude Code</td><td>Report drafts, decision records, the labelling and questionnaire tools</td><td>Numbers taken from real runs and the repository, not from memory; labels and reference scores entered by us, never generated</td></tr>
+<tr><td>Codex</td><td>S14 retrieval gate in CI and the S21 offline questionnaire (Samiullah)</td><td>Reviewed in pull requests; relevance labels and answers written by hand</td></tr>
+</table>
+<p class="small">Rules we followed: no AI-written labels or human reference scores; every AI-produced change went through a pull request reviewed by the other member and the 18 required checks.</p>
+
+<!-- ============================== APPENDIX E ============================== -->
+<h1 id="e" style="margin-top:14pt">Appendix E. Contribution table</h1>
+<p class="small">Counts from GitHub and <span class="mono">git log --no-merges origin/dev</span> on 5 December 2026; they match the git history.</p>
+<table class="small">
+<tr><th>Area</th><th>Member 1: Zubair Ilyas (24I-3142)</th><th>Member 2: Samiullah (24I-3070)</th></tr>
+<tr><td>Modules owned</td><td>M1 gateway and M2 persistence, M3 orchestrator, M8 ideation, M11 verdict engine, M12 critic, M14 platform (Kubernetes, NetworkPolicy, Jenkins, measurements), shared contracts and LLM client, end-to-end integration, UI redesign, verdict tuning (Z28)</td><td>M4 scouts, M5 tool layer, M6 knowledge base and ingestion, M7 analyst, M9 validators and rubrics, M10 fine-tuning and scorer, M13 AgenticOps, M1 UI pages (S30-S33), CI checks, retrieval gate</td></tr>
+<tr><td>Pull requests authored / merged</td><td>58 / 49</td><td>44 / 44</td></tr>
+<tr><td>Pull requests reviewed</td><td>every Samiullah pull request</td><td>every Zubair pull request</td></tr>
+<tr><td>Commits on dev (no merges)</td><td>158</td><td>106</td></tr>
+<tr><td>Approximate hours</td><td>&nbsp;</td><td>&nbsp;</td></tr>
+<tr><td>Signature</td><td style="height:34pt">&nbsp;</td><td>&nbsp;</td></tr>
+</table>
+</div>
+
+</body>
+</html>

@@ -17,15 +17,22 @@ from jsonschema import Draft202012Validator, SchemaError, ValidationError
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
-ROOT = Path(__file__).resolve().parents[3]
 logger = logging.getLogger("scorer")
+
+
+def rubric_directory() -> Path:
+    for parent in Path(__file__).resolve().parents:
+        candidate = parent / "rubrics"
+        if candidate.is_dir():
+            return candidate
+    raise ValueError("bundled rubrics directory is missing")
 
 
 class Settings(BaseSettings):
     model_config = SettingsConfigDict(env_prefix="SCORER_", extra="ignore")
     backend_url: str = "http://127.0.0.1:8081"
     model_name: str = "scorer-lora"
-    rubrics_dir: Path = ROOT / "rubrics"
+    rubrics_dir: Path = Field(default_factory=rubric_directory)
     timeout_s: float = Field(default=150, gt=0, le=600)
 
     @field_validator("backend_url")

@@ -40,6 +40,12 @@ competition. Valid citation IDs alone do not establish that a passage supports
 the claim. The pilot audit failed the example-count, split and coverage checks.
 The drafts were excluded from the repository's dataset.
 
+Extending the same 3B run to 36 candidates yielded 36 structurally accepted
+drafts and zero abstentions. All six feasibility drafts scored 5, and five of
+six learning drafts scored 5. With the 60 human references, 18 of the 36
+dimension/score combinations were still missing. The audit returned exit code
+1 and did not export training data.
+
 A larger run needs source material that supports rubric judgments, especially
 documented effort and resource requirements for feasibility and documented skills
 and deliverables for learning. A repeat pilot should check that scores follow

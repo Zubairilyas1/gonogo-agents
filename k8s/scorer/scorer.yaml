@@ -1,0 +1,92 @@
+# Optional S23 replacement for the development stand-in. Apply only after S22.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: scorer-model
+  namespace: idea-validator
+data:
+  # S22 release scorer-s22-v1 (Q4_K_M, 986,047,872 bytes).
+  SCORER_MODEL_URL: "https://github.com/Zubairilyas1/gonogo-agents/releases/download/scorer-s22-v1/scorer-q4_k_m.gguf"
+  SCORER_MODEL_SHA256: "1e6713c339556d37b99b80b24d2f65ccc4725ca8e89bfc86c2a6533c9694572b"
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: scorer
+  namespace: idea-validator
+spec:
+  replicas: 1
+  selector:
+    matchLabels: {app: scorer}
+  template:
+    metadata:
+      labels: {app: scorer}
+    spec:
+      nodeSelector: {kubernetes.io/arch: amd64}
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        runAsGroup: 10001
+        fsGroup: 10001
+      initContainers:
+        - name: verified-model
+          image: ghcr.io/zubairilyas1/gonogo-agents/scorer:REPLACE_WITH_COMMIT
+          command: [python, -m, src.download_model]
+          envFrom: [{configMapRef: {name: scorer-model}}]
+          volumeMounts: [{name: model, mountPath: /models}]
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: {drop: [ALL]}
+          resources:
+            requests: {cpu: 100m, memory: 64Mi}
+            limits: {cpu: "1", memory: 256Mi}
+      containers:
+        - name: api
+          image: ghcr.io/zubairilyas1/gonogo-agents/scorer:REPLACE_WITH_COMMIT
+          ports: [{containerPort: 8000}]
+          env:
+            - {name: SCORER_BACKEND_URL, value: "http://127.0.0.1:8081"}
+            - {name: SCORER_MODEL_NAME, value: scorer-lora}
+          readinessProbe:
+            httpGet: {path: /ready, port: 8000}
+            periodSeconds: 10
+          livenessProbe:
+            httpGet: {path: /health, port: 8000}
+            periodSeconds: 15
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: {drop: [ALL]}
+          resources:
+            requests: {cpu: 100m, memory: 128Mi}
+            limits: {cpu: "1", memory: 256Mi}
+        - name: llama
+          # Official CPU server, Linux amd64 manifest pinned on 2026-12-05.
+          image: ghcr.io/ggml-org/llama.cpp@sha256:86d567c6939f23ead1d4383aca5f31fea923c82b65df462f6a929cc71b6b5861
+          args: [-m, /models/scorer.gguf, --host, "127.0.0.1", --port, "8081", --ctx-size, "4096", --threads, "2", --parallel, "1", --alias, scorer-lora, --jinja]
+          volumeMounts:
+            - {name: model, mountPath: /models, readOnly: true}
+            - {name: tmp, mountPath: /tmp}
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: {drop: [ALL]}
+          resources:
+            # Measured 2026-12-06: peak RSS 1.86 GiB (Q4_K_M, ctx 4096, 4 threads).
+            requests: {cpu: "1", memory: 2Gi}
+            limits: {cpu: "2", memory: 3Gi}
+      volumes:
+        - name: model
+          emptyDir: {sizeLimit: 3Gi}
+        - name: tmp
+          emptyDir: {sizeLimit: 64Mi}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: scorer
+  namespace: idea-validator
+spec:
+  selector: {app: scorer}
+  ports: [{name: http, port: 8000, targetPort: 8000}]

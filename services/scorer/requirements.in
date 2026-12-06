@@ -1,0 +1,6 @@
+fastapi
+uvicorn[standard]
+pydantic-settings
+httpx
+PyYAML
+jsonschema==4.25.1

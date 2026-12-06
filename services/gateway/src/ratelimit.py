@@ -31,12 +31,19 @@ class Decision:
 
 
 class RateLimiter:
-    def __init__(self, client: redis.Redis, window_s: int = WINDOW_S) -> None:
+    def __init__(
+        self,
+        client: redis.Redis,
+        window_s: int = WINDOW_S,
+        clock: Callable[[], float] | None = None,
+    ) -> None:
         self._client = client
         self._window_s = window_s
+        self._clock = clock
 
     def hit(self, scope: str, identity: str, limit: int, now: float | None = None) -> Decision:
-        now = time.time() if now is None else now
+        if now is None:
+            now = self._clock() if self._clock is not None else time.time()
         window = int(now // self._window_s)
         retry_after = self._window_s - int(now) % self._window_s
         key = f"ratelimit:{scope}:{identity}:{window}"

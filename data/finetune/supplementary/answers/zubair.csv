@@ -1,0 +1,11 @@
+id,dimension,score,reason
+card_e46ffdf24363:feasibility,feasibility,2,"Needs email provider integrations and self-hosted infrastructure outside our core Python/ML stack, taking most of our 80 hours."
+card_ca057785f9f7:learning,learning,4,"Teaches cloud architecture, DevOps, and Three.js visualization and makes a solid, demonstrable course project."
+card_8ffd6b6429d1:learning,learning,3,"Directly matches our AI-agent and developer-tools interests with a practical CLI demo, though Rust is the main new skill."
+card_38437fa8aec8:feasibility,feasibility,abstain,"Evidence describes the tax-preparation product and CPA shortage but gives no build timeline, team size, or technical effort."
+card_71cb7085c618:feasibility,feasibility,abstain,"Evidence explains what Pomerado does and compliance bans on browser automation, but does not state how long or what skills building it took."
+card_992c647ab077:learning,learning,4,"Teaches TypeScript, Vue 3, Monaco Editor, and WebAssembly SQL execution and produces a strong interactive portfolio piece."
+card_0009b358330a:feasibility,feasibility,5,An AI procurement workflow automating quote-to-cash emails and spreadsheets fits our Python and ML skills within half the 80-hour budget.
+card_c7c3ac86f985:learning,learning,3,"Produces a clear Python dashboard demo for a course project, though it mostly builds on Python skills we already have."
+card_2e51e01105b2:feasibility,feasibility,abstain,"Evidence mentions Rust/WASM, GPU rendering, and 50K-task testing, but gives no build duration or team effort estimate."
+card_0181be34fd6b:learning,learning,2,Basic pharmacy refill automation mostly repeats our existing Python/ML agent skills with modest course-project value.

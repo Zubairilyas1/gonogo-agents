@@ -92,7 +92,9 @@ def stamp(src: Path, dst: Path, heads: list[tuple[str, str, int]], pages: dict[s
     reader = PdfReader(src)
     writer = PdfWriter()
     total = len(reader.pages)
-    for i, page in enumerate(reader.pages):
+    for i, source in enumerate(reader.pages):
+        # Stamp the writer's copy: pypdf 7 refuses to merge into a page without a writer.
+        page = writer.add_page(source)
         if i > 0:  # no number on the title page
             buf = io.BytesIO()
             w, h = float(page.mediabox.width), float(page.mediabox.height)
@@ -103,13 +105,12 @@ def stamp(src: Path, dst: Path, heads: list[tuple[str, str, int]], pages: dict[s
             c.save()
             buf.seek(0)
             page.merge_page(PdfReader(buf).pages[0])
-        writer.add_page(page)
     parents: dict[int, object] = {}
     for anchor, title, level in heads:
         if anchor not in pages:
             continue
         parent = parents.get(1) if level == 2 else None
-        item = writer.add_outline_item(title, pages[anchor] - 1, parent=parent)
+        item = writer.add_outline_item(title=title, page_number=pages[anchor] - 1, parent=parent)
         if level == 1:
             parents[1] = item
     writer.add_metadata(

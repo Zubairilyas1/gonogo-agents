@@ -2,6 +2,9 @@
 
 S21 prepares data for the scorer. Training and serving belong to S22 and S23.
 
+S22's proposed settings, data checks, GPU training and GGUF export commands are
+in [TRAINING.md](TRAINING.md). Training remains pending until final S21 data lands.
+
 ## Current data
 
 The independent human reviews are complete: Samiullah scored 40 examples and

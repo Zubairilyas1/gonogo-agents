@@ -1,9 +1,9 @@
 # M10 scorer (S23)
 
-Status: API, retry/validation, verified-download init and optional Kubernetes
-manifests are prepared. **Scoring a real S22 GGUF on CPU is still pending.** No
-model file is bundled and this change does not replace the running development
-stand-in automatically.
+Status: **the real S22 GGUF was served and scored on CPU on 2026-12-06** (see
+"Measured local CPU run" below). The GGUF is not published yet, so the Kubernetes
+init download still needs its URL. No model file is bundled, and this change does
+not replace the running development stand-in automatically.
 
 ## Interfaces
 
@@ -88,3 +88,26 @@ After the S22 artifact is available, run the actual container/sidecar on CPU,
 require readiness, score a sample with real evidence, test an invalid output and
 confirm there is no paid fallback. Record model SHA256, actual response, latency
 and logs. Mock tests and an API image build alone do not satisfy this final step.
+
+### Measured local CPU run (2026-12-06)
+
+- Model: the S22 `scorer-q4_k_m.gguf` (SHA256
+  `1e6713c339556d37b99b80b24d2f65ccc4725ca8e89bfc86c2a6533c9694572b`, 986,047,872 bytes)
+  on the pinned llama.cpp `9c7185d` server: `--ctx-size 4096 --threads 4 --alias scorer-lora --jinja`,
+  on 127.0.0.1:8081. This API ran with uvicorn on 127.0.0.1:8000.
+- `/health` 200. `/ready` 200 with `{"status":"ready","model":"scorer-lora"}`.
+- Real `/score` on three S21 **training** examples (no human test items) with their
+  real evidence: HTTP 200 and schema-valid answers citing only supplied ids. Scores were
+  demand_pain 2, feasibility 3 and risk 4, against S21 labels of 2, 2 and 5.
+  Latency was 21.3–23.5 s per score (prompt ~56 tok/s, generation ~13.4 tok/s, 4 AVX2 threads).
+  Empty evidence abstained in 19 ms without inference.
+- **Prompt fix found by this run:** the first `/score` prompt differed from the S21/S22
+  training chat, and the fine-tuned model abstained on all three samples. `/score` now sends
+  exactly `build_dataset.SYSTEM` and `prompt()`. `test_score_sends_exactly_the_s22_training_chat`
+  guards this.
+- Invalid output (a loopback fake backend returning non-JSON): two attempts, then HTTP 503
+  `local model failed twice; paid fallback is disabled`. The log line records
+  `"fallback": false, "api_cost_usd": 0`.
+- Memory: llama-server peak RSS 1.86 GiB, API 64 MiB. The sidecar memory request is now
+  2Gi (limit 3Gi). With `--threads 2` in the manifest, expect roughly twice the
+  latency above. Keep caller timeouts (150 s per attempt) well above this.

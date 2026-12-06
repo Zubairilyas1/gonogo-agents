@@ -1,4 +1,4 @@
-# Proposed S22 settings. Actual metrics belong in the generated training-run.json.
+# Settings used for the S22 run of 2026-12-06. Actual metrics are in results/s22/training-run.json.
 model: Qwen/Qwen2.5-1.5B-Instruct
 revision: 989aa7980e4cf806f80c7fef2b1adb7bc71aa306
 seed: 42

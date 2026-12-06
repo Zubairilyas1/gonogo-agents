@@ -132,3 +132,6 @@ mypy src tests
 
 Model tests use fake responses and mock HTTP transports. Their synthetic
 scores are fixtures only and are never exported as production data.
+
+S24's local-only comparison and metric definitions are in
+[COMPARISON.md](COMPARISON.md). Actual results require final S21 data and the S22 model.

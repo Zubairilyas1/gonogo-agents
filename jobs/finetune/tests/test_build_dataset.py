@@ -15,6 +15,7 @@ from src.build_dataset import (
     coverage,
     in_test_split,
     main,
+    passages,
     split,
     to_chat,
 )
@@ -166,3 +167,25 @@ def test_checked_ideas_are_the_test_set_and_never_leak_into_train() -> None:
         assert all(not p.evidence_id.startswith(checked_idea) for p in e.evidence)
         assert e.label is not None
         assert all(not i.startswith(checked_idea) for i in e.label.evidence_ids)
+
+
+def test_passages_splits_long_cards_into_indexed_chunks() -> None:
+    long_card = Card(
+        id="card_long00000001",
+        name="LongCard",
+        source="hackernews",
+        text=" ".join(f"word{i}" for i in range(150)),
+    )
+    chunks = passages(long_card, max_chunks=3)
+    assert [c.evidence_id for c in chunks] == [
+        "card_long00000001#c0",
+        "card_long00000001#c1",
+        "card_long00000001#c2",
+    ]
+    assert len(chunks[0].quote.split()) == 60
+    assert len(chunks[1].quote.split()) == 60
+    assert len(chunks[2].quote.split()) == 30
+    built = build_examples(
+        [long_card], max_card_chunks=3, dimension_for=lambda _c, _n: Dimension.FEASIBILITY
+    )
+    assert [e.evidence_id for e in built[0].evidence] == [c.evidence_id for c in chunks]

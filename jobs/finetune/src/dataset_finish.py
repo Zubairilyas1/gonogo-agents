@@ -97,12 +97,35 @@ def merge_humans(review_dir: Path) -> tuple[list[Example], set[str], dict[str, A
     return test, reviewed, summary
 
 
+BUCKET_DIMENSIONS: tuple[tuple[str, Dimension], ...] = (
+    ("feas-", Dimension.FEASIBILITY),
+    ("learn-", Dimension.LEARNING),
+    ("demand-", Dimension.DEMAND_PAIN),
+    ("comp-", Dimension.COMPETITION),
+    ("diff-", Dimension.DIFFERENTIATION),
+    ("risk-", Dimension.RISK),
+)
+
+
+def infer_dimension(card: Card, index: int) -> Dimension:
+    """Route cards with explicit evidence-collection tags to that dimension; never hints a score."""
+    for tag in card.niche_tags:
+        lower = tag.lower()
+        for prefix, dimension in BUCKET_DIMENSIONS:
+            if lower.startswith(prefix):
+                return dimension
+    return DIMENSIONS[index % len(DIMENSIONS)]
+
+
 def prepare(
     cards_path: Path,
     review_dir: Path,
     out: Path,
     reserved_paths: list[Path],
     profile: StudentProfile | None = None,
+    extra_cards_paths: list[Path] | None = None,
+    chunks_per_card: int = 1,
+    match_dimensions: bool = False,
 ) -> dict[str, Any]:
     if not reserved_paths or any(not p.is_file() for p in reserved_paths):
         raise ValueError("all reserved verdict files must exist")
@@ -135,15 +158,69 @@ def prepare(
     held_out_evidence = {
         item.evidence_id.split("#", 1)[0] for example in test for item in example.evidence
     }
-    allowed = [c for c in cards if c.id not in reviewed | excluded | held_out_evidence]
-    pending = build_examples(allowed)
+    held_out_titles = {
+        normalise_title(source[cid].name)
+        for cid in reviewed | held_out_evidence
+        if cid in source
+    }
+    blocked = reviewed | excluded | held_out_evidence
+    allowed = [c for c in cards if c.id not in blocked]
+    extra_hashes: dict[str, str] = {}
+    extra_ids: set[str] = set()
+    seen_ids = {c.id for c in cards}
+    for extra_path in extra_cards_paths or []:
+        if not extra_path.is_file():
+            raise ValueError(f"extra cards file not found: {extra_path}")
+        extra_hashes[extra_path.name] = hashlib.sha256(extra_path.read_bytes()).hexdigest()
+        for line in read_jsonl(extra_path):
+            card = Card.model_validate_json(line)
+            if card.id in seen_ids or card.id in blocked:
+                continue
+            if normalise_title(card.name) in held_out_titles:
+                continue
+            if is_verdict_set_idea(card, reserved, titles):
+                excluded.add(card.id)
+                continue
+            seen_ids.add(card.id)
+            extra_ids.add(card.id)
+            allowed.append(card)
+    pending = build_examples(
+        allowed,
+        max_card_chunks=chunks_per_card,
+        dimension_for=infer_dimension if match_dimensions else None,
+    )
     if profile is not None:
         pending = [e.model_copy(update={"profile": profile}) for e in pending]
     rng = random.Random(42)
     queues = []
     for dimension in DIMENSIONS:
         queue = [e for e in pending if e.dimension == dimension]
-        rng.shuffle(queue)
+        if extra_ids:
+            prioritised = [e for e in queue if e.idea_id in extra_ids]
+            rest = [e for e in queue if e.idea_id not in extra_ids]
+            rng.shuffle(prioritised)
+            if dimension == Dimension.DEMAND_PAIN:
+                multi = [
+                    e
+                    for e in rest
+                    if len({p.evidence_id.split("#", 1)[0] for p in e.evidence}) >= 5
+                    and len({p.source for p in e.evidence}) >= 2
+                ]
+                other = [e for e in rest if e not in multi]
+                rng.shuffle(multi)
+                rng.shuffle(other)
+                interleaved: list[Example] = []
+                for idx in range(max(len(prioritised), len(multi))):
+                    if idx < len(multi):
+                        interleaved.append(multi[idx])
+                    if idx < len(prioritised):
+                        interleaved.append(prioritised[idx])
+                queue = interleaved + other
+            else:
+                rng.shuffle(rest)
+                queue = prioritised + rest
+        else:
+            rng.shuffle(queue)
         queues.append(queue)
     pending = [
         queue[n]
@@ -158,11 +235,15 @@ def prepare(
         "human_references": len(test),
         "human_reference_dimensions": coverage(test),
         "training_candidates": len(pending),
+        "extra_cards_added": len(extra_ids),
+        "chunks_per_card": chunks_per_card,
+        "match_dimensions": match_dimensions,
         "excluded_reviewed_ideas": sorted(reviewed),
         "excluded_held_out_evidence_cards": sorted(held_out_evidence),
         "excluded_verdict_ideas": sorted(excluded),
         "profile_provided": profile is not None,
         "cards_sha256": hashlib.sha256(cards_path.read_bytes()).hexdigest(),
+        "extra_cards_sha256": extra_hashes,
         "reserved_sha256": {
             p.name: hashlib.sha256(p.read_bytes()).hexdigest() for p in reserved_paths
         },
@@ -252,10 +333,23 @@ def select_train(candidates: list[Example], test: list[Example]) -> list[Example
         if cell not in covered:
             selected[e.idea_id] = e
             covered.add(cell)
-    for e in labelled:
-        if len(selected) >= target:
+    by_dim = {
+        d: [e for e in labelled if e.dimension == d and e.idea_id not in selected]
+        for d in DIMENSIONS
+    }
+    while len(selected) < target:
+        added = False
+        for d in DIMENSIONS:
+            if len(selected) >= target:
+                break
+            while by_dim[d]:
+                candidate = by_dim[d].pop(0)
+                if candidate.idea_id not in selected:
+                    selected[candidate.idea_id] = candidate
+                    added = True
+                    break
+        if not added:
             break
-        selected.setdefault(e.idea_id, e)
     return list(selected.values())
 
 
@@ -289,6 +383,9 @@ def main(argv: list[str] | None = None) -> int:
     make.add_argument("--reviews", type=Path, default=DATA / "review")
     make.add_argument("--out", type=Path, required=True)
     make.add_argument("--profile", type=Path)
+    make.add_argument("--extra-cards", type=Path, nargs="*", default=[])
+    make.add_argument("--chunks-per-card", type=int, default=1)
+    make.add_argument("--match-dimensions", action="store_true")
     make.add_argument(
         "--reserved",
         type=Path,
@@ -313,7 +410,17 @@ def main(argv: list[str] | None = None) -> int:
             )
             print(
                 json.dumps(
-                    prepare(args.cards, args.reviews, args.out, args.reserved, profile), indent=2
+                    prepare(
+                        args.cards,
+                        args.reviews,
+                        args.out,
+                        args.reserved,
+                        profile,
+                        extra_cards_paths=args.extra_cards,
+                        chunks_per_card=args.chunks_per_card,
+                        match_dimensions=args.match_dimensions,
+                    ),
+                    indent=2,
                 )
             )
             return 0

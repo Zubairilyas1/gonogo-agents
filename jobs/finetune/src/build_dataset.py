@@ -22,7 +22,7 @@ import json
 import random
 import sys
 from collections import defaultdict
-from collections.abc import Iterable, Sequence
+from collections.abc import Callable, Iterable, Sequence
 from pathlib import Path
 
 from gonogo_contracts import Dimension, StudentProfile
@@ -87,6 +87,24 @@ def passage(card: Card) -> Passage:
     )
 
 
+def passages(card: Card, max_chunks: int = 1) -> list[Passage]:
+    """Up to `max_chunks` non-overlapping PASSAGE_WORDS chunks (card_id#c0, #c1, ...)."""
+    if max_chunks < 1:
+        raise ValueError("max_chunks must be at least 1")
+    words = (card.text or f"{card.summary} {card.problem}").split()
+    if not words:
+        return []
+    out: list[Passage] = []
+    for idx in range(max_chunks):
+        chunk = words[idx * PASSAGE_WORDS : (idx + 1) * PASSAGE_WORDS]
+        if not chunk:
+            break
+        out.append(
+            Passage(evidence_id=f"{card.id}#c{idx}", source=card.source, quote=" ".join(chunk))
+        )
+    return out
+
+
 def idea_text(card: Card) -> str:
     parts = [card.name, card.problem, card.summary]
     return ". ".join(p.strip().rstrip(".") for p in parts if p.strip())
@@ -97,7 +115,7 @@ def words(card: Card) -> set[str]:
     return {w.strip(".,;:()\"'") for w in text.split() if len(w) > 3}
 
 
-def similar_cards(cards: Sequence[Card]) -> dict[str, list[str]]:
+def similar_cards(cards: Sequence[Card], limit: int = EVIDENCE_PER_EXAMPLE) -> dict[str, list[str]]:
     """For cards without niche tags: the cards sharing the most words (an inverted index,
     so it stays fast on thousands of cards). Words in over 5% of cards say nothing."""
     index: dict[str, list[str]] = defaultdict(list)
@@ -114,7 +132,7 @@ def similar_cards(cards: Sequence[Card]) -> dict[str, list[str]]:
                 for other in index[w]:
                     if other != card_id:
                         shared[other] += 1
-        similar[card_id] = sorted(shared, key=lambda o: (-shared[o], o))[:EVIDENCE_PER_EXAMPLE]
+        similar[card_id] = sorted(shared, key=lambda o: (-shared[o], o))[:limit]
     return similar
 
 
@@ -143,11 +161,16 @@ def is_verdict_set_idea(card: Card, verdict_set: Sequence[str], titles: set[str]
     return False
 
 
+ROUTING_PREFIXES = ("feas-", "learn-", "demand-", "comp-", "diff-", "risk-")
+
+
 def build_examples(
     cards: Sequence[Card],
     excluded_titles: Iterable[str] = (),
     seed: int = 42,
     verdict_set: Sequence[str] = (),
+    max_card_chunks: int = 1,
+    dimension_for: Callable[[Card, int], Dimension] | None = None,
 ) -> list[Example]:
     """`excluded_titles` / `verdict_set` (title + text of each labelled verdict-set idea):
     those ideas never become examples and their cards are never used as evidence."""
@@ -156,23 +179,45 @@ def build_examples(
     by_tag: dict[str, list[Card]] = defaultdict(list)
     for card in allowed:
         for tag in card.niche_tags:
-            by_tag[tag].append(card)
+            if not tag.lower().startswith(ROUTING_PREFIXES):
+                by_tag[tag].append(card)
     rng = random.Random(seed)
     by_id = {c.id: c for c in allowed}
-    lexical = similar_cards(allowed)  # neighbours only from allowed cards
+    multi_source_dims = {Dimension.DEMAND_PAIN, Dimension.COMPETITION, Dimension.DIFFERENTIATION}
+    lexical_limit = 8 if max_card_chunks > 1 else EVIDENCE_PER_EXAMPLE
+    lexical = similar_cards(allowed, limit=lexical_limit)  # neighbours only from allowed cards
     examples = []
     usable = [c for c in allowed if passage(c).quote]
     for n, card in enumerate(usable):
-        neighbours = {c.id: c for tag in card.niche_tags for c in by_tag[tag] if c.id != card.id}
-        others = rng.sample(sorted(neighbours), min(EVIDENCE_PER_EXAMPLE - 1, len(neighbours)))
-        for other in lexical[card.id]:  # no or few niche neighbours: similar wording
-            if len(others) >= EVIDENCE_PER_EXAMPLE - 1:
+        dimension = dimension_for(card, n) if dimension_for else DIMENSIONS[n % len(DIMENSIONS)]
+        is_multi = max_card_chunks > 1 and dimension in multi_source_dims
+        need_others = 5 if is_multi else (EVIDENCE_PER_EXAMPLE - 1)
+        card_chunks = 1 if is_multi else max_card_chunks
+        neighbours = {
+            c.id: c
+            for tag in card.niche_tags
+            if not tag.lower().startswith(ROUTING_PREFIXES)
+            for c in by_tag[tag]
+            if c.id != card.id
+        }
+        others = rng.sample(sorted(neighbours), min(need_others, len(neighbours)))
+        # Prefer diverse platforms when filling multi-source dimensions (e.g. demand_pain 4/5)
+        if max_card_chunks > 1 and dimension in multi_source_dims:
+            ranked = sorted(
+                lexical[card.id],
+                key=lambda oid: (by_id[oid].source == card.source, lexical[card.id].index(oid)),
+            )
+        else:
+            ranked = lexical[card.id]
+        for other in ranked:  # no or few niche neighbours: similar wording
+            if len(others) >= need_others:
                 break
             if other not in others:
                 others.append(other)
                 neighbours[other] = by_id[other]
-        evidence = [passage(card)] + [passage(neighbours[i]) for i in others]
-        dimension = DIMENSIONS[n % len(DIMENSIONS)]
+        evidence = passages(card, max_chunks=card_chunks) + [
+            passage(neighbours[i]) for i in others
+        ]
         examples.append(
             Example(
                 id=f"{card.id}:{dimension.value}",

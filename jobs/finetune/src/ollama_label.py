@@ -61,7 +61,8 @@ class OllamaBackend:
                 ],
                 "format": request.json_schema,
                 "stream": False,
-                "options": {"temperature": 0, "seed": 42, "num_ctx": 4096, "num_predict": 512},
+                "keep_alive": "15m",
+                "options": {"temperature": 0, "seed": 42, "num_ctx": 2048, "num_predict": 512},
             },
         )
         response.raise_for_status()

@@ -1,7 +1,8 @@
 # S24 local model comparison
 
-Status: evaluator prepared; **no real model measurements or result table yet**.
-Run after final S21 data, a completed S22 training/export and a working S23 model.
+Status: **real comparison measured on 2026-12-06** on all 60 hand-checked test
+references. The table is in `eval/results/finetune_comparison.md`, and the summary
+and provenance are in `eval/results/finetune_comparison.json`. See "Measured run" below.
 The user's local teacher replaces the work plan's hosted comparator. No API keys,
 paid calls or cloud fallback are used; the exception is recorded in every report.
 
@@ -85,3 +86,51 @@ After the full real run, inspect the results and commit the small table to
 large raw journals outside git. Add any supported explanation/limitations to the
 report, pass CI and update the S24 task. Until those measurements exist, S24 is
 partial. Unit-test fixtures are never production benchmark results.
+
+## Measured run (2026-12-06)
+
+Inputs: the final S21 data (#173, `test.jsonl` SHA256 `89cccc96…fc85`), the S22 run manifest
+(`05a72ebd…f39ae`) and three loopback models:
+- **base**: the pinned Qwen2.5-1.5B-Instruct revision, converted and quantized to Q4_K_M with
+  the same llama.cpp `9c7185d` (`c704b06a…f370`).
+- **fine-tuned**: the S22 GGUF (`1e6713c3…572b`).
+- **teacher**: local Ollama `llama3.2:3b` (`a80c4f17…8b72`), cloud disabled.
+
+Base and fine-tuned ran on identical raw llama.cpp CPU servers (ctx 4096, 4 threads). The
+teacher ran on the laptop GPU (RTX 4050) through Ollama, so its latency is not comparable on
+equal hardware.
+
+| Model | Scored/attempted | MAE | Within 1 | Usable rate | Valid JSON | Real IDs | Median latency |
+|---|---|---|---|---|---|---|---|
+| base | 43/60 | 1.77 | 0.60 | 0.72 | 1.00 | 0.74 | 9.5 s (CPU) |
+| fine-tuned | 59/60 | **1.27** | **0.61** | **0.98** | 1.00 | **0.995** | 8.3 s (CPU) |
+| teacher | 59/60 | 2.22 | 0.31 | 0.98 | 1.00 | 0.995 | 1.5 s (GPU) |
+
+API cost is 0 for every model. Means, the per-dimension tables and the failure case are in
+the JSON. Per-dimension MAE (scored/attempted):
+
+| Dimension | base | fine-tuned | teacher |
+|---|---|---|---|
+| demand_pain (16) | 1.08 (12) | **0.40** (15) | 3.06 (16) |
+| competition (12) | 3.89 (9) | 1.83 (12) | **0.50** (12) |
+| differentiation (14) | **0.63** (8) | 0.64 (14) | 1.54 (13) |
+| risk (18) | **1.64** (14) | 2.11 (18) | 3.11 (18) |
+
+Findings and limitations:
+
+- The largest gain is usability. Base produced valid JSON every time, but 17 of 60 answers cited
+  bare card ids (`card_x` instead of `card_x#c0`) and were correctly rejected. Fine-tuning taught
+  the evidence-id format (99.5% real ids) and the scale.
+- MAE is computed over each model's own usable answers, so base's 1.77 covers only the 43 it
+  could score.
+- Fine-tuning did not help everywhere. It was worse than base on `risk` and about equal on
+  `differentiation`, and the teacher was best on `competition`. The recorded failure case
+  (`card_62bbd321651c:differentiation`, human 3) has base at 3 and fine-tuned at 2. The
+  fine-tuned reason calls the idea "a meaningful difference" yet gives a lower score. This single
+  case does not establish a cause.
+- No human references exist for `feasibility` or `learning`, so those dimensions are unmeasured.
+- 60 references with one attempt per model is a small sample; differences of a few tenths of
+  MAE are not significant.
+- An earlier attempt on the same day was discarded and kept outside Git. A server restart
+  during that run caused 58 connection errors for the fine-tuned model. Those were
+  infrastructure failures, not model outputs, so the reported run used a fresh output directory.

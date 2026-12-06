@@ -1,0 +1,19 @@
+# Local kind route for S23 with a pre-staged model (no pod internet egress needed).
+# The verified GGUF is copied onto the worker node first:
+#   docker exec gonogo-worker mkdir -p /var/local/gonogo-models
+#   docker cp scorer-q4_k_m.gguf gonogo-worker:/var/local/gonogo-models/scorer.gguf
+#   docker exec gonogo-worker chmod 0444 /var/local/gonogo-models/scorer.gguf
+# The init container still checks the GGUF signature and SHA256 from scorer-model
+# and refuses to start on a mismatch; it does not download when the file verifies.
+# NetworkPolicies are unchanged. The API image is built locally and loaded with
+#   kind load docker-image gonogo-scorer:<commit> --name gonogo
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+  - ../scorer
+images:
+  - name: ghcr.io/zubairilyas1/gonogo-agents/scorer
+    newName: gonogo-scorer
+    newTag: "9827245"
+patches:
+  - path: prestaged-model.yaml

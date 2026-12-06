@@ -40,6 +40,7 @@ jobs:
           - { name: agentops, dockerfile: services/agentops/Dockerfile }
           - { name: ui, dockerfile: services/ui/Dockerfile }
           - { name: ingestion, dockerfile: jobs/ingestion/Dockerfile }
+          - { name: scorer, dockerfile: services/scorer/Dockerfile }
     steps:
       - uses: actions/checkout@v7
       - name: build
@@ -66,3 +67,9 @@ jobs:
           files=$(ls k8s/apps/ingress.yaml k8s/cronjobs.yaml k8s/eval-job.yaml k8s/observability/*.yaml 2>/dev/null)
           docker run --rm -v "$PWD:/w" -w /w "$KUBECONFORM_IMAGE" \
             -strict -summary -kubernetes-version "$K8S_VERSION" $files
+      - name: kubeconform (optional trained scorer)
+        run: |
+          kubectl kustomize k8s/scorer | docker run -i --rm "$KUBECONFORM_IMAGE" \
+            -strict -summary -kubernetes-version "$K8S_VERSION" -
+          kubectl kustomize k8s/scorer-kind-prestaged | docker run -i --rm "$KUBECONFORM_IMAGE" \
+            -strict -summary -kubernetes-version "$K8S_VERSION" -

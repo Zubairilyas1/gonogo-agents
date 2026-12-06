@@ -60,18 +60,40 @@ def test_redis_down_fails_open() -> None:
     assert all(limiter.hit("auth", "ip", 1).allowed for _ in range(5))
 
 
+def test_custom_clock_is_deterministic_across_calls(monkeypatch: pytest.MonkeyPatch) -> None:
+    now = 1019.9  # 0.1s before minute boundary 1020
+    limiter = RateLimiter(fakeredis.FakeRedis(), clock=lambda: now)
+    assert limiter.hit("auth", "ip", 1).allowed
+    blocked = limiter.hit("auth", "ip", 1)
+    assert not blocked.allowed and blocked.retry_after == 1
+    now = 1020.0  # next minute window opens cleanly
+    assert limiter.hit("auth", "ip", 1).allowed
+
+    # Default clock resolves time.time dynamically so monkeypatching an existing instance works.
+    default_limiter = RateLimiter(fakeredis.FakeRedis())
+    monkeypatch.setattr("src.ratelimit.time.time", lambda: 1000.0)
+    assert default_limiter.hit("auth", "ip", 1).allowed
+    res = default_limiter.hit("auth", "ip", 1)
+    assert not res.allowed and res.retry_after == 20
+
+
 # --- through the API ----------------------------------------------------------------
 
 CREDS = {"email": "zubair@nu.edu.pk", "password": "a-strong-password"}
 
 
 @pytest.mark.db
-def test_login_flood_gets_429_with_retry_after(client: TestClient) -> None:
+def test_login_flood_gets_429_with_retry_after(
+    client: TestClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # Pin the rate-limit clock so 12 slow argon2 logins never straddle a minute boundary (#147).
+    monkeypatch.setattr("src.ratelimit.time.time", lambda: 1000.0)
     codes = [client.post("/auth/login", json=CREDS).status_code for _ in range(11)]
     assert codes[:10] == [401] * 10  # wrong user, but allowed through
+    assert codes[10] == 429
     last = client.post("/auth/login", json=CREDS)
     assert last.status_code == 429
-    assert 1 <= int(last.headers["Retry-After"]) <= 60
+    assert int(last.headers["Retry-After"]) == 20
 
 
 def _app(engine: Engine, **settings: Any) -> TestClient:
@@ -80,7 +102,8 @@ def _app(engine: Engine, **settings: Any) -> TestClient:
 
 
 @pytest.mark.db
-def test_per_user_limit_is_per_account(engine: Engine) -> None:
+def test_per_user_limit_is_per_account(engine: Engine, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr("src.ratelimit.time.time", lambda: 1000.0)
     with _app(engine, rate_limit_user_per_min=3) as c:
         tokens = []
         for email in ("a@nu.edu.pk", "b@nu.edu.pk"):
@@ -93,7 +116,10 @@ def test_per_user_limit_is_per_account(engine: Engine) -> None:
 
 
 @pytest.mark.db
-def test_forwarded_for_ignored_unless_trusted(engine: Engine) -> None:
+def test_forwarded_for_ignored_unless_trusted(
+    engine: Engine, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr("src.ratelimit.time.time", lambda: 1000.0)
     with _app(engine, rate_limit_ip_per_min=1) as c:
         c.post("/auth/login", json=CREDS, headers={"X-Forwarded-For": "9.9.9.1"})
         # Spoofing a new IP does not reset the budget when the header is not trusted.

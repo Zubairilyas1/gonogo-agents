@@ -134,3 +134,43 @@ async def test_existing_llm_client_can_use_openai_compatible_endpoint() -> None:
     completion = await LLMClient(backend).complete_json("Fixture system", "Fixture user", Label)
     assert completion.value.score == 3 and completion.cost_usd == 0
     assert not completion.fallback and completion.tokens_in == 10
+
+
+def test_score_sends_exactly_the_s22_training_chat() -> None:
+    sent = []
+
+    def backend(request: httpx.Request) -> httpx.Response:
+        sent.append(json.loads(request.content)["messages"])
+        return result(label())
+
+    profile = {
+        "user_id": "fixture",
+        "skills": ["python"],
+        "hours_per_week": 5,
+        "weeks_available": 8,
+        "team_size": 2,
+        "compute": "laptop",
+        "goal": "course_project",
+        "interests": ["fixture"],
+    }
+    with TestClient(create_app(transport=httpx.MockTransport(backend))) as client:
+        response = client.post(
+            "/score",
+            json={
+                "rubric": "feasibility@v1",
+                "idea": "Fixture idea",
+                "evidence": [evidence()],
+                "profile": profile,
+            },
+        )
+    assert response.status_code == 200 and response.json()["score"] == 3
+    system, user = sent[0]
+    # Same wording as jobs/finetune/src/build_dataset.py SYSTEM and prompt().
+    assert system["content"].startswith("You score student startup ideas on one dimension")
+    assert user["content"].startswith(
+        "RUBRIC feasibility@v1 (feasibility, 0-5, higher is better for the student)\n  0: "
+    )
+    assert "\n  Abstain: " in user["content"]
+    assert "\n\nIDEA: Fixture idea\n\n\nSTUDENT SCENARIO: {" in user["content"]
+    assert '"user_id"' not in user["content"]
+    assert user["content"].endswith("EVIDENCE:\n[card_abc#c0] (fixture) Fixture evidence")

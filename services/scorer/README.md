@@ -1,8 +1,8 @@
 # M10 scorer (S23)
 
 Status: **the real S22 GGUF was served and scored on CPU on 2026-12-06** (see
-"Measured local CPU run" below). The GGUF is not published yet, so the Kubernetes
-init download still needs its URL. No model file is bundled, and this change does
+"Measured local CPU run" below). The GGUF is published as pre-release
+`scorer-s22-v1`, and `k8s/scorer` now carries its URL and SHA256. No model file is bundled, and this change does
 not replace the running development stand-in automatically.
 
 ## Interfaces

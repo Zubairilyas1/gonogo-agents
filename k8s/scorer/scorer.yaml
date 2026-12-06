@@ -5,8 +5,9 @@ metadata:
   name: scorer-model
   namespace: idea-validator
 data:
-  SCORER_MODEL_URL: "" # Fill with the authorised published S22 GGUF URL.
-  SCORER_MODEL_SHA256: "" # Fill with that exact file's SHA256.
+  # S22 release scorer-s22-v1 (Q4_K_M, 986,047,872 bytes).
+  SCORER_MODEL_URL: "https://github.com/Zubairilyas1/gonogo-agents/releases/download/scorer-s22-v1/scorer-q4_k_m.gguf"
+  SCORER_MODEL_SHA256: "1e6713c339556d37b99b80b24d2f65ccc4725ca8e89bfc86c2a6533c9694572b"
 ---
 apiVersion: apps/v1
 kind: Deployment

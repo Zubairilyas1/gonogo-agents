@@ -11,7 +11,7 @@ import sys
 from dataclasses import asdict
 from pathlib import Path
 
-from .index import KbIndexer
+from .index import KbIndexer, UnsafePrune
 from .pipeline import run_ingestion
 
 
@@ -22,6 +22,11 @@ def main(argv: list[str] | None = None) -> int:
         "--cards-dir", type=Path, default=Path(os.environ.get("CARDS_DIR", "data/cards"))
     )
     parser.add_argument("--run-id", help="default: ingest-<UTC time>")
+    parser.add_argument(
+        "--allow-prune",
+        action="store_true",
+        help="allow removing more than 20%% of the cards in kb-db (normally a wrong --cards-dir)",
+    )
     args = parser.parse_args(sys.argv[1:] if argv is None else argv)
 
     indexer = None
@@ -31,7 +36,13 @@ def main(argv: list[str] | None = None) -> int:
         from .embed import FastEmbedder
 
         indexer = KbIndexer(create_engine(kb_url, pool_pre_ping=True), FastEmbedder())
-    report = run_ingestion(args.raw_dir, args.cards_dir, indexer, args.run_id)
+    try:
+        report = run_ingestion(
+            args.raw_dir, args.cards_dir, indexer, args.run_id, allow_prune=args.allow_prune
+        )
+    except UnsafePrune as exc:
+        print(f"refused: {exc}", file=sys.stderr)
+        return 3  # the CronJob fails visibly; kb-db is untouched
     print(json.dumps(asdict(report), default=str))
     return 0
 

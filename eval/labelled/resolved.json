@@ -1,0 +1,21 @@
+{
+  "v03": "GO",
+  "v04": "GO",
+  "v07": "GO",
+  "v14": "PIVOT",
+  "v17": "PIVOT",
+  "v21": "NO-GO",
+  "v22": "NO-GO",
+  "v24": "INSUFFICIENT_EVIDENCE",
+  "v26": "INSUFFICIENT_EVIDENCE",
+  "v28": "INSUFFICIENT_EVIDENCE",
+  "v34": "GO",
+  "v35": "GO",
+  "v36": "INSUFFICIENT_EVIDENCE",
+  "v37": "INSUFFICIENT_EVIDENCE",
+  "v38": "PIVOT",
+  "v41": "PIVOT",
+  "v42": "PIVOT",
+  "v43": "GO",
+  "v44": "GO"
+}

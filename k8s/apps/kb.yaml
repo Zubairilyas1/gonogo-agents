@@ -1,0 +1,71 @@
+# M6 knowledge base: hybrid search (pgvector + full text, RRF, rerank). Runs its migrations on start; embedding and rerank models are baked into the image.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: kb
+  namespace: idea-validator
+  labels: { app: kb, app.kubernetes.io/part-of: gonogo-agents }
+spec:
+  replicas: 1
+  revisionHistoryLimit: 5
+  selector:
+    matchLabels: { app: kb }
+  strategy:
+    type: RollingUpdate
+    rollingUpdate: { maxUnavailable: 0, maxSurge: 1 }
+  template:
+    metadata:
+      labels: { app: kb, app.kubernetes.io/part-of: gonogo-agents }
+    spec:
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        runAsGroup: 10001
+        seccompProfile: { type: RuntimeDefault }
+      containers:
+        - name: kb
+          image: ghcr.io/zubairilyas1/gonogo-kb:dev
+          imagePullPolicy: IfNotPresent
+          ports:
+            - { name: http, containerPort: 8000 }
+          env:
+            - { name: KB_POSTGRES_HOST, value: "kb-db" }
+            - { name: KB_POSTGRES_DB, value: "kb" }
+            - name: KB_POSTGRES_USER
+              valueFrom: { secretKeyRef: { name: gonogo-secrets, key: KB_POSTGRES_USER } }
+            - name: KB_POSTGRES_PASSWORD
+              valueFrom: { secretKeyRef: { name: gonogo-secrets, key: KB_POSTGRES_PASSWORD } }
+            - { name: AGENTOPS_URL, value: "http://agentops:8000" }
+          readinessProbe:
+            httpGet: { path: /ready, port: http }
+            initialDelaySeconds: 15
+            periodSeconds: 10
+          livenessProbe:
+            httpGet: { path: /health, port: http }
+            initialDelaySeconds: 30
+            periodSeconds: 20
+          # 1536Mi was OOM-killed on kind when discover scored 3 survivors at once (three
+          # searches embedding and reranking together); ingestion needs 3Gi for the same model.
+          resources:
+            requests: { cpu: 200m, memory: 1Gi }
+            limits: { cpu: "1", memory: 3Gi }
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: { drop: ["ALL"] }
+          volumeMounts:
+            - { name: tmp, mountPath: /tmp }
+      volumes:
+        - { name: tmp, emptyDir: {} }
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: kb
+  namespace: idea-validator
+  labels: { app: kb, app.kubernetes.io/part-of: gonogo-agents }
+spec:
+  selector: { app: kb }
+  ports:
+    - { name: http, port: 8000, targetPort: http }

@@ -1,0 +1,69 @@
+# M2 application database: users, profiles, ideas, verdicts (gateway migrates it).
+# Credentials come from the gonogo-secrets Secret (see k8s/secrets.example.yaml).
+apiVersion: v1
+kind: Service
+metadata:
+  name: postgres
+  namespace: idea-validator
+  labels: { app: postgres, app.kubernetes.io/part-of: gonogo-agents }
+spec:
+  clusterIP: None # headless: stable DNS name postgres.idea-validator for the StatefulSet
+  selector: { app: postgres }
+  ports:
+    - { name: postgres, port: 5432, targetPort: postgres }
+---
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: postgres
+  namespace: idea-validator
+  labels: { app: postgres, app.kubernetes.io/part-of: gonogo-agents }
+spec:
+  serviceName: postgres
+  replicas: 1
+  selector:
+    matchLabels: { app: postgres }
+  template:
+    metadata:
+      labels: { app: postgres, app.kubernetes.io/part-of: gonogo-agents }
+    spec:
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 999 # the image's postgres user
+        runAsGroup: 999
+        fsGroup: 999 # makes the volume writable for that user
+        seccompProfile: { type: RuntimeDefault }
+      containers:
+        - name: postgres
+          image: postgres:16.6
+          ports:
+            - { name: postgres, containerPort: 5432 }
+          env:
+            - { name: POSTGRES_DB, value: gonogo }
+            - name: POSTGRES_USER
+              valueFrom: { secretKeyRef: { name: gonogo-secrets, key: POSTGRES_USER } }
+            - name: POSTGRES_PASSWORD
+              valueFrom: { secretKeyRef: { name: gonogo-secrets, key: POSTGRES_PASSWORD } }
+            # A subdirectory, because the volume root may contain lost+found.
+            - { name: PGDATA, value: /var/lib/postgresql/data/pgdata }
+          readinessProbe:
+            exec: { command: ["sh", "-c", 'pg_isready -U "$POSTGRES_USER" -d gonogo'] }
+            periodSeconds: 10
+          livenessProbe:
+            exec: { command: ["sh", "-c", 'pg_isready -U "$POSTGRES_USER" -d gonogo'] }
+            initialDelaySeconds: 30
+            periodSeconds: 20
+          resources:
+            requests: { cpu: 100m, memory: 128Mi } # measured p95 66Mi (docs/measurements.md)
+            limits: { cpu: "1", memory: 512Mi }
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities: { drop: ["ALL"] }
+          volumeMounts:
+            - { name: data, mountPath: /var/lib/postgresql/data }
+  volumeClaimTemplates:
+    - metadata: { name: data }
+      spec:
+        accessModes: ["ReadWriteOnce"]
+        resources: { requests: { storage: 1Gi } }

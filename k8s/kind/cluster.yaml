@@ -1,0 +1,22 @@
+# Local cluster for gonogo-agents: kind with Calico (Guide Section 9).
+# kind's default CNI does not enforce NetworkPolicy, so it is disabled and Calico is
+# installed by scripts/kind_up.sh. Create with:  bash scripts/kind_up.sh
+kind: Cluster
+apiVersion: kind.x-k8s.io/v1alpha4
+name: gonogo
+networking:
+  disableDefaultCNI: true
+  podSubnet: 192.168.0.0/16 # Calico's default pool
+nodes:
+  - role: control-plane
+    kubeadmConfigPatches:
+      - |
+        kind: InitConfiguration
+        nodeRegistration:
+          kubeletExtraArgs:
+            node-labels: "ingress-ready=true"
+    extraPortMappings: # the ingress controller (Z23) is reached on localhost:8080
+      - containerPort: 80
+        hostPort: 8080
+        protocol: TCP
+  - role: worker

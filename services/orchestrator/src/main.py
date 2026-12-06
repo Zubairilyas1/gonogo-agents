@@ -13,6 +13,7 @@ import httpx
 import redis.asyncio as aioredis
 from fastapi import FastAPI, Request, Response
 from gonogo_contracts import RunKind
+from gonogo_tracing import TraceClient
 
 from .clients.agents import (
     Agents,
@@ -36,7 +37,7 @@ from .engine.state import (
     RunStore,
     StepCache,
 )
-from .engine.tracing import JsonlTracer, Tracer
+from .engine.tracing import FanoutTracer, JsonlTracer, Tracer
 from .engine.workflow import Workflow
 from .health import ReadyCheck
 from .health import router as health_router
@@ -61,6 +62,16 @@ class Backends:
     cache: StepCache | None = None
 
 
+def make_tracer(settings: Settings) -> Tracer:
+    """traces/<run_id>.jsonl always; AgentOps (M13) too when AGENTOPS_URL is set. The
+    trace client sends from a background thread and drops records it cannot deliver,
+    so a slow or missing AgentOps never slows a run."""
+    local = JsonlTracer(settings.traces_dir)
+    if not settings.agentops_url:
+        return local
+    return FanoutTracer(local, TraceClient(agentops_url=settings.agentops_url))
+
+
 def redis_backends(settings: Settings) -> Backends:
     client = aioredis.Redis.from_url(
         settings.redis_url, socket_timeout=2.0, socket_connect_timeout=2.0
@@ -72,7 +83,7 @@ def redis_backends(settings: Settings) -> Backends:
     return Backends(
         store=RedisRunStore(client),
         events=RedisEventLog(client),
-        tracer=JsonlTracer(settings.traces_dir),
+        tracer=make_tracer(settings),
         ready_checks={"redis": redis_ready},
         cache=RedisStepCache(client),
     )
@@ -98,12 +109,25 @@ def http_agents(settings: Settings) -> Agents:
 
 def default_workflows(settings: Settings) -> dict[RunKind, Workflow]:
     agents = http_agents(settings)
-    return {
-        RunKind.VALIDATE: build_validate(
-            agents, ValidateSettings(rubrics_version=settings.rubrics_version)
+    validate = build_validate(
+        agents,
+        ValidateSettings(
+            rubrics_version=settings.rubrics_version,
+            call_timeout_s=settings.validate_call_timeout_s,
         ),
+    )
+    return {
+        RunKind.VALIDATE: validate,
+        # A challenge re-runs validate on the same idea version (its search and scores come
+        # from the step cache) with the student's objection judged in the challenge step.
+        RunKind.CHALLENGE: validate,
         RunKind.DISCOVER: build_discover(
-            agents, DiscoverSettings(rubrics_version=settings.rubrics_version)
+            agents,
+            DiscoverSettings(
+                rubrics_version=settings.rubrics_version,
+                validate_concurrency=settings.discover_validate_concurrency,
+                validate_timeout_s=settings.discover_validate_timeout_s,
+            ),
         ),
     }
 

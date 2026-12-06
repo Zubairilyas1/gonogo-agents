@@ -69,7 +69,12 @@ class LLMClient:
     async def complete_json[T: BaseModel](
         self, system: str, user: str, schema: type[T], temperature: float = 0.0
     ) -> LLMResult[T]:
-        request = LLMRequest(system=system, user=user, temperature=temperature)
+        request = LLMRequest(
+            system=system,
+            user=user,
+            temperature=temperature,
+            json_schema=schema.model_json_schema(),
+        )
         plan: list[Backend] = [self.primary, self.primary]
         if self.fallback is not None:
             plan.append(self.fallback)

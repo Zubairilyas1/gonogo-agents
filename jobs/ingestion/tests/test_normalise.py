@@ -3,12 +3,12 @@ from pathlib import Path
 
 import pytest
 from gonogo_contracts import IdeaCard
+from gonogo_ingest.normalise import NormaliseReport, add_items, split_title, story_to_record
+from gonogo_ingest.raw import RawItem
+from gonogo_ingest.store import CARDS_FILE, SOURCES_FILE, CardRecord, load_store
+from gonogo_ingest.urls import canonical_url, card_id_for
 
-from src.normalise import NormaliseReport, add_items, split_title, story_to_record
 from src.pipeline import run_ingestion
-from src.raw import RawItem
-from src.store import CARDS_FILE, SOURCES_FILE, CardRecord, load_store
-from src.urls import canonical_url, card_id_for
 
 from .helpers import comment, story, write_raw
 

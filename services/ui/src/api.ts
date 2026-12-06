@@ -32,6 +32,21 @@ export class ApiError extends Error {
 
 type FetchFn = typeof fetch;
 
+/** 401 = the token expired or is invalid: the app logs out once, wherever it happened. */
+let onUnauthorized: (() => void) | null = null;
+
+export function setUnauthorizedHandler(handler: (() => void) | null): void {
+  onUnauthorized = handler;
+}
+
+export function reportUnauthorized(): void {
+  onUnauthorized?.();
+}
+
+export function isAuthError(error: unknown): boolean {
+  return error instanceof ApiError && (error.status === 401 || error.status === 403);
+}
+
 /** FastAPI errors: {"detail": "text"} or {"detail": [{"loc": [...], "msg": "..."}]}. */
 export function messageOf(body: unknown, status: number): string {
   const detail = (body as { detail?: unknown } | null)?.detail;
@@ -62,6 +77,7 @@ export class Api {
       body: body === undefined ? undefined : JSON.stringify(body),
     });
     const data: unknown = await response.json().catch(() => null);
+    if (response.status === 401 && this.token) reportUnauthorized();
     if (!response.ok) throw new ApiError(response.status, messageOf(data, response.status));
     return data as T;
   }

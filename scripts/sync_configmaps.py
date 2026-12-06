@@ -18,6 +18,7 @@ ROOT = Path(__file__).resolve().parents[1]
 # (ConfigMap name, namespace, source file, key in the ConfigMap, manifest)
 CONFIGMAPS = [
     ("verdict-config", "idea-validator", "config/verdict.yaml", "verdict.yaml", "k8s/verdict.yaml"),
+    ("budgets", "idea-validator", "config/budgets.yaml", "budgets.yaml", "k8s/base/budgets.yaml"),
 ]
 
 

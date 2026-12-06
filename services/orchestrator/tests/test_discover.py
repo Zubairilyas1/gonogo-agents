@@ -3,11 +3,19 @@
 from dataclasses import replace
 from typing import Any
 
-from gonogo_contracts import DiscoverInput, RunState, ScorerName
+from gonogo_contracts import (
+    DiscoverInput,
+    Gap,
+    GapsRequest,
+    GapsResponse,
+    RunState,
+    ScorerName,
+    Trend,
+)
 
 from src.clients.agents import Agents
 from src.engine.state import RunRecord
-from src.workflows.discover import ROUNDS, build_discover, short_reason
+from src.workflows.discover import ROUNDS, build_discover, niche_matches, short_reason
 
 from .fake_agents import (
     FakeAnalyst,
@@ -149,6 +157,70 @@ async def test_no_gaps_means_no_debate_and_a_clear_message() -> None:
     assert record.status.result["ideas"] == []
     assert "no gaps found" in record.status.result["message"]
     assert ideation.ideate_requests == []
+
+
+class ClusteredAnalyst(FakeAnalyst):
+    """Like the real analyst: niche names are clustered keyword lists, matched exactly."""
+
+    def __init__(self, gaps: list[Gap]) -> None:
+        super().__init__(gaps)
+        self.requests: list[GapsRequest] = []
+
+    async def gaps(self, req: GapsRequest) -> GapsResponse:
+        self.requests.append(req)
+        found = [g for g in self.gaps_list if req.niche in (None, g.niche)]
+        return GapsResponse(gaps=found[: req.k])
+
+
+def _gap(gap_id: str, niche: str) -> Gap:
+    return Gap(gap_id=gap_id, niche=niche, description=f"{niche} gap",
+               evidence_ids=["card_1#c1"], trend=Trend.FLAT)  # fmt: skip
+
+
+CLUSTERED = [_gap("gap_revision", "awesome, education, list"), _gap("gap_ci", "code, dev")]
+
+
+def test_niche_matching_uses_words_prefixes_and_aliases() -> None:
+    assert niche_matches("edtech for students", "awesome, education, list")
+    assert niche_matches("Healthcare for the elderly", "health, healthcare, care")
+    assert niche_matches("student housing", "students, campus")  # first 5 letters
+    assert niche_matches("mobile games", "hn, feedback, game")  # plural
+    assert not niche_matches("edtech for students", "code, dev")
+    assert not niche_matches("app for tools", "apps, tools")  # stopwords alone never match
+
+
+async def test_typed_niche_falls_back_to_the_closest_clustered_niche() -> None:
+    ideation = FakeIdeation([[candidate("Planner", ["gap_revision"])]])
+    analyst = ClusteredAnalyst(CLUSTERED)
+    record = await _run(
+        bundle(ideation, analyst=analyst), discover_record(1, "edtech for students")
+    )
+    assert [r.niche for r in analyst.requests] == ["edtech for students", None]
+    assert [g.gap_id for g in ideation.ideate_requests[0].gaps] == ["gap_revision"]
+    assert record.status.result is not None
+    assert "closest to" in record.status.result["message"]
+    assert "awesome, education, list" in record.status.result["message"]
+
+
+async def test_unmatched_niche_uses_all_gaps_and_says_so() -> None:
+    ideation = FakeIdeation([[candidate("Planner", ["gap_revision"])]])
+    record = await _run(
+        bundle(ideation, analyst=ClusteredAnalyst(CLUSTERED)), discover_record(1, "space mining")
+    )
+    assert {g.gap_id for g in ideation.ideate_requests[0].gaps} == {"gap_revision", "gap_ci"}
+    assert record.status.result is not None
+    assert "No knowledge-base niche matches" in record.status.result["message"]
+
+
+async def test_exact_niche_needs_no_fallback_or_message() -> None:
+    ideation = FakeIdeation([[candidate("Planner", ["gap_revision"])]])
+    analyst = ClusteredAnalyst(CLUSTERED)
+    record = await _run(
+        bundle(ideation, analyst=analyst), discover_record(1, "awesome, education, list")
+    )
+    assert len(analyst.requests) == 1
+    assert record.status.result is not None
+    assert "message" not in record.status.result
 
 
 async def test_spend_covers_every_agent_call() -> None:

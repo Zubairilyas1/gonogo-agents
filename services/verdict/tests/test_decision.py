@@ -14,26 +14,36 @@ def _decide(config: EngineConfig, score: float, scores: dict[Dimension, float] =
     return decide(score, scores, config.thresholds, config.floor_dimensions).verdict
 
 
+# Edges relative to the configured values (tuned in Z28), so a re-tune keeps them honest.
 @pytest.mark.parametrize(
-    ("score", "expected"),
-    [(69.99, V.PIVOT), (70.0, V.GO), (70.01, V.GO), (49.99, V.NO_GO), (50.0, V.PIVOT)],
+    ("offset", "threshold", "expected"),
+    [
+        (-0.01, "T_go", V.PIVOT),
+        (0.0, "T_go", V.GO),
+        (0.01, "T_go", V.GO),
+        (-0.01, "T_no", V.NO_GO),
+        (0.0, "T_no", V.PIVOT),
+    ],
 )
-def test_threshold_edges(config: EngineConfig, score: float, expected: V) -> None:
+def test_threshold_edges(config: EngineConfig, offset: float, threshold: str, expected: V) -> None:
+    score = getattr(config.thresholds, threshold) + offset
     assert _decide(config, score) == expected
 
 
-@pytest.mark.parametrize(("floor_value", "expected"), [(1.49, V.PIVOT), (1.5, V.GO)])
-def test_floor_edge(config: EngineConfig, floor_value: float, expected: V) -> None:
-    scores = {**OK, D.FEASIBILITY: floor_value}
+@pytest.mark.parametrize(("offset", "expected"), [(-0.01, V.PIVOT), (0.0, V.GO)])
+def test_floor_edge(config: EngineConfig, offset: float, expected: V) -> None:
+    scores = {**OK, D.FEASIBILITY: config.thresholds.floor + offset}
     assert _decide(config, 85.0, scores) == expected
 
 
 def test_floor_breach_names_dimension_and_weakest(config: EngineConfig) -> None:
-    scores = {**OK, D.RISK: 1.0}
+    scores = {**OK, D.RISK: 0.5}
     result = decide(90.0, scores, config.thresholds, config.floor_dimensions)
     assert result.verdict == V.PIVOT
     assert result.weakest == D.RISK
-    assert any("risk 1 is below the floor 1.5" in r for r in result.reasons)
+    assert any(
+        f"risk 0.5 is below the floor {config.thresholds.floor:g}" in r for r in result.reasons
+    )
 
 
 def test_learning_is_not_floored(config: EngineConfig) -> None:

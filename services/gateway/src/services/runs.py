@@ -21,7 +21,11 @@ from gonogo_contracts import (
     Verdict,
 )
 
-from ..clients.orchestrator import OrchestratorClient
+from ..clients.orchestrator import (
+    OrchestratorClient,
+    OrchestratorUnavailable,
+    UpstreamRunNotFound,
+)
 from ..db import Profile, TraceIndex
 from ..input_rail import clean_text
 from ..repositories.ideas import IdeaRepository
@@ -72,6 +76,23 @@ class StartedRun:
     status: RunStatus
     idea_id: uuid.UUID | None = None
     version: int | None = None
+
+
+def public_result(result: dict[str, Any], idea_id: uuid.UUID | None = None) -> dict[str, Any]:
+    """What students see in RunStatus.result: the Verdict itself for runs that produce one
+    (validate, what-if, challenge), as the contract says. The orchestrator wraps it with
+    the bookkeeping the gateway needs to store it (idea version, profile version); that
+    stays internal. Discover results pass through unchanged.
+    """
+    verdict = result.get("verdict")
+    if not isinstance(verdict, dict):
+        return result
+    if idea_id is not None:
+        # The orchestrator names the idea *version* in Verdict.idea_id; the UI uses the
+        # verdict's idea_id for challenge and what-if (/ideas/{idea_id}/...), so give the
+        # student the idea's own id, as history and compare do.
+        verdict = {**verdict, "idea_id": str(idea_id)}
+    return verdict
 
 
 @dataclass(frozen=True)
@@ -155,6 +176,9 @@ class RunService:
                 profile=profile,
                 profile_version=row.version,
                 challenge=challenge,
+                # The orchestrator re-runs validate on this version (scores from its step
+                # cache) and judges the objection, so it needs the version's text.
+                validate_input=ValidateInput(title=idea.title, text=version.text),
                 idea_version_id=str(version.id),
                 idea_version=version.version,
             )
@@ -216,7 +240,26 @@ class RunService:
         self.runs.update_progress(row, index_status(status.state), status.spend_usd)
         if status.state == RunState.DONE and status.result:
             self._store_verdict(row, status.result)
+            return status.model_copy(update={"result": public_result(status.result, row.idea_id)})
         return status
+
+    def sync_unfinished(self, user_id: uuid.UUID, limit: int = 10) -> None:
+        """Save verdicts of runs that finished while nobody polled them.
+
+        A verdict was stored only when the run's status was fetched after it finished,
+        so closing the tab mid-run lost it from history. Listing ideas calls this first.
+        The orchestrator keeps run state for days, so a late check still finds it.
+        """
+        for row in self.runs.unfinished_with_idea(user_id, limit):
+            try:
+                status = self.orchestrator.status(row.run_id)
+            except OrchestratorUnavailable:
+                return  # history still loads; the next listing tries again
+            except UpstreamRunNotFound:
+                continue  # expired from the orchestrator: nothing left to save
+            self.runs.update_progress(row, index_status(status.state), status.spend_usd)
+            if status.state == RunState.DONE and status.result:
+                self._store_verdict(row, status.result)
 
     def _store_verdict(self, row: TraceIndex, result: dict[str, Any]) -> None:
         """Save a finished run's verdict once, so history, compare and the verdict

@@ -361,7 +361,9 @@ class Runner:
             self.trace(record, step.agent, step.name, "ok", elapsed, attempt)
             record.outputs[step.name] = jsonable(output)
             record.spend.steps += 1
-            if cache_key is not None and self.cache is not None and output is not None:
+            # An empty result (no gaps yet, no hits) is the one most likely to change
+            # soon, so it is never cached.
+            if cache_key is not None and self.cache is not None and output not in (None, [], {}):
                 await self.cache.set(cache_key, record.outputs[step.name])
             await self.store.save(record)  # finished steps survive a crash, even mid-group
             return

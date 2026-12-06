@@ -34,7 +34,7 @@ class Settings(BaseSettings):
     redis_url: str = "redis://localhost:6379/0"
     verdict_cache_ttl_s: int = Field(default=3600, ge=1)
     rubrics_version: str = Field(default="r1", min_length=1)
-    engine_version: str = Field(default="m11@v1", min_length=1)
+    engine_version: str = Field(default="m11@v2", min_length=1)
 
     # Abuse protection. Per IP on login/register (slows password guessing), per user
     # elsewhere. X-Forwarded-For is only trusted when running behind our own ingress.

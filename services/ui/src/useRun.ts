@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { FINISHED, type RunStatus, type RunsApi } from "./api";
+import { FINISHED, isAuthError, type RunStatus, type RunsApi } from "./api";
 import { applyEvent, type Progress, type RunEvent, START, streamRunEvents } from "./events";
 
 export type Stream = (
@@ -29,6 +29,7 @@ export function useRun(runs: RunsApi, stream: Stream = streamRunEvents, pollMs =
     const poll = async () => {
       try {
         const current = await runs.getRun(runId);
+        setError(null);
         setStatus(current);
         if (FINISHED.has(current.state)) {
           abort.abort();
@@ -36,6 +37,10 @@ export function useRun(runs: RunsApi, stream: Stream = streamRunEvents, pollMs =
         }
       } catch (e) {
         setError(e instanceof Error ? e.message : "Lost the run.");
+        if (isAuthError(e)) {
+          abort.abort(); // logged out or not allowed: polling again cannot help
+          return;
+        }
       }
       if (!stopped.current) timer = setTimeout(poll, pollMs);
     };
@@ -54,6 +59,13 @@ export function useRun(runs: RunsApi, stream: Stream = streamRunEvents, pollMs =
     setRunId(id);
   }
 
+  function reset() {
+    setRunId(null);
+    setStatus(null);
+    setProgress(START);
+    setError(null);
+  }
+
   async function decide(approve: boolean) {
     if (!runId) return;
     await runs.approve(runId, approve);
@@ -69,5 +81,5 @@ export function useRun(runs: RunsApi, stream: Stream = streamRunEvents, pollMs =
   const running = runId !== null && (status === null || !FINISHED.has(status.state));
   const ended =
     status !== null && status.state !== "done" && FINISHED.has(status.state) ? status : null;
-  return { runId, status, progress, error, running, ended, start, decide, answer };
+  return { runId, status, progress, error, running, ended, start, reset, decide, answer };
 }

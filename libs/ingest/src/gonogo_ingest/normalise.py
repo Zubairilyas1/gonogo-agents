@@ -81,9 +81,7 @@ def story_to_record(item: RawItem) -> CardRecord | None:
         url=url,
         published_at=item.published_at.date() if item.published_at else None,
         fetched_at=item.fetched_at.date(),
-        text="\n".join(part for part in (item.title.strip(), item.text.strip()) if part)[
-            :MAX_TEXT
-        ],
+        text="\n".join(part for part in (item.title.strip(), item.text.strip()) if part)[:MAX_TEXT],
     )
     return CardRecord(card=card, sources=[_source(card.id, item)])
 

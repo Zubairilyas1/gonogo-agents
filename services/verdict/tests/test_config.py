@@ -10,10 +10,12 @@ from src.engine.config import EngineConfig, load_config
 from .conftest import CONFIG_PATH
 
 
-def test_repo_config_loads_with_spec_values(config: EngineConfig) -> None:
-    assert config.thresholds.T_go == 70
-    assert config.thresholds.T_no == 50
-    assert config.thresholds.floor == 1.5
+def test_repo_config_loads_with_tuned_values(repo_config: EngineConfig) -> None:
+    # Spec start values were T_go 70 / floor 1.5; Z28 tuned them (config/verdict.yaml).
+    assert repo_config.thresholds.T_go == 65
+    assert repo_config.thresholds.T_no == 50
+    assert repo_config.thresholds.floor == 1.0
+    config = repo_config
     assert config.confidence.min == 0.5
     p = config.weights_for(Goal.PORTFOLIO)
     assert (p.demand_pain, p.feasibility, p.learning) == (15, 25, 20)

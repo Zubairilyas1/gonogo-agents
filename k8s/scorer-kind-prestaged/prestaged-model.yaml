@@ -1,0 +1,18 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: scorer
+  namespace: idea-validator
+spec:
+  template:
+    spec:
+      nodeSelector:
+        kubernetes.io/hostname: gonogo-worker
+      initContainers:
+        - name: verified-model
+          volumeMounts:
+            - {name: model, mountPath: /models, readOnly: true}
+      volumes:
+        - name: model
+          emptyDir: null
+          hostPath: {path: /var/local/gonogo-models, type: Directory}

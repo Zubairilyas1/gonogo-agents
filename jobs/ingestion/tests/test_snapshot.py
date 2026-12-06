@@ -4,10 +4,10 @@ import tarfile
 from pathlib import Path
 
 import pytest
+from gonogo_ingest.store import CARDS_FILE, SOURCES_FILE
 
 from src.pipeline import run_ingestion
 from src.snapshot import SnapshotError, export_snapshot, import_snapshot, main
-from src.store import CARDS_FILE, SOURCES_FILE
 
 from .helpers import comment, story, write_raw
 

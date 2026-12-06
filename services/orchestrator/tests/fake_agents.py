@@ -8,12 +8,15 @@ Learning 4.5 -> 70.5, GO, BORDERLINE.
 
 import importlib
 import importlib.util
+import os
 import sys
+import tempfile
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
 import httpx
+import yaml
 from gonogo_contracts import (
     SCORER_DIMENSIONS,
     ChallengeInput,
@@ -136,9 +139,11 @@ class FakeScouts:
     def __init__(self, kb: FakeKB) -> None:
         self.kb = kb
         self.calls = 0
+        self.requests: list[ScoutRequest] = []
 
     async def scout(self, req: ScoutRequest) -> ScoutResponse:
         self.calls += 1
+        self.requests.append(req)
         self.kb.scouted = True
         return ScoutResponse(pages_fetched=req.max_pages, cards_added=3, usage=Usage(cost_usd=0.05))
 
@@ -196,6 +201,17 @@ class FakeCritic:
         )
 
 
+def _spec_verdict_config() -> Path:
+    """config/verdict.yaml with the spec thresholds (T_go 70, floor 1.5): the workflow
+    tests expect the spec's worked example (70.5, BORDERLINE GO), not the Z28 tuning."""
+    data = yaml.safe_load((VERDICT_SRC.parents[2] / "config" / "verdict.yaml").read_text("utf-8"))
+    data["thresholds"] = {"T_go": 70, "T_no": 50, "floor": 1.5}
+    fd, name = tempfile.mkstemp(prefix="verdict-spec-", suffix=".yaml")
+    with os.fdopen(fd, "w", encoding="utf-8") as f:
+        yaml.safe_dump(data, f)
+    return Path(name)
+
+
 def real_verdict_engine() -> HttpVerdictEngine:
     """services/verdict's FastAPI app, imported under another package name (both
     services call their package `src`) and reached over HTTP in-process."""
@@ -209,7 +225,10 @@ def real_verdict_engine() -> HttpVerdictEngine:
         module = importlib.util.module_from_spec(spec)
         sys.modules["verdict_src"] = module
         spec.loader.exec_module(module)
-    app = importlib.import_module("verdict_src.main").create_app()
+    settings_cls = importlib.import_module("verdict_src.settings").Settings
+    app = importlib.import_module("verdict_src.main").create_app(
+        settings_cls(verdict_config=_spec_verdict_config())
+    )
     transport = httpx.ASGITransport(app=app)
     client = httpx.AsyncClient(transport=transport, timeout=10.0)
     return HttpVerdictEngine(HttpService("verdict", "http://verdict", client))

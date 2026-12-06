@@ -1,1 +1,4 @@
 pydantic
+httpx
+python-dotenv
+PyYAML

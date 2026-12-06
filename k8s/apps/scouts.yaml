@@ -1,0 +1,68 @@
+# M4 on-demand scouting for deep search; scheduled runs are the CronJobs in k8s/cronjobs.yaml. Reaches the internet only through tools.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: scouts
+  namespace: idea-validator
+  labels: { app: scouts, app.kubernetes.io/part-of: gonogo-agents }
+spec:
+  replicas: 1
+  revisionHistoryLimit: 5
+  selector:
+    matchLabels: { app: scouts }
+  strategy:
+    type: RollingUpdate
+    rollingUpdate: { maxUnavailable: 0, maxSurge: 1 }
+  template:
+    metadata:
+      labels: { app: scouts, app.kubernetes.io/part-of: gonogo-agents }
+    spec:
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        runAsGroup: 10001
+        seccompProfile: { type: RuntimeDefault }
+      containers:
+        - name: scouts
+          image: ghcr.io/zubairilyas1/gonogo-scouts:dev
+          imagePullPolicy: IfNotPresent
+          ports:
+            - { name: http, containerPort: 8000 }
+          env:
+            - { name: TOOLS_URL, value: "http://tools:8000" }
+            - { name: AGENTOPS_URL, value: "http://agentops:8000" }
+            - { name: KB_URL, value: "http://kb:8000" } # #121: scouted items go to kb POST /ingest
+            - { name: RAW_DIR, value: "/data/raw" }
+          readinessProbe:
+            httpGet: { path: /ready, port: http }
+            initialDelaySeconds: 7
+            periodSeconds: 10
+          livenessProbe:
+            httpGet: { path: /health, port: http }
+            initialDelaySeconds: 15
+            periodSeconds: 20
+          resources:
+            requests: { cpu: 50m, memory: 128Mi }
+            limits: { cpu: 500m, memory: 384Mi }
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: { drop: ["ALL"] }
+          volumeMounts:
+            - { name: tmp, mountPath: /tmp }
+            - { name: data, mountPath: /data }
+      volumes:
+        - { name: tmp, emptyDir: {} }
+        - { name: data, emptyDir: {} }
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: scouts
+  namespace: idea-validator
+  labels: { app: scouts, app.kubernetes.io/part-of: gonogo-agents }
+spec:
+  selector: { app: scouts }
+  ports:
+    - { name: http, port: 8000, targetPort: http }

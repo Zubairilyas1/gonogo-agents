@@ -1,0 +1,22 @@
+[build-system]
+requires = ["setuptools>=75", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "gonogo-ingest"
+version = "0.1.0"
+description = "Raw items to idea cards and chunks for gonogo-agents: shared by the ingestion job and kb"
+requires-python = ">=3.12"
+dependencies = ["gonogo-contracts", "pydantic>=2.9,<3", "sqlalchemy>=2.0"]
+
+[project.optional-dependencies]
+test = ["pytest>=8"]
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+
+[tool.setuptools.package-data]
+gonogo_ingest = ["py.typed"]

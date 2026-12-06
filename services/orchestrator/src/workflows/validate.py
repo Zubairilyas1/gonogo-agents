@@ -160,8 +160,10 @@ def build_validate(agents: Agents, settings: ValidateSettings | None = None) -> 
         """Scouts fetch fresh pages (M4 via M5), then search again."""
         idea = _idea(ctx)
         query = f"{idea.title}\n{idea.text}"[:2000]
+        # Scouts call keyword search APIs (GitHub, Hacker News), which return nothing for a
+        # paragraph; the title is the keyword query. The KB's embedding search gets it all.
         scouted = await agents.scouts.scout(
-            ScoutRequest(query=query, max_pages=cfg.deep_search_pages)
+            ScoutRequest(query=idea.title, max_pages=cfg.deep_search_pages)
         )
         await _charge(ctx, scouted.usage, pages=scouted.pages_fetched)
         found = (await agents.kb.search(SearchRequest(query=query, k=cfg.search_k))).items
@@ -265,11 +267,14 @@ def build_validate(agents: Agents, settings: ValidateSettings | None = None) -> 
             SkepticRequest(idea=_idea(ctx), verdict=first, evidence=evidence_items)
         )
         await _charge(ctx, skeptic.usage)
-        if not skeptic.objections:
+        # A challenge run (U9) adds the student's own objection; the critic judges it
+        # with the same evidence rule as the Skeptic's.
+        claims = list(skeptic.objections)
+        if ctx.start.challenge is not None:
+            claims.append(ctx.start.challenge)
+        if not claims:
             return {"verdict": first.model_dump(mode="json"), "judgements": []}
-        judged = await agents.critic.judge(
-            JudgeRequest(claims=skeptic.objections, evidence=evidence_items)
-        )
+        judged = await agents.critic.judge(JudgeRequest(claims=claims, evidence=evidence_items))
         await _charge(ctx, judged.usage)
         objections = [
             {"dimension": j.claim.dimension.value, "reason": j.claim.claim, "accepted": j.accepted}
@@ -304,7 +309,7 @@ def build_validate(agents: Agents, settings: ValidateSettings | None = None) -> 
     return Workflow(
         "validate",
         (
-            Step("intake", intake, retries=0),
+            Step("intake", intake, retries=0, timeout_s=cfg.call_timeout_s),
             Step(
                 "evidence",
                 evidence,

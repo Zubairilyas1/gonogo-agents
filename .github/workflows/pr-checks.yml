@@ -40,8 +40,8 @@ jobs:
       - name: mypy (per package)
         run: bash scripts/check.sh types
 
-  tests:
-    name: tests
+  package-tests:
+    name: Python package tests
     runs-on: ubuntu-latest
     timeout-minutes: 20
     services:
@@ -84,6 +84,23 @@ jobs:
       - name: pytest (per package)
         run: bash scripts/check.sh tests
 
+  # Preserve the required status name while running both suites in parallel.
+  # always() ensures a failed/skipped dependency produces a failed required check.
+  tests:
+    name: tests
+    needs: [package-tests, retrieval-gate]
+    if: ${{ always() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: require package tests and retrieval gate
+        env:
+          PACKAGE_TESTS_RESULT: ${{ needs.package-tests.result }}
+          RETRIEVAL_GATE_RESULT: ${{ needs.retrieval-gate.result }}
+        run: |
+          test "$PACKAGE_TESTS_RESULT" = success
+          test "$RETRIEVAL_GATE_RESULT" = success
+
   ui:
     name: ui (typecheck, tests, build)
     runs-on: ubuntu-latest
@@ -102,3 +119,55 @@ jobs:
       - run: npm run typecheck
       - run: npm test
       - run: npm run build
+
+  retrieval-gate:
+    name: retrieval gate (S14)
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    services:
+      kb-db:
+        image: pgvector/pgvector:0.8.0-pg16
+        env: { POSTGRES_USER: kb, POSTGRES_PASSWORD: kb, POSTGRES_DB: kb }
+        ports: ["5432:5432"]
+        options: --health-cmd "pg_isready -U kb" --health-interval 5s --health-retries 20
+    env:
+      KB_DATABASE_URL: postgresql+psycopg://kb:kb@localhost:5432/kb
+      KB_EVAL_DATABASE_URL: postgresql+psycopg://kb:kb@localhost:5432/kb
+      GH_TOKEN: ${{ github.token }}
+      MODEL_CACHE_DIR: /tmp/kb/models
+      OMP_NUM_THREADS: "2"
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ./.github/actions/setup
+      - name: restore the knowledge-base snapshot (public release asset)
+        run: |
+          gh release download kb-snapshot-2026-12-02 --repo "$GITHUB_REPOSITORY" \
+            -p "kb-snapshot-2026-12-02.tar.gz" -D /tmp/kb
+          cd jobs/ingestion && python -m src.snapshot import --file /tmp/kb/kb-snapshot-2026-12-02.tar.gz --cards-dir /tmp/kb/cards
+      - name: create tables and index the snapshot (real embeddings)
+        run: |
+          (cd services/kb && python -m alembic upgrade head)
+          mkdir -p /tmp/kb/raw && cd jobs/ingestion && python -m src.cli --raw-dir /tmp/kb/raw --cards-dir /tmp/kb/cards --run-id ci-gate
+      - name: gate against eval/retrieval/baseline.json
+        working-directory: services/kb
+        # The explicit CLI cannot skip when queries, baseline, models or the DB are missing.
+        run: |
+          python -m src.retrieval_gate --queries ../../eval/retrieval/queries.yaml \
+            --baseline ../../eval/retrieval/baseline.json
+      - name: verify the gate rejects a regression
+        working-directory: services/kb
+        run: |
+          negative_baseline="$RUNNER_TEMP/strict-retrieval-baseline.json"
+          report="$RUNNER_TEMP/strict-retrieval-report.txt"
+          python -c 'import json,sys; json.dump({"recall@5": 1.0, "mrr@10": 1.0}, open(sys.argv[1], "w"))' "$negative_baseline"
+          if python -m src.retrieval_gate --queries ../../eval/retrieval/queries.yaml \
+            --baseline "$negative_baseline" > "$report" 2>&1; then
+            cat "$report"
+            echo "Expected the stricter temporary baseline to fail" >&2
+            exit 1
+          else
+            gate_status=$?
+            cat "$report"
+            test "$gate_status" -eq 1
+            grep -q '^GATE FAILED ' "$report"
+          fi

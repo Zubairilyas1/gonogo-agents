@@ -97,6 +97,40 @@ class TopicOutput(BaseModel):
 # is not an idea and must not be blocked as off-topic.
 TOPIC_FIELDS = frozenset({"idea", "niche"})
 
+# A niche only picks which knowledge-base gaps discover uses, and one that matches
+# nothing just falls back, so a short plain one ("chat apps", "edtech for students") is
+# allowed without the model: the small dev model blocked such niches as off-topic.
+# Questions and requests typed into the niche box still get the model check.
+NICHE_MAX_WORDS = 6
+_REQUEST_START = re.compile(
+    r"^(what|how|why|who|when|where|which|write|explain|solve|tell|give|show|list|"
+    r"translate|summari[sz]e|calculate|can|could|is|are|do|does|please)\b",
+    re.IGNORECASE,
+)
+
+
+# The small dev model blocked real student product ideas as "homework" (6 of 44 labelled
+# ideas, e.g. "Lab report formatter: a web tool that checks lab reports"); a better prompt
+# moved the mistakes around instead of removing them. So when the model says off-topic
+# but the text names something to build and is not phrased as a request, it is allowed.
+# Requests ("write my essay", "solve this", "what is ...") are still blocked.
+_PRODUCT_WORDS = re.compile(
+    r"\b(app|apps|application|tool|tools|platform|service|website|site|web|portal|system|"
+    r"extension|plugin|bot|chatbot|marketplace|tracker|finder|planner|dashboard|api|saas|"
+    r"software|checker|generator|formatter|assistant|alerts?|queue|log)\b",
+    re.IGNORECASE,
+)
+
+
+def describes_product(text: str) -> bool:
+    return bool(_PRODUCT_WORDS.search(text)) and not _REQUEST_START.match(text.lstrip())
+
+
+def plain_niche(text: str) -> bool:
+    return (
+        len(text.split()) <= NICHE_MAX_WORDS and "?" not in text and not _REQUEST_START.match(text)
+    )
+
 
 class InputRail:
     def __init__(
@@ -123,11 +157,13 @@ class InputRail:
         if injection:
             self.metrics.blocked.labels("rail", injection.code).inc()
             return RailResponse(allowed=False, reason=f"prompt injection: {injection.reason}")
+        if req.field == "niche" and plain_niche(text):
+            return RailResponse(allowed=True)
         if self.topic_check and req.field in TOPIC_FIELDS:
             topic = await self.llm.complete_json(
                 self.prompt.system, render_data({"field": req.field, "text": text}), TopicOutput
             )
-            if not topic.value.on_topic:
+            if not topic.value.on_topic and not describes_product(text):
                 self.metrics.rejected.labels(req.field, "off_topic").inc()
                 return RailResponse(
                     allowed=False,

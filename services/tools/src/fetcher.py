@@ -137,7 +137,9 @@ class Fetcher:
         if self.cache is not None:
             cached = await self.cache.get(req.method, str(url))
             if cached is not None:
-                return self._response(req, cached, attempts=0, latency_ms=0.0, from_cache=True)
+                return await self._response(
+                    req, cached, attempts=0, latency_ms=0.0, from_cache=True
+                )
         self.budget.check(req.run_id)
         if not await self.robots.allowed(host, str(url), self.config.user_agent):
             raise FetchRefused("robots_disallowed", 403, f"robots.txt of {host} disallows {url}")
@@ -145,10 +147,6 @@ class Fetcher:
 
         start = time.perf_counter()
         response, attempts = await self._send(req.method, url, host)
-        if len(response.content) > self.config.max_body_bytes:
-            raise FetchRefused(
-                "upstream_failed", 502, f"response larger than {self.config.max_body_bytes} bytes"
-            )
 
         page = CachedPage(
             url=str(response.url),
@@ -160,9 +158,9 @@ class Fetcher:
         if self.cache is not None:
             await self.cache.set(req.method, str(url), page)
         latency_ms = round((time.perf_counter() - start) * 1000, 3)
-        return self._response(req, page, attempts, latency_ms, from_cache=False)
+        return await self._response(req, page, attempts, latency_ms, from_cache=False)
 
-    def _response(
+    async def _response(
         self,
         req: FetchRequest,
         page: CachedPage,
@@ -172,7 +170,8 @@ class Fetcher:
     ) -> FetchResponse:
         pages_used = self.budget.used(req.run_id)
         # Sanitised on every answer, cached or not, so improved rules apply to old pages too.
-        cleaned = sanitise(page.text, page.content_type)
+        # In a worker thread: a huge page must not block the event loop (#108).
+        cleaned = await asyncio.to_thread(sanitise, page.text, page.content_type)
         for flag in cleaned.flags:
             self.metrics.blocked_injections.labels(flag).inc()
         return FetchResponse(
@@ -209,7 +208,13 @@ class Fetcher:
             await self.limiter.acquire(host, self._sleep)
             retry_after: float | None = None
             try:
-                response = await self.client.request(method, url, headers=headers)
+                # A total deadline per attempt: httpx's timeout is per read, so a server
+                # sending one byte every few seconds could hold a fetch open forever (#108).
+                response = await asyncio.wait_for(
+                    self._request_capped(method, url, headers), timeout=self.config.timeout_s
+                )
+            except TimeoutError:
+                problem = f"no complete answer within {self.config.timeout_s} s"
             except httpx.TransportError as exc:  # timeouts, refused connections, resets
                 problem = f"{type(exc).__name__}: {exc}"
             except httpx.HTTPError as exc:  # e.g. too many redirects: retrying will not help
@@ -226,6 +231,29 @@ class Fetcher:
             502,
             f"{host} failed after {rules.max_attempts} attempts: {problem}",
             attempts=rules.max_attempts,
+        )
+
+    async def _request_capped(
+        self, method: str, url: httpx.URL, headers: dict[str, str]
+    ) -> httpx.Response:
+        """Stream the body and stop at max_body_bytes, instead of downloading it all first."""
+        limit = self.config.max_body_bytes
+        async with self.client.stream(method, url, headers=headers) as response:
+            declared = response.headers.get("content-length", "")
+            if declared.isdigit() and int(declared) > limit:
+                raise FetchRefused("upstream_failed", 502, f"response larger than {limit} bytes")
+            body = bytearray()
+            async for chunk in response.aiter_bytes():
+                body.extend(chunk)
+                if len(body) > limit:
+                    raise FetchRefused(
+                        "upstream_failed", 502, f"response larger than {limit} bytes"
+                    )
+        return httpx.Response(
+            response.status_code,
+            headers=response.headers,
+            content=bytes(body),
+            request=response.request,
         )
 
     async def aclose(self) -> None:

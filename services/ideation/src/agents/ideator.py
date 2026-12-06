@@ -10,23 +10,34 @@ Rejected ideas are logged with the reason.
 import hashlib
 import logging
 import re
+from typing import Any
 
 from gonogo_contracts import MAX_IDEA_TEXT, IdeaCandidate, IdeateRequest, IdeateResponse
 from gonogo_llm import LLMClient
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, ConfigDict, Field
 
 from ..prompts import Prompt, dump, render_data, usage_of
 
 logger = logging.getLogger(__name__)
 
 
+def _require_citations(schema: dict[str, Any]) -> None:
+    schema["required"] = [*schema.get("required", []), "gap_ids", "evidence_ids"]
+
+
 class ProposedIdea(BaseModel):
     """What the model must return for one idea (validated by libs/llm)."""
 
+    # The JSON Schema goes to the model server as response_format. With optional lists a
+    # small model (qwen2.5:3b on kind) returned [] for every idea and all were rejected,
+    # so the schema demands at least one citation. Parsing stays lenient: an idea without
+    # one is still rejected alone (in Ideator._rejection), not the whole reply.
+    model_config = ConfigDict(json_schema_extra=_require_citations)
+
     title: str = Field(min_length=1, max_length=200)
     text: str = Field(min_length=1, max_length=MAX_IDEA_TEXT)
-    gap_ids: list[str] = Field(default_factory=list)
-    evidence_ids: list[str] = Field(default_factory=list)
+    gap_ids: list[str] = Field(default_factory=list, json_schema_extra={"minItems": 1})
+    evidence_ids: list[str] = Field(default_factory=list, json_schema_extra={"minItems": 1})
     estimated_hours: float = Field(ge=0)
     skills_needed: list[str] = Field(default_factory=list)
 

@@ -135,3 +135,11 @@ without a token; with Hacker News, **1,543 raw items from 3 sources**.
 ```bash
 cd services/scouts && python -m pytest   # fake tool layer, no network
 ```
+
+## On-demand results are searchable at once (#121)
+
+With `KB_URL` set (e.g. `http://kb:8000`), `POST /scout` writes its raw file as before and
+then sends the new items to kb `POST /ingest`; `cards_added` in the answer is kb's count of
+new searchable cards. If kb cannot be reached the scout still succeeds, the raw file is
+picked up by the next scheduled ingestion, and `cards_added` is 0. Without `KB_URL` (local
+development) `cards_added` counts raw items.

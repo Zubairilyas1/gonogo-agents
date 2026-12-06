@@ -1,0 +1,93 @@
+# M13 traces, prompt/rubric registry, metrics, evaluation. Uses its own database 'agentops' on the postgres StatefulSet; the init container creates it once.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: agentops
+  namespace: idea-validator
+  labels: { app: agentops, app.kubernetes.io/part-of: gonogo-agents }
+spec:
+  replicas: 1
+  revisionHistoryLimit: 5
+  selector:
+    matchLabels: { app: agentops }
+  strategy:
+    type: RollingUpdate
+    rollingUpdate: { maxUnavailable: 0, maxSurge: 1 }
+  template:
+    metadata:
+      labels: { app: agentops, app.kubernetes.io/part-of: gonogo-agents }
+      # Prometheus (k8s/observability) scrapes every pod with these annotations.
+      annotations: { prometheus.io/scrape: "true", prometheus.io/port: "8000", prometheus.io/path: /metrics }
+    spec:
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        runAsGroup: 10001
+        seccompProfile: { type: RuntimeDefault }
+      initContainers:
+        - name: create-db
+          image: postgres:16.6
+          command:
+            - sh
+            - -c
+            - >-
+              until pg_isready -h postgres -U "$PGUSER"; do sleep 2; done;
+              psql -h postgres -d gonogo -tAc "SELECT 1 FROM pg_database WHERE datname='agentops'"
+              | grep -q 1 || createdb -h postgres agentops
+          env:
+            - name: PGUSER
+              valueFrom: { secretKeyRef: { name: gonogo-secrets, key: POSTGRES_USER } }
+            - name: PGPASSWORD
+              valueFrom: { secretKeyRef: { name: gonogo-secrets, key: POSTGRES_PASSWORD } }
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: { drop: ["ALL"] }
+      containers:
+        - name: agentops
+          image: ghcr.io/zubairilyas1/gonogo-agentops:dev
+          imagePullPolicy: IfNotPresent
+          ports:
+            - { name: http, containerPort: 8000 }
+          env:
+            - { name: POSTGRES_HOST, value: "postgres" }
+            - { name: POSTGRES_DB, value: "agentops" }
+            - name: POSTGRES_USER
+              valueFrom: { secretKeyRef: { name: gonogo-secrets, key: POSTGRES_USER } }
+            - name: POSTGRES_PASSWORD
+              valueFrom: { secretKeyRef: { name: gonogo-secrets, key: POSTGRES_PASSWORD } }
+            - { name: TRACES_DIR, value: "/data/traces" }
+            - { name: RESULTS_DIR, value: "/data/results" }
+          readinessProbe:
+            httpGet: { path: /ready, port: http }
+            initialDelaySeconds: 10
+            periodSeconds: 10
+          livenessProbe:
+            httpGet: { path: /health, port: http }
+            initialDelaySeconds: 20
+            periodSeconds: 20
+          resources:
+            requests: { cpu: 100m, memory: 192Mi }
+            limits: { cpu: "1", memory: 512Mi }
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: { drop: ["ALL"] }
+          volumeMounts:
+            - { name: tmp, mountPath: /tmp }
+            - { name: data, mountPath: /data }
+      volumes:
+        - { name: tmp, emptyDir: {} }
+        - { name: data, emptyDir: {} }
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: agentops
+  namespace: idea-validator
+  labels: { app: agentops, app.kubernetes.io/part-of: gonogo-agents }
+spec:
+  selector: { app: agentops }
+  ports:
+    - { name: http, port: 8000, targetPort: http }

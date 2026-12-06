@@ -79,3 +79,50 @@ def test_missing_jwt_secret_refused(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.delenv("JWT_SECRET", raising=False)
     with pytest.raises(ValidationError, match="jwt_secret"):
         Settings(_env_file=None)  # type: ignore[call-arg]
+
+
+def test_concurrent_hashes_are_capped(monkeypatch: pytest.MonkeyPatch) -> None:
+    """A burst of logins never runs more than MAX_CONCURRENT_HASHES argon2 hashes at once."""
+    import threading
+    import time
+    from concurrent.futures import ThreadPoolExecutor
+
+    from src import security
+
+    lock = threading.Lock()
+    running = peak = 0
+    real = security._hasher
+
+    class SlowHasher:  # PasswordHasher uses __slots__, so wrap it instead of patching
+        def verify(self, password_hash: str, password: str) -> bool:
+            return real.verify(password_hash, password)
+
+        def hash(self, password: str) -> str:
+            return slow_hash(password)
+
+    def slow_hash(password: str) -> str:
+        nonlocal running, peak
+        with lock:
+            running += 1
+            peak = max(peak, running)
+        time.sleep(0.05)
+        with lock:
+            running -= 1
+        return real.hash(password)
+
+    monkeypatch.setattr(security, "_hasher", SlowHasher())
+    with ThreadPoolExecutor(max_workers=10) as pool:
+        hashes = list(pool.map(security.hash_password, ["pw"] * 10))
+    assert peak == security.MAX_CONCURRENT_HASHES
+    assert all(security.verify_password("pw", h) for h in hashes)
+
+
+def test_db_session_commits_before_the_response_is_sent() -> None:
+    # Default ("request") scope runs the commit after the response is out: login right
+    # after register could then hit the other replica before the user row is committed.
+    from typing import get_args
+
+    from src.deps import SessionDep
+
+    depends = get_args(SessionDep)[1]
+    assert depends.scope == "function"

@@ -15,6 +15,7 @@ from src.build_dataset import (
     coverage,
     in_test_split,
     main,
+    passages,
     split,
     to_chat,
 )
@@ -124,3 +125,67 @@ def test_cards_without_niche_tags_get_similar_cards_as_evidence() -> None:
     ]
     [first, *_] = build_examples(untagged)
     assert [e.evidence_id for e in first.evidence][:2] == ["card_a#c0", "card_b#c0"]
+
+
+# --- #107: no leakage into training ------------------------------------------------------
+
+
+def test_missing_verdict_set_fails_unless_explicitly_skipped(tmp_path: Path) -> None:
+    cards = tmp_path / "cards.jsonl"
+    cards.write_text("\n".join(c.model_dump_json() for c in CARDS) + "\n", encoding="utf-8")
+    out = tmp_path / "examples.jsonl"
+    missing = ["build", "--cards", str(cards), "--verdict-set", str(tmp_path / "none.jsonl"),
+               "--out", str(out)]  # fmt: skip
+    assert main(missing) == 2 and not out.exists()
+    assert main([*missing, "--no-verdict-set"]) == 0
+
+
+def test_reworded_verdict_set_idea_is_excluded_and_never_evidence() -> None:
+    eval_card = Card(id="card_evalidea0000", name="LectureSync", source="yc",
+                     problem="students lose lecture notes between laptop and phone",
+                     summary="syncs lecture notes", niche_tags=["education"],
+                     text="LectureSync syncs lecture notes " * 10)  # fmt: skip
+    reworded = "Note sync: lecture notes students lose between phone and laptop, synced"
+    examples = build_examples([*CARDS, eval_card], verdict_set=[reworded])
+    assert "card_evalidea0000" not in {e.idea_id for e in examples}
+    cited = {p.evidence_id.split("#")[0] for e in examples for p in e.evidence}
+    assert "card_evalidea0000" not in cited
+
+
+def test_checked_ideas_are_the_test_set_and_never_leak_into_train() -> None:
+    examples = build_examples(CARDS)
+    checked_idea = examples[0].idea_id
+    labelled = []
+    for e in examples:
+        ids = [p.evidence_id for p in e.evidence]
+        label = Label(score=3, confidence=0.6, evidence_ids=ids, reason="r")
+        labelled.append(e.model_copy(update={"label": label,
+                                             "checked": e.idea_id == checked_idea}))  # fmt: skip
+    train, test = split(labelled)
+    assert {e.idea_id for e in test} == {checked_idea}
+    for e in train:
+        assert all(not p.evidence_id.startswith(checked_idea) for p in e.evidence)
+        assert e.label is not None
+        assert all(not i.startswith(checked_idea) for i in e.label.evidence_ids)
+
+
+def test_passages_splits_long_cards_into_indexed_chunks() -> None:
+    long_card = Card(
+        id="card_long00000001",
+        name="LongCard",
+        source="hackernews",
+        text=" ".join(f"word{i}" for i in range(150)),
+    )
+    chunks = passages(long_card, max_chunks=3)
+    assert [c.evidence_id for c in chunks] == [
+        "card_long00000001#c0",
+        "card_long00000001#c1",
+        "card_long00000001#c2",
+    ]
+    assert len(chunks[0].quote.split()) == 60
+    assert len(chunks[1].quote.split()) == 60
+    assert len(chunks[2].quote.split()) == 30
+    built = build_examples(
+        [long_card], max_card_chunks=3, dimension_for=lambda _c, _n: Dimension.FEASIBILITY
+    )
+    assert [e.evidence_id for e in built[0].evidence] == [c.evidence_id for c in chunks]

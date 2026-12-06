@@ -1,0 +1,67 @@
+# M6 knowledge base: idea cards, chunks and vectors (Postgres + pgvector).
+apiVersion: v1
+kind: Service
+metadata:
+  name: kb-db
+  namespace: idea-validator
+  labels: { app: kb-db, app.kubernetes.io/part-of: gonogo-agents }
+spec:
+  clusterIP: None
+  selector: { app: kb-db }
+  ports:
+    - { name: postgres, port: 5432, targetPort: postgres }
+---
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: kb-db
+  namespace: idea-validator
+  labels: { app: kb-db, app.kubernetes.io/part-of: gonogo-agents }
+spec:
+  serviceName: kb-db
+  replicas: 1
+  selector:
+    matchLabels: { app: kb-db }
+  template:
+    metadata:
+      labels: { app: kb-db, app.kubernetes.io/part-of: gonogo-agents }
+    spec:
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 999
+        runAsGroup: 999
+        fsGroup: 999
+        seccompProfile: { type: RuntimeDefault }
+      containers:
+        - name: kb-db
+          image: pgvector/pgvector:0.8.0-pg16
+          ports:
+            - { name: postgres, containerPort: 5432 }
+          env:
+            - { name: POSTGRES_DB, value: kb }
+            - name: POSTGRES_USER
+              valueFrom: { secretKeyRef: { name: gonogo-secrets, key: KB_POSTGRES_USER } }
+            - name: POSTGRES_PASSWORD
+              valueFrom: { secretKeyRef: { name: gonogo-secrets, key: KB_POSTGRES_PASSWORD } }
+            - { name: PGDATA, value: /var/lib/postgresql/data/pgdata }
+          readinessProbe:
+            exec: { command: ["sh", "-c", 'pg_isready -U "$POSTGRES_USER" -d kb'] }
+            periodSeconds: 10
+          livenessProbe:
+            exec: { command: ["sh", "-c", 'pg_isready -U "$POSTGRES_USER" -d kb'] }
+            initialDelaySeconds: 30
+            periodSeconds: 20
+          resources:
+            requests: { cpu: 100m, memory: 256Mi }
+            limits: { cpu: "1", memory: 1Gi } # vector indexes need more memory
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities: { drop: ["ALL"] }
+          volumeMounts:
+            - { name: data, mountPath: /var/lib/postgresql/data }
+  volumeClaimTemplates:
+    - metadata: { name: data }
+      spec:
+        accessModes: ["ReadWriteOnce"]
+        resources: { requests: { storage: 2Gi } }

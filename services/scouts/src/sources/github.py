@@ -17,7 +17,7 @@ from typing import Any
 
 from ..raw import Kind, RawItem
 from ..tools_client import ToolsClient, ToolsError
-from .hackernews import BudgetUsedUp, ScoutReport
+from .hackernews import BAD_SHAPE, BudgetUsedUp, ScoutReport, logger, tolerant
 
 SOURCE = "github"
 SEARCH_REPOS = "https://api.github.com/search/repositories"
@@ -69,6 +69,9 @@ class GithubScout:
             await self._feature_requests(repos)
         except BudgetUsedUp:
             self.report.stopped_by_budget = True
+        except BAD_SHAPE as exc:  # a whole listing in an odd shape: keep what we have
+            self.report.failed += 1
+            logger.warning("scout stopped early, unexpected data: %s", exc)
         return self.report
 
     async def search(
@@ -86,6 +89,9 @@ class GithubScout:
                 self._repo(repo, flags)
         except BudgetUsedUp:
             self.report.stopped_by_budget = True
+        except BAD_SHAPE as exc:  # a whole listing in an odd shape: keep what we have
+            self.report.failed += 1
+            logger.warning("scout stopped early, unexpected data: %s", exc)
         return self.report
 
     async def _get(self, url: str, params: dict[str, str | int]) -> tuple[Any, list[str]]:
@@ -113,6 +119,7 @@ class GithubScout:
                     found[repo["full_name"]] = int(repo.get("stargazers_count") or 0)
         return sorted(found, key=lambda name: (-found[name], name))
 
+    @tolerant
     def _repo(self, repo: dict[str, Any], flags: list[str]) -> bool:
         """One repository as a raw item; False for forks and archived ones."""
         if repo.get("fork") or repo.get("archived"):
@@ -151,6 +158,7 @@ class GithubScout:
             for issue in (page or {}).get("items", []):
                 self._issue(issue, flags)
 
+    @tolerant
     def _issue(self, issue: dict[str, Any], flags: list[str]) -> None:
         repo = "/".join(str(issue.get("repository_url", "")).rsplit("/", 2)[-2:])
         labels = [str(label.get("name", "")) for label in issue.get("labels") or []]

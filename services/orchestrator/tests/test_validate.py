@@ -98,6 +98,7 @@ async def test_thin_evidence_asks_before_deep_search_then_uses_it() -> None:
     record = await runner.run(record, workflow)
     assert record.status.state == RunState.DONE, record.status.error
     assert scouts.calls == 1
+    assert scouts.requests[0].query == "Study planner"  # keywords, not the paragraph
     assert len(record.outputs["deep_search"]) == 5
     assert _verdict(record).gates.evidence.value == "pass"
 
@@ -258,3 +259,42 @@ async def test_idea_text_goes_through_the_rail_as_an_idea() -> None:
     assert isinstance(critic, FakeCritic)
     assert critic.railed[0].field == "idea"
     assert critic.railed[0].text.startswith("Study planner\n")
+
+
+def challenge_record() -> RunRecord:
+    """A challenge run (U9): validate input plus the student's objection."""
+    record = validate_record("run_ch")
+    record.start = record.start.model_copy(
+        update={"kind": RunKind.CHALLENGE, "challenge": OBJECTION}
+    )
+    return record
+
+
+async def test_challenge_run_judges_the_students_objection() -> None:
+    bundle, *_ = agents(objections=[], accept=True)  # the Skeptic raises nothing
+    runner, *_ = make_runner()
+    record = await runner.run(challenge_record(), build_validate(bundle))
+    assert record.status.state == RunState.DONE
+    challenge: list[dict[str, Any]] = record.status.result["challenge"]  # type: ignore[index]
+    assert [c["claim"]["claim"] for c in challenge] == [OBJECTION.claim]
+    # Accepted: feasibility 4.0 -> 3.5, 70.5 -> 68.0 (the same rule as a Skeptic objection).
+    assert _verdict(record).score == 68.0
+
+
+def test_challenge_runs_use_the_validate_workflow() -> None:
+    from src.main import default_workflows
+    from src.settings import Settings
+
+    flows = default_workflows(Settings())
+    assert flows[RunKind.CHALLENGE] is flows[RunKind.VALIDATE]
+
+
+def test_call_timeout_covers_the_input_rail_step() -> None:
+    # On one local GPU the rail call can take longer than the engine's 30 s default.
+    from src.engine.workflow import Step
+    from src.workflows.validate import ValidateSettings
+
+    bundle, *_ = agents()
+    workflow = build_validate(bundle, ValidateSettings(call_timeout_s=300))
+    [intake] = [n for n in workflow.nodes if isinstance(n, Step) and n.name == "intake"]
+    assert intake.timeout_s == 300

@@ -1,0 +1,12 @@
+{
+  "schema_version": 1,
+  "file": "scorer-q4_k_m.gguf",
+  "sha256": "1e6713c339556d37b99b80b24d2f65ccc4725ca8e89bfc86c2a6533c9694572b",
+  "size_bytes": 986047872,
+  "quantization": "Q4_K_M",
+  "llama_cpp_revision": "9c7185dd28416cf67f5e3b268381f311b5e3da56",
+  "base_model": "Qwen/Qwen2.5-1.5B-Instruct",
+  "base_revision": "989aa7980e4cf806f80c7fef2b1adb7bc71aa306",
+  "training_manifest_sha256": "05a72ebd7cabf4ee7f3cbb9028ec23c40b68a917e7522b966c4dd3fbb97f39ae",
+  "published_url": null
+}

@@ -14,7 +14,7 @@ listed here. Update the status column as items land.
 | Verdict design: tuning results, before/after confusion matrix | Z28: `eval/labelled/verdicts.jsonl` + harness (S28) | waiting: Sami's labels, then the eval run; needs #123 fixed so scorers do not abstain |
 | Verdict design: one worked example | description Section 5 example (70.5 → GO, stability 69.87, what-if 73.5); reproduced by `services/verdict` tests | done (cite the test) |
 | Knowledge base: sources, card counts, retrieval results | `docs/report/knowledge-base.md` (S35) | done; add the cluster run (1,610 raw items → 1,547 cards, 1,678 chunks) |
-| Fine-tuning: data, settings, comparison table, one case where it did not help | S21-S24 | S21: 60 human references complete; local Ollama training labels and coverage pending; S22-S24 pending (Sami) |
+| Fine-tuning: data, settings, comparison table, one case where it did not help | S21-S24 (`report.html` Section 5) | done (S35): measured S22 run, S23 CPU serving, S24 comparison, failure case, weak risk/competition, unmeasured feasibility/learning, local-only deviations |
 | AgenticOps results | `docs/report/agentops.md` (S35) | done; add one trace and the dashboard from a cluster run |
 | Platform: pipeline, Kubernetes design, measured requests and limits | `docs/report/platform.md`, `docs/measurements.md`, `docs/deploy.md` | done (measurements in PR after #124) |
 | Orchestrator, agents, guardrails | `docs/report/orchestration.md` | done |
@@ -39,7 +39,7 @@ listed here. Update the status column as items land.
 | 13 | Interface: INSUFFICIENT EVIDENCE | | can take now (empty-evidence idea) |
 | 14 | A trace, the dashboard and a drift report | | agentops is deployed; Grafana not yet |
 | 15 | The retrieval result | | `eval/retrieval` gate output (S14) |
-| 16 | The fine-tuning comparison | | after S24 |
+| 16 | The fine-tuning comparison | `docs/screenshots/report/40-finetune-comparison-results.png`, `41-scorer-model-release.png` | done |
 
 Extra: the live 3D agent network during a run (`docs/screenshots/ui-live-agent-network.jpg`) and a finished discover run (`docs/screenshots/ui-discover-run-finished.jpg`).
 

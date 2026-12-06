@@ -82,6 +82,46 @@ model callers to reach it; do not deploy or change policies as a side effect of
 building the image. Model/init resource limits are initial estimates, not measured
 S22 performance. The optional manifests are schema-checked in CI.
 
+## Kind cluster run with a pre-staged model (2026-12-06)
+
+Pod internet egress stays blocked (only `app=tools` may leave the namespace), so the
+model is pre-staged on the node instead of downloaded. `k8s/scorer-kind-prestaged`
+mounts `/var/local/gonogo-models` read-only in place of the download `emptyDir` and pins
+the pod to `gonogo-worker`. The init container still verifies the GGUF signature and the
+`scorer-model` SHA256, and refuses to start on a mismatch. The base manifests and
+NetworkPolicies are unchanged.
+
+```bash
+kind create cluster --config k8s/kind/cluster.yaml          # kind v0.33.0, then Calico v3.28.2
+docker build -f services/scorer/Dockerfile -t gonogo-scorer:<commit> . && kind load docker-image gonogo-scorer:<commit> --name gonogo
+docker exec gonogo-worker mkdir -p /var/local/gonogo-models
+docker cp scorer-q4_k_m.gguf gonogo-worker:/var/local/gonogo-models/scorer.gguf   # the scorer-s22-v1 asset
+kubectl --context kind-gonogo apply -f k8s/base/namespace.yaml -f k8s/netpol/egress.yaml
+kubectl --context kind-gonogo apply -k k8s/scorer-kind-prestaged
+```
+
+Measured on a 2-node kind cluster (Kubernetes v1.37.0, Calico enforcing the repo policies),
+laptop with 4 CPUs and 4 GB for Docker:
+
+- Rollout complete with the pod `2/2` Running and 0 restarts. The init log reads `GGUF verified and ready.`
+  (no download). `sha256sum /models/scorer.gguf` inside the llama container gives `1e6713c3…572b`.
+- Through the `scorer` Service, `/health` and `/ready` both return 200 (`scorer-lora`). Real `/score` on the same three S21
+  training examples gave 2 / 3 / 4, identical to the local run, in 21.8–33.7 s with the manifest's
+  2 llama threads. Empty evidence abstained in 40 ms.
+- Peak memory (cgroup `memory.peak`): llama 1.46 GiB (request 2Gi, limit 3Gi) and API 92 MiB
+  (request 128Mi, limit 256Mi).
+- Egress check from the scorer pod: an HTTPS request to github.com timed out, so the NetworkPolicy
+  still blocks the internet. The model came from pre-staging.
+
+Not covered by this run:
+
+- A full application run. The other 12 services and datastores do not fit on this laptop, so
+  that check belongs on the integration cluster.
+- Rollback. It was documented but not executed here. `kubectl delete -k k8s/scorer-kind-prestaged`
+  removes the trained scorer and its `scorer` Service. `scripts/kind_local_llm.sh` then recreates
+  the development stand-in, a selectorless `scorer` Service with the `scorer-local` EndpointSlice.
+  Delete the S23 Service first, because both use the name `scorer`.
+
 ## Finish S23
 
 After the S22 artifact is available, run the actual container/sidecar on CPU,

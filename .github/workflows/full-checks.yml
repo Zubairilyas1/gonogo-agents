@@ -71,3 +71,5 @@ jobs:
         run: |
           kubectl kustomize k8s/scorer | docker run -i --rm "$KUBECONFORM_IMAGE" \
             -strict -summary -kubernetes-version "$K8S_VERSION" -
+          kubectl kustomize k8s/scorer-kind-prestaged | docker run -i --rm "$KUBECONFORM_IMAGE" \
+            -strict -summary -kubernetes-version "$K8S_VERSION" -

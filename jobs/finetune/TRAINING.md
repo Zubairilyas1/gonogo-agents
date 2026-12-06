@@ -1,7 +1,7 @@
 # S22 training and export
 
 Status: **real training run, merge and Q4_K_M GGUF export completed on 2026-12-06**
-(measured results below). The GGUF is not yet published; S23/S24 still need it.
+(measured results below). The GGUF is published as pre-release `scorer-s22-v1`.
 This pipeline makes no paid API calls and does not start paid compute or upload anything.
 
 ## Data and settings
@@ -91,7 +91,7 @@ Run of 2026-12-06. Its manifests are copied unchanged into `results/s22/`.
 | Validation loss per epoch | 0.3493 (1), **0.3370 (2)**, 0.3478 (3) |
 | Selected checkpoint | `checkpoint-54` (epoch 2, lowest validation loss; validation token accuracy 0.896). This adapter was merged and exported. |
 | Final GGUF SHA256 and size | `scorer-q4_k_m.gguf`, Q4_K_M, llama.cpp `9c7185d`: SHA256 `1e6713c339556d37b99b80b24d2f65ccc4725ca8e89bfc86c2a6533c9694572b`, 986,047,872 bytes |
-| Download URL | _not published yet_ (`published_url: null`). Weights are never committed to Git. |
+| Download URL | Pre-release `scorer-s22-v1`: https://github.com/Zubairilyas1/gonogo-agents/releases/download/scorer-s22-v1/scorer-q4_k_m.gguf (GitHub's asset digest matches the SHA256 above; `model-manifest.json` is attached). Its `published_url` stays null because the manifest is linked by hash and was not rewritten. Weights are never committed to Git. |
 
 Validation loss rose slightly in epoch 3 while training loss kept falling. That is
 early overfitting on this small set, which is why the epoch-2 checkpoint was

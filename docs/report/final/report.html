@@ -330,7 +330,7 @@
 <p>Validation loss rose slightly in epoch 3 while training loss kept falling (0.397 to 0.148), a sign of early overfitting, so the epoch-2 checkpoint was exported. The 60 human test examples were never used for training or checkpoint selection. Full manifest: <a href="https://github.com/Zubairilyas1/gonogo-agents/blob/dev/jobs/finetune/results/s22/training-run.json"><span class="mono">jobs/finetune/results/s22/training-run.json</span></a>.</p>
 
 <h2>5.3 Serving (S23, <a href="https://github.com/Zubairilyas1/gonogo-agents/pull/172">#172</a>)</h2>
-<p>The <span class="mono">scorer</span> service runs the GGUF on a llama.cpp CPU sidecar behind <span class="mono">/score</span> and the OpenAI-compatible endpoint the validators already use. Measured locally (4 CPU threads): <span class="mono">/health</span> and <span class="mono">/ready</span> 200; schema-valid answers citing only supplied ids; <b>21.3-23.5 s per score</b>; model peak memory <b>1.86 GiB</b>; invalid output gets one retry, then HTTP 503 (no paid fallback). That run also found a real bug: the first <span class="mono">/score</span> prompt differed from the training prompt and the model abstained on every sample. <span class="mono">/score</span> now sends exactly the training prompt, and a test guards it.</p>
+<p>The <span class="mono">scorer</span> service runs the GGUF on a llama.cpp CPU sidecar behind <span class="mono">/score</span> and the OpenAI-compatible endpoint the validators already use. Measured locally (4 CPU threads): <span class="mono">/health</span> and <span class="mono">/ready</span> 200; schema-valid answers citing only supplied ids; <b>21.3-23.5 s per score</b>; model peak memory <b>1.86 GiB</b>; invalid output gets one retry, then HTTP 503 (no paid fallback). That run also found a real bug: the first <span class="mono">/score</span> prompt differed from the training prompt and the model abstained on every sample. <span class="mono">/score</span> now sends exactly the training prompt, and a test guards it. On the project kind cluster (Calico enforcing the unchanged NetworkPolicies) the GGUF was pre-staged on the node instead of downloaded, because scorer pods have no internet egress: the init container verified the checksum, <span class="mono">/ready</span> returned 200, real scores matched the local run, peak memory was <b>1.46 GiB</b> for llama and 92 MiB for the API, and a request from the pod to the internet was still blocked.</p>
 
 <h2>5.4 Comparison on the 60 human references (S24, <a href="https://github.com/Zubairilyas1/gonogo-agents/pull/171">#171</a>)</h2>
 <table class="small">
@@ -423,8 +423,8 @@
 <ul>
   <li>The local-only choices were our decision to avoid paid services; they are deviations, not instructor-approved changes.</li>
   <li><b>Feasibility and learning have no human test references</b> (they need a student profile, which the 60 human examples lack), and risk and competition are weak, so we do not claim reliable accuracy on all six dimensions.</li>
-  <li>The validators (M9) ask for grouped scores plus fields such as estimated hours, while the model was trained on one dimension at a time; the full application run with the trained scorer on the cluster is still being verified, and until it passes the stand-in model of Section 1 stays in service.</li>
-  <li>Base and fine-tuned ran on CPU; CPU latency (8-23 s per score) makes a full Validate run slower than with the GPU stand-in.</li>
+  <li>The validators (M9) ask for grouped scores plus fields such as estimated hours, while the model was trained on one dimension at a time; the trained scorer is deployed and verified on the kind cluster, but a full application run with it has not been done yet, and until it passes the stand-in model of Section 1 stays in service.</li>
+  <li>Base and fine-tuned ran on CPU; CPU latency (8-34 s per score; 34 s with the cluster manifest's 2 threads) makes a full Validate run slower than with the GPU stand-in.</li>
 </ul>
 </div>
 
@@ -478,7 +478,7 @@
 <h1 id="s9" style="margin-top:14pt">9. Known limits and next steps</h1>
 <ul>
   <li><b>Stand-in scoring model.</b> The verdict tuning of Section 3.2 used qwen2.5:3b, which scores competition 1 for most ideas; agreement with the human labels is therefore modest.</li>
-  <li><b>Fine-tuned scorer.</b> Better than the base model (MAE 1.27 vs 1.77, 59 vs 43 usable answers), but weak on risk and competition, and feasibility and learning have no human test data yet (Section 5). It is about 10x slower on CPU than the GPU stand-in.</li>
+  <li><b>Fine-tuned scorer.</b> Better than the base model (MAE 1.27 vs 1.77, 59 vs 43 usable answers), but weak on risk and competition, and feasibility and learning have no human test data yet (Section 5). On CPU it is about 5-15x slower than a small model on the GPU (S24: 8.3 s median vs 1.5 s for a 3B model).</li>
   <li><b>Speed on one GPU.</b> A Validate run takes about 4 minutes and a Discover run 10-15 minutes, because model calls are answered one at a time; a hosted model or a real GPU brings these to about a minute.</li>
   <li><b>Thin feedback data.</b> Only 123 feedback chunks exist, so gaps exist in few niches and Discover often uses the strongest gaps overall. More GitHub issues and Hacker News comments is the cheapest fix.</li>
   <li><b>One laptop.</b> Measurements are for sizing, not a benchmark; resource numbers must be taken again with the fine-tuned scorer.</li>
